@@ -10,7 +10,8 @@ Comptez une demi-heure la première fois, surtout du téléchargement. Les mises
   Windows.
 - Un **compte développeur Amazon**, gratuit : [developer.amazon.com](https://developer.amazon.com). Amazon l'exige pour
   installer une app hors de sa boutique.
-- Votre propre playlist M3U ou compte Xtream. **tivi ne fournit aucune chaîne.**
+- Votre propre playlist M3U ou compte Xtream, auquel vous avez **légalement droit**. tivi ne fournit aucune chaîne :
+  voyez l'[avertissement](../AVERTISSEMENT.md).
 
 Les menus ci-dessous portent leur nom officiel, en anglais. Votre télé les affiche dans sa langue, au même endroit.
 

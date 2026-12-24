@@ -12,7 +12,11 @@ avec une page web pour tout régler depuis un ordinateur.</p>
 <a href="CHANGELOG.md">Versions</a>
 </p>
 
-> **tivi ne fournit aucune chaîne ni aucun contenu.** Utilisez uniquement des sources auxquelles vous avez droit.
+> [!WARNING]
+> **Projet à but éducatif.** tivi est un lecteur vide : il ne fournit aucune chaîne, aucun film ni aucun abonnement.
+> Il **ne doit pas être utilisé pour regarder du contenu illégal** ; n'y ajoutez que des sources auxquelles vous avez
+> légalement droit. L'auteur n'encourage aucun usage illégal ou malveillant, et chacun est responsable de l'usage qu'il
+> en fait. [Avertissement complet](AVERTISSEMENT.md) · [Disclaimer in English](AVERTISSEMENT.md#disclaimer)
 
 ## Installer
 
