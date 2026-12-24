@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Passerelle tivi</title>
+<style>
+:root{color-scheme:dark;--bg:#0e1116;--card:#171c24;--line:#2a323e;--text:#eef2f7;--soft:#9aa6b6;--accent:#78adff;--on:#0b1220;--bad:#ff8f8f;--good:#6ddc8b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-top:16px}
+h1{font-size:20px;margin:0;flex:1}h2{font-size:20px;margin:0 0 4px}
+.soft{color:var(--soft)}.small{font-size:14px}p{margin:0 0 12px}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:12px}
+nav button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;color:var(--soft);padding:10px 14px}
+nav button[aria-selected=true]{color:var(--text);border-color:var(--accent)}
+main{padding-top:24px;padding-bottom:80px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:1px solid var(--line);border-radius:9px;background:#212936;padding:9px 15px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--soft)}button:disabled{opacity:.5;cursor:default}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--on);font-weight:600}
+button.quiet{background:none}button.bad{color:var(--bad)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input,select,textarea{width:100%;border:1px solid var(--line);border-radius:9px;background:#0f141b;padding:10px 12px}
+label{display:block}label>span{display:block;color:var(--soft);font-size:14px;margin-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:14px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.source{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.source>div:first-child{flex:1;min-width:220px;overflow-wrap:anywhere}
+.tag{display:inline-block;border-radius:6px;padding:1px 8px;font-size:13px;background:#24374f;color:var(--accent);margin-left:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.chips button{padding:4px 12px;border-radius:99px;font-size:14px}
+.chips button[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.bar{position:sticky;top:113px;z-index:1;background:var(--card);padding:8px 0;border-bottom:1px solid var(--line)}
+.cat{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.cat label{flex:1;display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer;min-width:0}
+.cat label>span{margin:0;font-size:16px;color:var(--text);overflow-wrap:anywhere}
+.cat.off label>span{color:var(--soft);text-decoration:line-through}
+input[type=checkbox]{appearance:none;flex:none;width:44px;height:26px;border-radius:99px;padding:0;background:#333d4b;border:0;position:relative;cursor:pointer}
+input[type=checkbox]::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .12s}
+input[type=checkbox]:checked{background:var(--accent)}input[type=checkbox]:checked::after{left:21px}
+.titles{columns:240px;padding:4px 0 14px 56px;margin:0;font-size:14px;color:var(--soft);list-style:none}
+input[type=checkbox].pick{width:22px;height:22px;border-radius:6px;border:2px solid var(--soft);background:none}
+input[type=checkbox].pick::after{display:none}
+input[type=checkbox].pick:checked,input[type=checkbox].pick:indeterminate{border-color:var(--accent);background:var(--accent)}
+input[type=checkbox].pick:checked::after{display:block;top:1px;left:5px;width:6px;height:11px;border:solid var(--on);border-width:0 3px 3px 0;border-radius:0;background:none;transform:rotate(45deg)}
+input[type=checkbox].pick:indeterminate::after{display:block;top:7px;left:3px;width:12px;height:3px;border-radius:0;background:var(--on)}
+.all{display:flex;align-items:center;gap:12px;cursor:pointer}.all span{margin:0;color:var(--text)}
+.bar strong{flex:1;min-width:150px;font-weight:600}
+.notice{min-height:24px;margin:10px 0 0}.notice.bad{color:var(--bad)}.notice.good{color:var(--good)}
+.pair{border-color:var(--accent)}.code{font-size:40px;font-weight:700;letter-spacing:.2em}
+[hidden]{display:none!important}
+@media(max-width:600px){.bar{position:static}.titles{padding-left:0}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="top"><h1>Passerelle tivi</h1><span id="link" class="small soft" role="status"></span></div>
+  <nav role="tablist" id="tabs"></nav>
+</div></header>
+<main class="wrap">
+  <div id="pairing" aria-live="polite"></div>
+  <div id="view"></div>
+</main>
+<script>
+'use strict';
+const stored = () => { try { return sessionStorage.getItem('key') || ''; } catch { return ''; } };
+const key = location.hash.slice(1) || stored();
+try { sessionStorage.setItem('key', key); } catch {}
+history.replaceState(null, '', location.pathname);
+
+/** Text is only ever set as text: names come from providers. */
+function el(name, attributes = {}, ...children) {
+  const node = document.createElement(name);
+  for (const [attribute, value] of Object.entries(attributes)) {
+    if (attribute.startsWith('on')) node.addEventListener(attribute.slice(2), value);
+    else if (attribute in node && attribute !== 'list') node[attribute] = value;
+    else if (value !== undefined && value !== false) node.setAttribute(attribute, value);
+  }
+  node.append(...children.flat().filter(child => child !== null && child !== undefined && child !== false));
+  return node;
+}
+async function api(name, sent = {}) {
+  let reply;
+  try {
+    reply = await fetch(`/api/${name}`, {method: 'POST', headers: {'x-key': key, 'content-type': 'application/json'}, body: JSON.stringify(sent)});
+  } catch { throw new Error('La passerelle ne répond plus. Est-elle encore ouverte sur l’ordinateur ?'); }
+  const value = await reply.json();
+  if (!reply.ok) throw new Error(value.error);
+  return value;
+}
+const TABS = {sources: 'Playlists', categories: 'Chaînes et catégories', tmdb: 'TMDB', preferences: 'Réglages de la télé', tvs: 'Télés'};
+let tab = 'sources';
+let state;
+const view = document.getElementById('view');
+const notice = () => el('p', {className: 'notice small', role: 'status'});
+function say(node, text, kind = '') { node.textContent = text; node.className = `notice small ${kind}`; }
+/** Runs an action; its button waits, and the outcome shows beside it. */
+async function act(button, where, work, done = '') {
+  button.disabled = true; say(where, 'Un instant…');
+  try { const text = await work(); say(where, text || done, 'good'); return true; }
+  catch (error) { say(where, error.message, 'bad'); return false; }
+  finally { button.disabled = false; }
+}
+
+function showTop() {
+  const link = document.getElementById('link');
+  const near = state.tvs.filter(tv => Date.now() - tv.seen < 90000).length;
+  link.textContent = near ? '● Télé connectée' : state.tvs.length ? '○ Télé hors ligne' : '○ Aucune télé associée';
+  link.style.color = near ? 'var(--good)' : '';
+  document.getElementById('tabs').replaceChildren(...Object.entries(TABS).map(([id, name]) =>
+    el('button', {role: 'tab', 'aria-selected': String(id === tab), onclick: () => { tab = id; show(); }}, name)));
+  document.getElementById('pairing').replaceChildren(...state.requests.map(request => {
+    const said = notice();
+    const answer = accept => event => act(event.currentTarget, said, async () => { state = await api('pair', {id: request.id, accept}); showTop(); if (tab === 'tvs') show(); });
+    return el('section', {className: 'pair'}, el('h2', {}, `${request.name} demande à se connecter`),
+      el('p', {className: 'soft'}, 'Acceptez seulement si ce code est affiché sur votre télé.'),
+      el('p', {className: 'code'}, request.code),
+      el('div', {className: 'row'}, el('button', {className: 'main', onclick: answer(true)}, 'Accepter'), el('button', {onclick: answer(false)}, 'Refuser')), said);
+  }));
+}
+function show() { showTop(); view.replaceChildren(...[views[tab]()].flat()); }
+
+/** Reads "Username : …", "Password : …", "URL : …", or a get.php address. */
+function readPasted(text) {
+  const found = {};
+  const field = (names) => new RegExp(`(?:^|[\\s,;])(?:${names})\\s*[:=]\\s*(\\S+)`, 'i').exec(text)?.[1];
+  const address = /https?:\/\/[^\s"'<>]+/i.exec(text)?.[0] || field('url|serveur|server|host|dns');
+  if (address) {
+    found.url = address;
+    try {
+      const url = new URL(address);
+      if (url.searchParams.get('username')) {
+        found.username = url.searchParams.get('username');
+        found.password = url.searchParams.get('password') || '';
+        found.url = url.origin;
+      }
+    } catch {}
+  }
+  if (!found.username) {
+    found.username = field('username|user|utilisateur|identifiant|login');
+    found.password = field('password|pass|mot de passe|mdp');
+  }
+  found.provider = found.username ? 'xtream' : 'm3u';
+  return found;
+}
+const kinds = {xtream: 'Compte Xtream', m3u: 'Playlist M3U'};
+
+function sourceForm(source) {
+  const input = (name, label, extra = {}) => {
+    const field = el('input', {name, value: source?.[name] ?? '', autocomplete: 'off', spellcheck: false, ...extra});
+    return [field, el('label', {}, el('span', {}, label), field)];
+  };
+  const [name, nameLabel] = input('name', 'Nom', {placeholder: 'Mon abonnement'});
+  const [url, urlLabel] = input('url', 'Adresse du serveur ou de la playlist', {placeholder: 'http://serveur:80'});
+  const [username, userLabel] = input('username', 'Nom d’utilisateur');
+  const [password, passLabel] = input('password', 'Mot de passe', {type: 'password', value: '', placeholder: source?.hasPassword ? 'Inchangé' : '', autocomplete: 'new-password'});
+  const provider = el('select', {name: 'provider'}, Object.entries(kinds).map(([id, text]) => el('option', {value: id}, text)));
+  provider.value = source?.provider ?? 'xtream';
+  const kind = () => { userLabel.hidden = passLabel.hidden = provider.value !== 'xtream'; };
+  provider.onchange = kind; kind();
+  const paste = el('textarea', {rows: 3, placeholder: 'Username : …\nPassword : …\nURL : http://…', oninput: () => {
+    const found = readPasted(paste.value);
+    if (!found.url) return;
+    provider.value = found.provider; kind();
+    url.value = found.url; username.value = found.username ?? ''; password.value = found.password ?? '';
+    if (!name.value) try { name.value = new URL(found.url).hostname; } catch {}
+  }});
+  const said = notice();
+  const draft = () => ({id: source?.id, name: name.value, provider: provider.value, url: url.value, username: username.value, password: password.value});
+  return el('section', {},
+    el('h2', {}, source ? `Modifier « ${source.name} »` : 'Ajouter une playlist'),
+    source ? null : el('label', {style: 'margin-top:12px'}, el('span', {}, 'Collez ici le message de votre fournisseur : les champs se remplissent seuls'), paste),
+    el('div', {className: 'grid'}, nameLabel, el('label', {}, el('span', {}, 'Type'), provider), urlLabel, userLabel, passLabel),
+    el('div', {className: 'row'},
+      el('button', {className: 'main', onclick: event => act(event.currentTarget, said, async () => {
+        state = await api('source', {source: draft()}); loaded = {}; editing = undefined; show();
+      })}, 'Enregistrer'),
+      el('button', {onclick: event => act(event.currentTarget, said, async () => (await api('source/check', {source: draft()})).text)}, 'Tester'),
+      source ? el('button', {className: 'quiet', onclick: () => { editing = undefined; show(); }}, 'Annuler') : null),
+    said);
+}
+let editing;
+const views = {};
+views.sources = () => {
+  const {sources, activeId} = state.settings;
+  return [el('section', {}, el('h2', {}, 'Mes playlists'),
+    el('p', {className: 'soft'}, sources.length ? 'La playlist active est celle affichée sur la télé.' : 'Aucune playlist pour l’instant. Celles de la télé arrivent ici dès qu’elle est associée.'),
+    sources.map(source => {
+      const said = notice();
+      return el('div', {}, el('div', {className: 'source'},
+        el('div', {}, el('strong', {}, source.name), source.id === activeId ? el('span', {className: 'tag'}, 'Active') : null,
+          el('div', {className: 'small soft'}, `${kinds[source.provider]} · ${source.provider === 'm3u' ? new URL(source.url).host : source.url}`)),
+        source.id === activeId ? null : el('button', {onclick: event => act(event.currentTarget, said, async () => { state = await api('active', {id: source.id}); show(); })}, 'Activer'),
+        el('button', {onclick: event => act(event.currentTarget, said, async () => (await api('source/check', {source})).text)}, 'Tester'),
+        el('button', {onclick: () => { editing = source.id; show(); }}, 'Modifier'),
+        el('button', {className: 'quiet bad', onclick: event => {
+          if (confirm(`Supprimer « ${source.name} » ? Ses favoris et ses reprises seront aussi effacés de la télé.`))
+            act(event.currentTarget, said, async () => { state = await api('source/delete', {id: source.id}); show(); });
+        }}, 'Supprimer')), said);
+    })),
+    sourceForm(sources.find(({id}) => id === editing))];
+};
+
+const picked = {source: '', kind: 'live', part: 'categories', query: '', group: '', only: 'shown', category: ''};
+const KINDS = {live: 'TV en direct', movie: 'Films', series: 'Séries'};
+const ONLY = {shown: 'Sur la télé', hidden: 'Retirées', '': 'Toutes'};
+/** More rows than this only slow the page down; searching narrows them. */
+const ROWS = 400;
+/** "FR", "4K"… at the start of a name: providers sort their categories so. */
+const prefix = name => /^[\s|[(┃★•#-]*([\p{L}\d+]{2,6})\s*[|\]):┃★•➾-]/u.exec(name)?.[1].toUpperCase() ?? '';
+const plain = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const many = (n, one, more) => `${n.toLocaleString('fr-FR')} ${n > 1 ? more : one}`;
+let loaded = {};
+/** What the provider offers; asked for once per playlist. */
+const offered = (name, sent) => {
+  const at = JSON.stringify([name, sent]);
+  return loaded[at] ??= api(name, sent).catch(error => { delete loaded[at]; throw error; });
+};
+
+views.categories = () => {
+  const {sources, activeId} = state.settings;
+  if (!sources.length) return el('section', {}, el('h2', {}, 'Chaînes et catégories'), el('p', {}, 'Ajoutez d’abord une playlist, ou associez la télé.'));
+  if (!sources.some(({id}) => id === picked.source)) picked.source = activeId || sources[0].id;
+  if (picked.kind !== 'live') picked.part = 'categories';
+  const {source: id, kind} = picked;
+  const channels = picked.part === 'channels';
+  const part = channels ? 'channels' : kind;
+  const [one, more] = channels ? ['chaîne', 'chaînes'] : ['catégorie', 'catégories'];
+  const hidden = () => new Set((state.settings.sources.find(source => source.id === id)?.hidden?.[part] ?? []).map(entry => entry.id ?? entry));
+  /** A channel also leaves the TV with its whole category. */
+  const without = () => new Set(channels ? state.settings.sources.find(source => source.id === id)?.hidden?.live ?? [] : []);
+  const go = change => () => { Object.assign(picked, {query: '', group: '', only: 'shown', category: ''}, change); show(); };
+  const said = notice(), list = el('div', {}), chips = el('div', {className: 'chips'}), count = el('strong', {role: 'status'});
+  const chosen = new Set();
+  let all = [], names = new Map();
+
+  const matching = () => {
+    const off = hidden(), lost = without(), query = plain(picked.query.trim());
+    return all.filter(entry => (!query || plain(entry.name).includes(query)) && (!picked.group || prefix(entry.name) === picked.group)
+      && (!picked.category || entry.category === picked.category) && (!picked.only || (picked.only === 'hidden' ? off.has(entry.id) : !off.has(entry.id) && !lost.has(entry.category))));
+  };
+  const change = async (button, remove, restore) => {
+    const done = remove.length ? `${many(remove.length, `${one} retirée`, `${more} retirées`)}.` : `${many(restore.length, `${one} remise`, `${more} remises`)}.`;
+    const entries = remove.map(item => channels ? {id: item, name: all.find(entry => entry.id === item)?.name ?? ''} : item);
+    if (await act(button, said, async () => { state = await api('hidden', {id, part, remove: entries, restore}); }, `${done} La télé se met à jour seule.`)) {
+      chosen.clear(); draw();
+    }
+  };
+  const drop = el('button', {className: 'main', onclick: event => { const off = hidden(); void change(event.currentTarget, [...chosen].filter(item => !off.has(item)), []); }}, 'Retirer la sélection');
+  const back = el('button', {onclick: event => { const off = hidden(); void change(event.currentTarget, [], [...chosen].filter(item => off.has(item))); }}, 'Remettre la sélection');
+  const keep = el('button', {onclick: event => {
+    const off = hidden(), rest = all.filter(entry => (!channels || !picked.category || entry.category === picked.category) && !chosen.has(entry.id) && !off.has(entry.id)).map(entry => entry.id);
+    if (!rest.length) return say(said, 'Rien d’autre à retirer.');
+    if (confirm(`Ne garder que la sélection et retirer ${many(rest.length, `autre ${one}`, `autres ${more}`)} ? Vous pourrez les remettre ici.`)) void change(event.currentTarget, rest, []);
+  }}, 'Ne garder que la sélection');
+  const every = el('input', {type: 'checkbox', className: 'pick', 'aria-label': 'Tout sélectionner', onchange: () => {
+    for (const entry of matching()) if (every.checked) chosen.add(entry.id); else chosen.delete(entry.id);
+    draw();
+  }});
+  const tally = () => {
+    const off = hidden(), lost = without(), found = matching(), n = [...chosen];
+    count.textContent = n.length ? many(n.length, 'sélectionnée', 'sélectionnées') : `${all.filter(entry => !off.has(entry.id) && !lost.has(entry.category)).length.toLocaleString('fr-FR')} sur la télé · ${many(all.filter(entry => off.has(entry.id)).length, 'retirée', 'retirées')}`;
+    drop.disabled = !n.some(item => !off.has(item));
+    back.disabled = !n.some(item => off.has(item));
+    keep.disabled = !n.length;
+    every.checked = !!found.length && found.every(entry => chosen.has(entry.id));
+    every.indeterminate = !every.checked && found.some(entry => chosen.has(entry.id));
+    every.disabled = !found.length;
+  };
+  let last = -1;
+  const draw = () => {
+    const off = hidden(), lost = without(), groups = new Map();
+    for (const {name} of all) { const start = prefix(name); if (start) groups.set(start, (groups.get(start) ?? 0) + 1); }
+    chips.replaceChildren(...[...groups].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 40).map(([group, n]) =>
+      el('button', {'aria-pressed': String(picked.group === group), onclick: () => { picked.group = picked.group === group ? '' : group; draw(); }}, `${group} (${n})`)));
+    const found = matching(); last = -1;
+    list.replaceChildren(...found.slice(0, ROWS).map((entry, index) => {
+      const gone = off.has(entry.id), inside = el('div', {});
+      const box = el('input', {type: 'checkbox', className: 'pick', checked: chosen.has(entry.id), onclick: event => {
+        // Shift takes everything since the last click, as in a file list.
+        const from = event.shiftKey && last >= 0 ? Math.min(last, index) : index, to = event.shiftKey && last >= 0 ? Math.max(last, index) : index;
+        found.slice(from, to + 1).forEach((row, n) => {
+          if (box.checked) chosen.add(row.id); else chosen.delete(row.id);
+          list.children[from + n].querySelector('.pick').checked = box.checked;
+        });
+        last = index; tally();
+      }});
+      return el('div', {}, el('div', {className: `cat ${gone ? 'off' : ''}`},
+        el('label', {}, box, el('span', {}, entry.name || 'Sans nom'), channels ? el('small', {className: 'soft'}, `${names.get(entry.category) ?? ''}${lost.has(entry.category) ? ' · catégorie retirée' : ''}`) : null),
+        channels ? null : kind === 'live' ? el('button', {className: 'quiet small', onclick: go({part: 'channels', category: entry.id})}, 'Chaînes')
+          : el('button', {className: 'quiet small', 'aria-label': `Voir le contenu de ${entry.name}`, onclick: async event => {
+            if (inside.childNodes.length) { inside.replaceChildren(); return; }
+            const button = event.currentTarget; button.disabled = true;
+            try {
+              const {total, titles} = await api('titles', {id, kind, category: entry.id});
+              inside.replaceChildren(el('ul', {className: 'titles'}, el('li', {}, el('strong', {}, many(total, 'titre', 'titres'))), titles.map(title => el('li', {}, title))));
+            } catch (error) { inside.replaceChildren(el('p', {className: 'notice small bad'}, error.message)); }
+            button.disabled = false;
+          }}, 'Contenu'),
+        el('button', {className: 'small', 'aria-label': `${gone ? 'Remettre' : 'Retirer'} ${entry.name}`, onclick: event => void change(event.currentTarget, gone ? [] : [entry.id], gone ? [entry.id] : [])}, gone ? 'Remettre' : 'Retirer')), inside);
+    }));
+    if (found.length > ROWS) list.append(el('p', {className: 'soft', style: 'margin-top:14px'}, `${ROWS} premières sur ${found.length.toLocaleString('fr-FR')}. « Tout sélectionner » les prend toutes ; cherchez un nom pour voir les autres.`));
+    else if (!found.length && all.length) list.append(el('p', {className: 'soft', style: 'margin-top:14px'}, picked.only === 'hidden' ? `Aucune ${one} retirée ici.` : `Aucune ${one} ne correspond.`));
+    tally();
+  };
+  const load = async () => {
+    say(said, 'Chargement…'); tally();
+    try {
+      const {categories} = await offered('categories', {id, kind});
+      names = new Map(categories.map(category => [category.id, category.name]));
+      if (channels) {
+        inCategory.append(...categories.map(category => el('option', {value: category.id}, category.name)));
+        inCategory.value = picked.category;
+      }
+      all = channels ? (await offered('channels', {id})).channels : categories;
+      say(said, all.length ? '' : `Cette playlist n’a pas de ${one} ici.`); draw();
+    } catch (error) { say(said, error.message, 'bad'); }
+  };
+  const inCategory = el('select', {'aria-label': 'Catégorie', style: 'width:auto;max-width:280px', onchange: () => { picked.category = inCategory.value; draw(); }}, el('option', {value: ''}, 'Toutes les catégories'));
+  const only = el('select', {'aria-label': 'Afficher', style: 'width:auto', onchange: () => { picked.only = only.value; draw(); }}, Object.entries(ONLY).map(([value, name]) => el('option', {value}, name)));
+  only.value = picked.only;
+  const choose = el('select', {'aria-label': 'Playlist', style: 'width:auto', onchange: () => go({source: choose.value})()}, sources.map(({id, name}) => el('option', {value: id}, name)));
+  choose.value = id;
+  const button = (name, on, change) => el('button', {className: on ? 'main' : '', 'aria-pressed': String(on), onclick: go(change)}, name);
+  void load();
+  return el('section', {}, el('h2', {}, 'Chaînes et catégories'),
+    el('p', {className: 'soft'}, 'Cochez ce que vous ne voulez plus voir, puis « Retirer la sélection ». Rien n’est effacé chez votre fournisseur, et tout peut être remis.'),
+    el('div', {className: 'row'}, sources.length > 1 ? choose : null,
+      button('Catégories TV', kind === 'live' && !channels, {kind: 'live', part: 'categories'}), button('Chaînes TV', channels, {kind: 'live', part: 'channels'}),
+      button('Catégories de films', kind === 'movie', {kind: 'movie'}), button('Catégories de séries', kind === 'series', {kind: 'series'})),
+    chips,
+    el('div', {className: 'bar'}, el('div', {className: 'row'},
+      el('input', {type: 'search', 'aria-label': `Chercher une ${one}`, placeholder: `Chercher une ${one}`, value: picked.query, style: 'flex:1;min-width:180px;width:auto', oninput: event => { picked.query = event.currentTarget.value; draw(); }}),
+      channels ? inCategory : null, only),
+      el('div', {className: 'row', style: 'margin-top:10px'}, el('label', {className: 'all'}, every, el('span', {}, 'Tout sélectionner')), count, drop, back, keep), said),
+    list);
+};
+
+views.tmdb = () => {
+  const {tmdb} = state.settings;
+  const said = notice();
+  const field = el('input', {type: 'password', autocomplete: 'off', placeholder: tmdb.hasKey ? 'Clé enregistrée. Collez-en une autre pour la remplacer.' : 'Clé API ou jeton d’accès en lecture'});
+  const enabled = el('input', {type: 'checkbox', role: 'switch', checked: tmdb.hasKey ? tmdb.enabled : true});
+  const language = el('select', {}, Object.entries({fr: 'Français', en: 'Anglais', de: 'Allemand', es: 'Espagnol', it: 'Italien', ru: 'Russe', uk: 'Ukrainien'}).map(([id, name]) => el('option', {value: id}, name)));
+  language.value = tmdb.hasKey ? tmdb.language : 'fr';
+  return el('section', {}, el('h2', {}, 'TMDB'),
+    el('p', {className: 'soft'}, 'Ajoute aux films et aux séries les affiches, les résumés, les acteurs et les notes. La clé est vérifiée avant d’être enregistrée.'),
+    el('div', {className: 'grid'}, el('label', {}, el('span', {}, 'Clé ou jeton TMDB'), field), el('label', {}, el('span', {}, 'Langue des fiches'), language)),
+    el('label', {className: 'row', style: 'margin-bottom:14px'}, enabled, 'Utiliser TMDB sur la télé'),
+    el('button', {className: 'main', onclick: event => act(event.currentTarget, said, async () => {
+      state = await api('tmdb', {enabled: enabled.checked, language: language.value, key: field.value});
+      field.value = ''; field.placeholder = 'Clé enregistrée. Collez-en une autre pour la remplacer.';
+    }, 'Enregistré. La télé se met à jour seule.')}, 'Enregistrer'), said,
+    el('p', {className: 'soft small', style: 'margin-top:14px'}, 'Ce produit utilise l’API TMDB mais n’est ni approuvé ni certifié par TMDB.'));
+};
+
+const yes = [[true, 'Oui'], [false, 'Non']];
+const PREFERENCES = [
+  ['theme', 'Thème', [['graphite', 'Graphite'], ['catppuccin-mocha', 'Catppuccin Mocha'], ['tokyo-night', 'Tokyo Night'], ['dracula', 'Dracula'], ['nord', 'Nord'], ['gruvbox-dark', 'Gruvbox'], ['rose-pine', 'Rosé Pine']]],
+  ['accent', 'Couleur', [['theme', 'Couleur du thème'], ['blue', 'Bleu'], ['cyan', 'Turquoise'], ['green', 'Vert'], ['yellow', 'Jaune'], ['orange', 'Orange'], ['red', 'Rouge'], ['pink', 'Rose'], ['purple', 'Violet']]],
+  ['layout', 'Accueil', [['cinema', 'Cinéma'], ['shelf', 'Étagère']]],
+  ['seekStep', 'Saut dans le temps', [5, 10, 15, 30, 60].map(n => [n, `${n} secondes`])],
+  ['pictureFit', 'Format de l’image', [['contain', 'Original'], ['cover', 'Remplir l’écran'], ['zoom', 'Zoom'], ['fill', 'Étirer']]],
+  ['subtitleSize', 'Taille des sous-titres', [['small', 'Petite'], ['normal', 'Normale'], ['large', 'Grande']]],
+  ['epg', 'Guide des programmes', yes],
+  ['seriesAutoplay', 'Enchaîner les épisodes', yes],
+  ['playerUpNextCard', 'Annoncer l’épisode suivant', yes],
+];
+views.preferences = () => {
+  const said = notice();
+  const {preferences} = state.settings;
+  return el('section', {}, el('h2', {}, 'Réglages de la télé'),
+    el('p', {className: 'soft'}, state.revision ? 'Chaque choix est envoyé aussitôt.' : 'Ces réglages seront lus sur la télé dès qu’elle sera associée.'),
+    el('div', {className: 'grid'}, PREFERENCES.map(([name, label, options]) => {
+      const select = el('select', {onchange: () => act(select, said, async () => {
+        state = await api('preferences', {preferences: {[name]: JSON.parse(select.value)}});
+      }, 'Enregistré. La télé se met à jour seule.')}, preferences[name] === undefined ? el('option', {value: 'null'}, 'Selon la télé') : null,
+        options.map(([value, text]) => el('option', {value: JSON.stringify(value)}, text)));
+      if (preferences[name] !== undefined) select.value = JSON.stringify(preferences[name]);
+      return el('label', {}, el('span', {}, label), select);
+    })), said);
+};
+
+views.tvs = () => {
+  const said = notice();
+  const address = new URL(state.address);
+  return [el('section', {}, el('h2', {}, 'Mes télés'),
+    state.tvs.length ? state.tvs.map(tv => el('div', {className: 'source'}, el('div', {}, el('strong', {}, tv.name),
+      el('div', {className: 'small soft'}, tv.seen ? `Vue à ${new Date(tv.seen).toLocaleTimeString('fr-FR')}` : 'Pas encore vue depuis l’ouverture de la passerelle')),
+      el('button', {className: 'quiet bad', onclick: event => act(event.currentTarget, said, async () => { state = await api('tv/delete', {id: tv.id}); show(); })}, 'Retirer'))) : null,
+    said,
+    el('p', {style: 'margin-top:12px'}, 'Pour associer une télé : dans tivi, ouvrez Réglages, Passerelle web, puis « Associer la passerelle web ». Le code apparaîtra ici.'),
+    el('p', {className: 'soft small'}, `Si la télé ne trouve pas la passerelle, saisissez l’adresse ${address.hostname}`)),
+  el('section', {}, el('h2', {}, 'Ouvrir cette page sur un téléphone'),
+    el('p', {className: 'soft'}, 'Le téléphone doit être sur le même Wi-Fi. Ce lien donne accès à vos réglages : ne le partagez pas.'),
+    el('input', {readOnly: true, value: state.address, 'aria-label': 'Lien pour le téléphone', onfocus: event => event.currentTarget.select()}))];
+};
+
+async function refresh() {
+  try {
+    const next = await api('state');
+    const changed = !state || (next.revision !== state.revision) || next.tvs.length !== state.tvs.length;
+    state = next;
+    // Never redraws under the viewer's fingers.
+    const busy = !!view.querySelector('.pick:checked') || view.contains(document.activeElement) && document.activeElement !== document.body;
+    if (changed && !busy) show(); else showTop();
+  } catch (error) {
+    const link = document.getElementById('link'); link.textContent = error.message; link.style.color = 'var(--bad)';
+  }
+  setTimeout(refresh, 3000);
+}
+refresh();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#17161f"/>
+  <!-- La Fire TV ne montre que la bande centrale (16:9) : le nom y tient avec une marge. -->
+  <g transform="translate(256 256) scale(.78) translate(-258 -248)">
+  <g fill="none" stroke="#fafaf7" stroke-width="42" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M124 148 V304 Q124 348 166 348 M82 220 H166"/>
+    <path d="M222 224 V348"/>
+    <path d="M276 224 L324 348 L372 224"/>
+    <path d="M428 224 V348"/>
+  </g>
+  <circle cx="222" cy="156" r="25" fill="#fafaf7"/>
+  <path d="M413 135 L449 156 L413 177 Z" fill="#b388ff" stroke="#b388ff" stroke-width="14" stroke-linejoin="round"/>
+  </g>
+</svg>

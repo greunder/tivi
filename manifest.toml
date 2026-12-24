@@ -1,0 +1,73 @@
+schema-version = 1
+
+[package]
+title = "Tivi"
+icon = "@image/icon.png"
+version = "1.0.0"
+# Floor so local builds pass vpt validate; pass an increasing --build-number for every Appstore upload.
+build-number = 9
+id = "com.example.tivi"
+
+[os.version]
+min = "2.0"
+target = "2.0"
+
+# IPTV servers are chosen by the user and most of them only offer plain HTTP,
+# which the web view blocks unless it is allowed here.
+[network-traffic-policy.cleartext]
+allowed-domains = ["*"]
+
+[needs]
+[components]
+[[components.interactive]]
+id = "com.example.tivi.main"
+runtime-module = "/com.amazon.kepler.runtime.react_native_kepler_4@IReactNativeKepler_0"
+launch-type = "singleton"
+categories = ["com.amazon.category.main"]
+
+[wants]
+[[wants.module]]
+id = "/com.amazon.kepler.net.net_manager@INetManager"
+
+# Required with INetManager by its own documentation
+[[wants.service]]
+id = "com.amazon.network.service"
+[[wants.service]]
+id = "com.amazon.webview.renderer_service"
+
+# On-screen keyboard
+[[wants.service]]
+id = "com.amazon.inputmethod.service"
+
+# Video and audio
+[[wants.service]]
+id = "com.amazon.media.server"
+[[wants.service]]
+id = "com.amazon.mediametrics.service"
+[[wants.service]]
+id = "com.amazon.mediabuffer.service"
+[[wants.service]]
+id = "com.amazon.mediatransform.service"
+[[wants.service]]
+id = "com.amazon.audio.stream"
+[[wants.service]]
+id = "com.amazon.audio.control"
+[[wants.service]]
+id = "com.amazon.audio.system"
+
+[[wants.service]]
+id = "com.amazon.media.playersession.service"
+
+# Accessibility and captions
+[[wants.privilege]]
+id = "com.amazon.devconf.privilege.accessibility"
+[[wants.service]]
+id = "com.amazon.kepler.ucc.publisher"
+
+# Group IPC to the media services
+[[wants.service]]
+id = "com.amazon.gipc.uuid.*"
+
+[offers]
+[[offers.service]]
+id = "com.amazon.gipc.uuid.*"
