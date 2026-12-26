@@ -10300,10 +10300,10 @@ index 0000000..8950cbb
 +}
 diff --git a/libs/tv/feature/src/film-versions.tsx b/libs/tv/feature/src/film-versions.tsx
 new file mode 100644
-index 0000000..32fbc3c
+index 0000000..fb086ca
 --- /dev/null
 +++ b/libs/tv/feature/src/film-versions.tsx
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,74 @@
 +import type { Version } from '@iptvnator/tv/data-access';
 +import type { ComponentChildren } from 'preact';
 +import { useState } from 'preact/hooks';
@@ -10314,15 +10314,30 @@ index 0000000..32fbc3c
 +        `.native-player [data-focus^="${PREFIX}"]:not(:disabled)`
 +    ),
 +];
-+export const isVersion = (key: string) => key.startsWith(PREFIX);
-+/** The version playing now, else the first that can be chosen. */
-+export const versionAbove = () =>
-+    choices().find((e) => e.getAttribute('aria-checked') === 'true') ??
-+    choices()[0];
-+export const versionBeside = (step: 1 | -1) => {
++/**
++ * Up from the sound button reaches the version playing now, Left and Right
++ * stop at the ends, Down goes back to the button.
++ */
++export function versionTo(
++    from: HTMLElement | null,
++    key: { left: boolean; right: boolean; up: boolean; down: boolean }
++): HTMLElement | null | undefined {
++    const at = from?.dataset.focus ?? '';
 +    const all = choices();
-+    return all[all.indexOf(document.activeElement as HTMLElement) + step];
-+};
++    if (at === 'player-options')
++        return key.up
++            ? (all.find((e) => e.getAttribute('aria-checked') === 'true') ??
++                  all[0])
++            : undefined;
++    if (!from || !at.startsWith(PREFIX)) return undefined;
++    if (key.down)
++        return document.querySelector<HTMLElement>(
++            '.native-player [data-focus="player-options"]'
++        );
++    if (key.left || key.right)
++        return all[all.indexOf(from) + (key.right ? 1 : -1)] ?? from;
++    return undefined;
++}
 +
 +/** VF and VOSTFR over the sound button, while it or one of them is selected. */
 +export function FilmVersions({
@@ -17754,18 +17769,13 @@ index edb7abd..f5dde9b 100644
                                  }
 diff --git a/libs/tv/feature/src/vod-controls.tsx b/libs/tv/feature/src/vod-controls.tsx
 new file mode 100644
-index 0000000..347cd17
+index 0000000..5d8e131
 --- /dev/null
 +++ b/libs/tv/feature/src/vod-controls.tsx
-@@ -0,0 +1,439 @@
+@@ -0,0 +1,423 @@
 +import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 +import { FilmOptions } from './film-options';
-+import {
-+    FilmVersions,
-+    isVersion,
-+    versionAbove,
-+    versionBeside,
-+} from './film-versions';
++import { FilmVersions, versionTo } from './film-versions';
 +import {
 +    canFitPicture,
 +    episodeCode,
@@ -17921,18 +17931,7 @@ index 0000000..347cd17
 +            const down = event.key === 'ArrowDown' || code === 40;
 +            const enter = event.key === 'Enter' || code === 13;
 +            if (focused?.closest('.tv-up-next') && !up && !down) return;
-+            const at = focused?.dataset.focus ?? '';
-+            // Up from the sound button reaches the versions, Down leaves them.
-+            const version =
-+                isVersion(at) && (left || right)
-+                    ? (versionBeside(right ? 1 : -1) ?? focused)
-+                    : isVersion(at) && down
-+                      ? document.querySelector<HTMLElement>(
-+                            '.native-player [data-focus="player-options"]'
-+                        )
-+                      : at === 'player-options' && up
-+                        ? versionAbove()
-+                        : undefined;
++            const version = versionTo(focused, { left, right, up, down });
 +            if (state.shown && !state.attention && version) {
 +                event.preventDefault();
 +                event.stopImmediatePropagation();
