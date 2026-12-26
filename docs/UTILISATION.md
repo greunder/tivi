@@ -64,10 +64,12 @@ Pas encore de playlist ? Dans **Réglages > Playlists**, **Essayer la démonstra
 | Menus, une chaîne en fond | **Retour deux fois, vite** | revenir au plein écran |
 | Guide TV | Gauche | remonter dans les programmes passés |
 | Guide TV, programme marqué ↺ | OK | le revoir |
-| Film ou épisode, commandes affichées | Gauche / Droite sur la barre, puis OK | choisir le moment, puis y aller |
+| Film ou épisode, commandes affichées | Gauche / Droite | reculer ou avancer, sans OK ; appuis répétés : de plus en plus vite |
+| Film ou épisode, commandes affichées | Bas | réglages de lecture : son, VF et VOSTFR, sous-titres, épisode suivant |
 | Lecteur | Lecture / Pause | pause et lecture |
-| Lecteur, commandes cachées | OK | afficher les commandes, sans pause |
-| Lecteur, bouton pause choisi | OK | pause et lecture |
+| Lecteur, commandes cachées | OK ou une flèche | afficher les commandes, sans rien changer |
+| Film ou épisode, commandes affichées | OK | pause et lecture |
+| Chaîne en direct, bouton pause choisi | OK | pause et lecture |
 | Film ou épisode | Haut / Bas | rejoindre les boutons |
 
 ## Pendant un film ou un épisode

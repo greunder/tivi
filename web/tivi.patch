@@ -5831,10 +5831,10 @@ index 0000000..283e5b4
 +}
 diff --git a/apps/tv/src/vod.css b/apps/tv/src/vod.css
 new file mode 100644
-index 0000000..30fd4e8
+index 0000000..cc60947
 --- /dev/null
 +++ b/apps/tv/src/vod.css
-@@ -0,0 +1,637 @@
+@@ -0,0 +1,602 @@
 +/* Categories beside the posters of films and series. */
 +.catalog-body {
 +    display: flex;
@@ -6057,55 +6057,7 @@ index 0000000..30fd4e8
 +    background: var(--tv-selected);
 +}
 +
-+/* Player layout: transport in the middle, title left, round buttons right */
-+.vod-transport {
-+    position: absolute;
-+    top: 50%;
-+    left: 50%;
-+    display: flex;
-+    align-items: center;
-+    justify-content: center;
-+    width: 640px;
-+    height: 144px;
-+    margin: -72px 0 0 -320px;
-+}
-+.vod-transport.waiting .vod-pause {
-+    opacity: 0;
-+}
-+.vod-transport button {
-+    display: flex;
-+    align-items: center;
-+    justify-content: center;
-+    width: 112px;
-+    min-width: 0;
-+    height: 112px;
-+    min-height: 0;
-+    margin: 0 28px;
-+    padding: 0;
-+    border: 4px solid transparent;
-+    border-radius: 50%;
-+    background: transparent;
-+    color: var(--tv-text);
-+}
-+.vod-transport button svg {
-+    width: 60px;
-+    height: 60px;
-+    fill: currentColor;
-+}
-+.vod-transport .vod-pause {
-+    width: 136px;
-+    height: 136px;
-+    border-color: var(--tv-text);
-+    background: rgba(0, 0, 0, 0.45);
-+}
-+.vod-transport .vod-pause svg {
-+    stroke-width: 4;
-+}
-+.vod-transport button:focus {
-+    border-color: var(--tv-text);
-+    background: var(--tv-accent);
-+    color: var(--tv-on-accent);
-+}
++/* Player layout: title, time bar, then the settings under it */
 +.player-heading {
 +    display: flex;
 +    align-items: flex-end;
@@ -6235,17 +6187,30 @@ index 0000000..30fd4e8
 +    left: 100px;
 +    transform: none;
 +}
++/* Says whether the film plays; OK on the bar changes it. */
++.vod-state {
++    flex: none;
++    width: 36px;
++    height: 36px;
++    margin-right: 24px;
++}
++.vod-state svg {
++    display: block;
++    width: 36px;
++    height: 36px;
++    fill: currentColor;
++}
 +.vod-foot {
 +    display: flex;
-+    align-items: center;
++    align-items: flex-start;
 +    justify-content: space-between;
-+    min-height: 72px;
++    padding-left: 60px;
 +    font-size: var(--tv-type-meta);
 +}
 +button.vod-next {
 +    display: flex;
 +    align-items: center;
-+    margin: 0;
++    margin: 0 0 0 28px;
 +    border-radius: 8px;
 +    background: rgba(70, 76, 90, 0.6);
 +    color: var(--tv-text);
@@ -14116,10 +14081,10 @@ index 2f07328..6829217 100644
                        )
 diff --git a/libs/tv/feature/src/player-parts.tsx b/libs/tv/feature/src/player-parts.tsx
 new file mode 100644
-index 0000000..82f3e7e
+index 0000000..4c88cc4
 --- /dev/null
 +++ b/libs/tv/feature/src/player-parts.tsx
-@@ -0,0 +1,138 @@
+@@ -0,0 +1,136 @@
 +import type { ComponentChildren } from 'preact';
 +import { TvIcon } from '@iptvnator/tv/ui';
 +import { canFitPicture, type Media, pictureFits } from '@iptvnator/tv/util';
@@ -14237,14 +14202,12 @@ index 0000000..82f3e7e
 +    );
 +}
 +
-+/** Player rows from top to bottom, each by the button the focus lands on. */
++/** Film player rows from top to bottom, each by the button the focus lands on. */
 +export const playerRows = [
 +    ['player-back'],
-+    ['player-pause', 'player-rewind', 'player-forward'],
 +    ['player-up-next'],
-+    ['player-series-details', 'player-options'],
 +    ['player-toggle'],
-+    ['player-next'],
++    ['player-options'],
 +];
 +/** Where Up or Down leads from a row, skipping rows with nothing to press. */
 +export function nextRow(
@@ -16202,6 +16165,37 @@ index 0000000..eb8b47e
 +        this.job = undefined;
 +    }
 +}
+diff --git a/libs/tv/feature/src/up-next-card.tsx b/libs/tv/feature/src/up-next-card.tsx
+index 9923a3c..dd0631c 100644
+--- a/libs/tv/feature/src/up-next-card.tsx
++++ b/libs/tv/feature/src/up-next-card.tsx
+@@ -26,6 +26,11 @@ import { PROGRESS_SAVE_RETRY_FOCUS } from './progress-save-notice';
+ 
+ const FOCUS_KEY = 'player-up-next';
+ 
++const onTimeBar = () =>
++    !!document.activeElement?.matches(
++        '.player-controls:not(.dormant) [data-focus="player-toggle"]'
++    );
++
+ /**
+  * Episodes autoplayed in a row on this TV (#2245), shared with desktop's
+  * rules: autoplay claims each one, any other start resets the run.
+@@ -240,11 +245,12 @@ export function useUpNext(
+         if (playingId) tvAutoplayStreak.playbackStarted();
+     }, [playingId]);
+ 
+-    // Only a new offer claims focus. A card returning after a warning cannot.
++    // Only a new offer claims focus. A card returning after a warning cannot,
++    // nor one that appears while the viewer moves along the time bar.
+     const offered = !!offeredCard;
+     const visible = !!card;
+     useLayoutEffect(() => {
+-        if (!offered || progressWarning.current) return;
++        if (!offered || progressWarning.current || onTimeBar()) return;
+         let owns = true;
+         restoreFocus(
+             FOCUS_KEY,
 diff --git a/libs/tv/feature/src/use-catalog.ts b/libs/tv/feature/src/use-catalog.ts
 index 8e92aa0..f4c4bfe 100644
 --- a/libs/tv/feature/src/use-catalog.ts
@@ -18710,7 +18704,7 @@ index edb7abd..7b7fd24 100644
                                  }
 diff --git a/libs/tv/feature/src/vod-controls.tsx b/libs/tv/feature/src/vod-controls.tsx
 new file mode 100644
-index 0000000..eb90884
+index 0000000..a5cd7df
 --- /dev/null
 +++ b/libs/tv/feature/src/vod-controls.tsx
 @@ -0,0 +1,429 @@
@@ -18737,7 +18731,6 @@ index 0000000..eb90884
 +} from './player-parts';
 +import { TvIcon } from '@iptvnator/tv/ui';
 +import { clock, endsAt, seekStep } from './vod-time';
-+import { VodTransport } from './vod-transport';
 +import { SubtitleOptions } from './subtitles';
 +import { ProgressSaveNotice } from './progress-save-notice';
 +
@@ -18746,13 +18739,11 @@ index 0000000..eb90884
 +/** The film jumps once the viewer has stopped choosing. */
 +const COMMIT_MS = 600;
 +
-+/** The one button that pauses with OK. */
-+const focusPause = () =>
-+    document
-+        .querySelector<HTMLElement>(
-+            '.native-player [data-focus="player-pause"]'
-+        )
-+        ?.focus();
++const seekableEnd = (video: HTMLVideoElement | null) => {
++    const ranges = video?.seekable;
++    const end = ranges?.length ? ranges.end(ranges.length - 1) : 0;
++    return Number.isFinite(end) ? end : 0;
++};
 +
 +/** Player controls for films and episodes; live channels keep their own. */
 +export function VodControls({
@@ -18783,6 +18774,7 @@ index 0000000..eb90884
 +    const jump = useRef({
 +        presses: 0,
 +        last: 0,
++        direction: 0,
 +        target: undefined as number | undefined,
 +    });
 +    const commitTimer = useRef<ReturnType<typeof setTimeout>>();
@@ -18820,30 +18812,35 @@ index 0000000..eb90884
 +        player?.seekTo(seconds);
 +        setTarget(undefined);
 +    };
-+    /** The arrows only move the mark on the bar; OK there makes the film jump. */
-+    const nudge = (direction: 1 | -1, jumps = true) => {
-+        if (!video || !duration) return;
++    /** The arrows move the mark on the bar, and the film follows by itself. */
++    const nudge = (direction: 1 | -1) => {
++        // Some files never say how long they are: then go as far as they allow.
++        const end = duration || seekableEnd(video);
++        if (!video || !end) return;
 +        const state = jump.current;
 +        const now = Date.now();
 +        if (now - state.last < 70) return;
-+        state.presses = now - state.last < SAME_JUMP_MS ? state.presses + 1 : 0;
++        // Turning back starts again with small steps.
++        state.presses =
++            now - state.last < SAME_JUMP_MS && state.direction === direction
++                ? state.presses + 1
++                : 0;
++        state.direction = direction;
 +        state.last = now;
-+        state.target = Math.max(
-+            0,
-+            Math.min(
-+                duration - 5,
-+                (state.target ?? player?.position ?? 0) +
-+                    direction * seekStep(state.presses, tv.data.seekStep)
-+            )
-+        );
++        const from = state.target ?? player?.position ?? 0;
++        const to = from + direction * seekStep(state.presses, tv.data.seekStep);
++        // Forward never leads back, even in the last seconds.
++        state.target =
++            direction > 0
++                ? Math.max(from, Math.min(end - 5, to))
++                : Math.max(0, to);
 +        setTarget(state.target);
 +        clearTimeout(commitTimer.current);
-+        if (jumps) commitTimer.current = setTimeout(commit, COMMIT_MS);
++        commitTimer.current = setTimeout(commit, COMMIT_MS);
 +    };
-+    /** Leaving the bar without OK: the film goes on where it was. */
 +    const forget = () => {
 +        clearTimeout(commitTimer.current);
-+        jump.current = { presses: 0, last: 0, target: undefined };
++        jump.current = { presses: 0, last: 0, direction: 0, target: undefined };
 +        setTarget(undefined);
 +    };
 +    useEffect(() => {
@@ -18865,7 +18862,8 @@ index 0000000..eb90884
 +        reveal: controls.reveal,
 +    };
 +    // Before the controls' own listener: with nothing on screen any arrow or OK
-+    // only shows the controls, on the pause button.
++    // only shows the controls, on the time bar. There OK pauses, Left and Right
++    // move the film, and Down leads to its settings.
 +    useEffect(() => {
 +        const key = (event: KeyboardEvent) => {
 +            if (document.querySelector('[data-tv-modal]')) return;
@@ -18892,13 +18890,13 @@ index 0000000..eb90884
 +                event.preventDefault();
 +                event.stopImmediatePropagation();
 +                state.reveal();
-+                state.nudge(right ? 1 : -1, false);
++                state.nudge(right ? 1 : -1);
 +            } else if (state.shown && !state.attention && (up || down)) {
 +                // Whole rows, not distances: the bar spans the screen and the
 +                // buttons above and below it sit at its ends.
 +                const from = focused?.dataset.focus ?? '';
 +                const row = focused?.closest('.player-icons')
-+                    ? 3
++                    ? playerRows.length - 1
 +                    : playerRows.findIndex((keys) => keys.includes(from));
 +                if (row < 0) return;
 +                event.preventDefault();
@@ -18915,7 +18913,7 @@ index 0000000..eb90884
 +                event.stopImmediatePropagation();
 +                if (event.repeat) return;
 +                state.reveal();
-+                focusPause();
++                bar.current?.focus();
 +            }
 +        };
 +        window.addEventListener('keydown', key, true);
@@ -18927,7 +18925,7 @@ index 0000000..eb90884
 +    // A new title never inherits the jump chosen in the last one.
 +    useLayoutEffect(() => {
 +        clearTimeout(commitTimer.current);
-+        jump.current = { presses: 0, last: 0, target: undefined };
++        jump.current = { presses: 0, last: 0, direction: 0, target: undefined };
 +        setTarget(undefined);
 +        setChoosing(undefined);
 +    }, [item.id]);
@@ -18968,13 +18966,6 @@ index 0000000..eb90884
 +                        <span class="vod-ends">{`Ends at ${ends}`}</span>
 +                    ) : null}
 +                </div>
-+                <VodTransport
-+                    video={video}
-+                    waiting={waiting}
-+                    paused={player?.paused ?? true}
-+                    nudge={nudge}
-+                    toggle={toggle}
-+                />
 +                <div class="player-bottom">
 +                    <div class="player-heading">
 +                        <div class="player-about">
@@ -19008,6 +18999,54 @@ index 0000000..eb90884
 +                                </p>
 +                            ) : null}
 +                        </div>
++                    </div>
++                    <div class="vod-timeline">
++                        <span class="vod-state" aria-hidden="true">
++                            <TvIcon name={player?.paused ? 'pause' : 'play'} />
++                        </span>
++                        <button
++                            ref={bar}
++                            class={`vod-seek ${target === undefined ? '' : 'moving'}`}
++                            data-focus="player-toggle"
++                            role="slider"
++                            aria-label="Playback position"
++                            aria-valuemin={0}
++                            aria-valuemax={Math.round(duration)}
++                            aria-valuenow={Math.round(position)}
++                            aria-valuetext={clock(position)}
++                            onFocus={controls.reveal}
++                            onBlur={() => {
++                                if (jump.current.target !== undefined) commit();
++                            }}
++                            onClick={(event) => {
++                                // A key press has no pointer position.
++                                if (event.detail && duration) {
++                                    const box =
++                                        event.currentTarget.getBoundingClientRect();
++                                    player?.seekTo(
++                                        ((event.clientX - box.left) /
++                                            box.width) *
++                                            duration
++                                    );
++                                } else if (jump.current.target !== undefined)
++                                    commit();
++                                else toggle();
++                            }}
++                        >
++                            <span class="vod-track">
++                                <i style={{ width: `${share}%` }} />
++                            </span>
++                            <b style={{ left: `${share}%` }}>
++                                {target === undefined ? '' : clock(target)}
++                            </b>
++                        </button>
++                    </div>
++                    <div class="vod-foot">
++                        <span class="seek-time">
++                            {duration
++                                ? `${clock(position)} / ${clock(duration)}`
++                                : clock(position)}
++                        </span>
 +                        <div class="player-icons" data-tv-horizontal>
 +                            {item.kind === 'episode' ? (
 +                                <PlayerIcon
@@ -19060,63 +19099,18 @@ index 0000000..eb90884
 +                                    onClick={() => tv.favorite(item)}
 +                                />
 +                            )}
++                            {vod.next ? (
++                                <button
++                                    class="vod-next"
++                                    data-focus="player-next"
++                                    disabled={vod.activating}
++                                    onClick={() => void vod.playNext()}
++                                >
++                                    <span>Next episode</span>
++                                    <TvIcon name="next" />
++                                </button>
++                            ) : null}
 +                        </div>
-+                    </div>
-+                    <div class="vod-timeline">
-+                        <button
-+                            ref={bar}
-+                            class={`vod-seek ${target === undefined ? '' : 'moving'}`}
-+                            data-focus="player-toggle"
-+                            role="slider"
-+                            aria-label="Playback position"
-+                            aria-valuemin={0}
-+                            aria-valuemax={Math.round(duration)}
-+                            aria-valuenow={Math.round(position)}
-+                            aria-valuetext={clock(position)}
-+                            onFocus={controls.reveal}
-+                            onBlur={() => {
-+                                if (jump.current.target !== undefined) forget();
-+                            }}
-+                            onClick={(event) => {
-+                                // A key press has no pointer position.
-+                                if (event.detail && duration) {
-+                                    const box =
-+                                        event.currentTarget.getBoundingClientRect();
-+                                    player?.seekTo(
-+                                        ((event.clientX - box.left) /
-+                                            box.width) *
-+                                            duration
-+                                    );
-+                                } else if (jump.current.target !== undefined)
-+                                    commit();
-+                                else focusPause();
-+                            }}
-+                        >
-+                            <span class="vod-track">
-+                                <i style={{ width: `${share}%` }} />
-+                            </span>
-+                            <b style={{ left: `${share}%` }}>
-+                                {target === undefined ? '' : clock(target)}
-+                            </b>
-+                        </button>
-+                    </div>
-+                    <div class="vod-foot">
-+                        <span class="seek-time">
-+                            {duration
-+                                ? `${clock(position)} / ${clock(duration)}`
-+                                : clock(position)}
-+                        </span>
-+                        {vod.next ? (
-+                            <button
-+                                class="vod-next"
-+                                data-focus="player-next"
-+                                disabled={vod.activating}
-+                                onClick={() => void vod.playNext()}
-+                            >
-+                                <span>Next episode</span>
-+                                <TvIcon name="next" />
-+                            </button>
-+                        ) : null}
 +                    </div>
 +                    <PlayerError tv={tv} />
 +                    <ProgressSaveNotice
@@ -19172,62 +19166,6 @@ index 0000000..f1f0b32
 +        hour: '2-digit',
 +        minute: '2-digit',
 +    });
-diff --git a/libs/tv/feature/src/vod-transport.tsx b/libs/tv/feature/src/vod-transport.tsx
-new file mode 100644
-index 0000000..59b3202
---- /dev/null
-+++ b/libs/tv/feature/src/vod-transport.tsx
-@@ -0,0 +1,50 @@
-+import { TvIcon } from '@iptvnator/tv/ui';
-+
-+/** Back, pause and forward in the middle of the picture. */
-+export function VodTransport({
-+    video,
-+    waiting,
-+    paused,
-+    nudge,
-+    toggle,
-+}: {
-+    video: HTMLVideoElement | null;
-+    waiting: boolean;
-+    paused: boolean;
-+    nudge: (direction: 1 | -1) => void;
-+    toggle: () => void;
-+}) {
-+    return (
-+        <div
-+            class={`vod-transport ${waiting ? 'waiting' : ''}`}
-+            data-tv-horizontal
-+        >
-+            <button
-+                data-focus="player-rewind"
-+                aria-label="Rewind"
-+                onClick={() => nudge(-1)}
-+            >
-+                <TvIcon name="rewind" />
-+            </button>
-+            <button
-+                class="vod-pause"
-+                data-focus="player-pause"
-+                aria-label={
-+                    video?.ended ? 'Watch again' : paused ? 'Play' : 'Pause'
-+                }
-+                onClick={toggle}
-+            >
-+                <TvIcon
-+                    name={video?.ended ? 'restart' : paused ? 'play' : 'pause'}
-+                />
-+            </button>
-+            <button
-+                data-focus="player-forward"
-+                aria-label="Fast forward"
-+                onClick={() => nudge(1)}
-+            >
-+                <TvIcon name="forward" />
-+            </button>
-+        </div>
-+    );
-+}
 diff --git a/libs/tv/feature/src/watch-actions.tsx b/libs/tv/feature/src/watch-actions.tsx
 index 9a0ddd4..43ec7b4 100644
 --- a/libs/tv/feature/src/watch-actions.tsx
@@ -21888,10 +21826,10 @@ index 0000000..90802cf
 +});
 diff --git a/libs/tv/testing/vod-player.test.ts b/libs/tv/testing/vod-player.test.ts
 new file mode 100644
-index 0000000..0203c0b
+index 0000000..9771dd0
 --- /dev/null
 +++ b/libs/tv/testing/vod-player.test.ts
-@@ -0,0 +1,133 @@
+@@ -0,0 +1,124 @@
 +import { test } from 'node:test';
 +import assert from 'node:assert/strict';
 +import {
@@ -21996,24 +21934,15 @@ index 0000000..0203c0b
 +    assert.equal(set.size, 0);
 +});
 +
-+test('up and down move between player rows and skip empty ones', () => {
++test('up and down lead from the time bar to the settings and back', () => {
 +    const all = () => true;
-+    assert.equal(nextRow(4, -1, all), 'player-series-details');
-+    assert.equal(nextRow(3, -1, all), 'player-up-next');
-+    assert.equal(nextRow(2, -1, all), 'player-pause');
-+    assert.equal(nextRow(1, -1, all), 'player-back');
++    assert.equal(nextRow(2, 1, all), 'player-options');
++    assert.equal(nextRow(3, 1, all), undefined);
++    assert.equal(nextRow(3, -1, all), 'player-toggle');
++    assert.equal(nextRow(2, -1, all), 'player-up-next');
 +    assert.equal(nextRow(0, -1, all), undefined);
-+    assert.equal(nextRow(4, 1, all), 'player-next');
-+    const film = (key: string) =>
-+        ![
-+            'player-up-next',
-+            'player-series-details',
-+            'player-next',
-+            'player-retry-next',
-+        ].includes(key);
-+    assert.equal(nextRow(4, -1, film), 'player-options');
-+    assert.equal(nextRow(3, -1, film), 'player-pause');
-+    assert.equal(nextRow(4, 1, film), undefined);
++    const noCard = (key: string) => key !== 'player-up-next';
++    assert.equal(nextRow(2, -1, noCard), 'player-back');
 +});
 +
 +test('the programme on air shows how much has passed', () => {

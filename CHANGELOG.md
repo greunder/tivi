@@ -7,6 +7,8 @@
 - Films et épisodes : quand le bouton de la piste sonore est sélectionné, **VF** et **VOSTFR** apparaissent au-dessus. Haut,
   gauche ou droite, puis OK. Une version que le fichier ne contient pas est grisée. En anglais, seul VOSTFR est proposé.
   Ces raccourcis sont **éteints au départ** : ils s'allument dans **Réglages > Lecture**.
+- Films et séries : **plus aucun bouton au milieu de l'écran**. OK affiche les commandes, OK de nouveau met
+  en pause, Gauche et Droite avancent ou reculent sans valider, et Bas mène aux réglages de lecture.
 - Au lancement, la sélection est sur le **premier contenu de l'accueil**, comme dans les autres rubriques.
 - Passerelle web : une recherche faite alors que la passerelle est fermée n'empêche plus de la trouver ensuite. La télé ne
   cherche plus que dans les réseaux qui existent chez vous.

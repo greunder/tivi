@@ -15,7 +15,7 @@ const regle = async (page, champ, geste) => { await p.menu('settings'); await p.
 
 await p.js(`window.ReactNativeWebView={postMessage(){}};window.__vegaNative=true;0`);
 await film(); p.ok(await bulle() === '', 'option éteinte au départ : pas de bulle');
-await p.key('Up'); p.ok(await p.js(`document.activeElement.dataset.focus`) === 'player-pause', 'option éteinte : Haut va à la lecture'); await quitte();
+await p.key('Up'); p.ok(await p.js(`document.activeElement.dataset.focus`) === 'player-toggle', 'option éteinte : Haut va à la barre de temps'); await quitte();
 await regle('playback', '', () => p.js(`document.querySelector('[data-focus="settings:versionPresets:value"]').click()`)); await img('reglage-versions');
 await film(); p.ok(await bulle() === '✓ VF | VOSTFR', 'option allumée, en français : ' + await bulle()); await quitte();
 await p.menu('settings'); await p.go('settings:language'); await p.key('OK'); await wait(400); p.ok(await p.js(`document.querySelector('#settings-panel-language h2').textContent`) === 'Langue', 'réglage Langue'); await img('langue-fr');

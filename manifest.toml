@@ -5,7 +5,7 @@ title = "Tivi"
 icon = "@image/icon.png"
 version = "1.2.2"
 # Floor so local builds pass vpt validate; pass an increasing --build-number for every Appstore upload.
-build-number = 19
+build-number = 20
 id = "com.example.tivi"
 
 [os.version]

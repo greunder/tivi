@@ -28,6 +28,6 @@ await img('versions-2'); await wait(1500);
 const apres = await p.js(`document.querySelector('video').currentTime`); p.ok(apres > avant && apres < avant + 12, `le film continue au même endroit : ${avant.toFixed(1)} → ${apres.toFixed(1)} s`);
 p.ok(await cle() === 'player-version:vostfr', 'la sélection reste sur VOSTFR');
 await p.key('Left'); await p.key('OK'); p.ok(await jusqua(bulle, '✓ VF * | VOSTFR') === '✓ VF * | VOSTFR' && await jusqua(texte, '') === '' && /Français/.test(await son()), 'retour en VF : son français, sans sous-titres');
-await p.key('Down'); p.ok(await cle() === 'player-options', 'Bas : retour au bouton'); await p.key('Up'); await p.key('Up'); p.ok(await cle() === 'player-pause', 'Haut depuis la bulle : lecture, ' + await cle()); p.ok(await bulle() === '', 'bulle refermée');
+await p.key('Down'); p.ok(await cle() === 'player-options', 'Bas : retour au bouton'); await p.key('Up'); await p.key('Up'); p.ok(await cle() === 'player-toggle', 'Haut depuis la bulle : lecture, ' + await cle()); p.ok(await bulle() === '', 'bulle refermée');
 await p.go('player-options'); await p.key('OK'); p.ok(await p.js(`!!document.querySelector('[data-tv-modal]')`), 'OK sur le bouton : les réglages complets');
 p.bilan();
