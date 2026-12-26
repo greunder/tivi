@@ -16,7 +16,14 @@ else
   git -C "$src" apply "$root/web/tivi.patch"
   (cd "$src" && ELECTRON_SKIP_BINARY_DOWNLOAD=1 npx -y pnpm@10.33.0 install --frozen-lockfile --ignore-scripts)
 fi
-(cd "$src" && npx vite build --config apps/tv/vite.config.ts)
+# Les deux versions affichées dans Réglages > À propos : la nôtre vient de manifest.toml,
+# celle d'IPTVnator de son package.json, qui doit être celui du commit de départ.
+upstream="$(git -C "$src" show "$commit:package.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
+[ "$upstream" = "$(node -p 'require(process.argv[1]).version' "$src/package.json")" ] || {
+  echo "La version d'IPTVnator ne correspond pas à web/UPSTREAM." >&2
+  exit 1
+}
+(cd "$src" && TIVI_MANIFEST="$root/manifest.toml" npx vite build --config apps/tv/vite.config.ts)
 rm -rf "$root/assets"
 mkdir -p "$root/assets"
 cp -R "$src/dist/apps/tv/." "$root/assets/"
@@ -25,5 +32,6 @@ cp "$root/web/remux/remux.js" "$root/assets/remux.js"
 mkdir -p "$root/assets/image"
 cp "$root/web/icon.png" "$root/assets/image/icon.png"
 rm -f "$root/assets/appinfo.json"
+printf '%s\n' "$upstream" >"$root/web/UPSTREAM-VERSION"
 cp "$root/web/LICENSE-IPTVnator.md" "$root/assets/LICENSE-IPTVnator.md"
 cp "$root/web/THIRD-PARTY.md" "$root/assets/THIRD-PARTY.md"

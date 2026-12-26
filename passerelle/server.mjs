@@ -15,7 +15,8 @@ import {
 } from 'node:fs';
 import http from 'node:http';
 import {homedir, networkInterfaces} from 'node:os';
-import {dirname, join} from 'node:path';
+import {dirname, join, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {categories, channels, check, checkTmdb, titles} from './provider.mjs';
 import {agree, commitment, pairingKeys, seal, unseal} from './secret.mjs';
 import {
@@ -30,10 +31,18 @@ import {
 import {createUpdater, fingerprint, VERSION} from './update.mjs';
 
 const PORT = Number(process.env.PORT) || 4780;
-const FILE =
-  process.env.TIVI_DATA || join(homedir(), '.tivi', 'passerelle.json');
-const PAGE = readFileSync(new URL('page.html', import.meta.url));
+const FILE = resolve(
+  process.env.TIVI_DATA || join(homedir(), '.tivi', 'passerelle.json'),
+);
+/** Full path: the folder it was opened from may be replaced meanwhile. */
+const OWN = fileURLToPath(import.meta.url);
+const PAGE = readFileSync(new URL('page.html', import.meta.url), 'utf8').replace(
+  /\{\{VERSION\}\}/g,
+  VERSION,
+);
+/** A pairing code lasts this long, for a few tries. */
 const PAIRING_MS = 5 * 60 * 1000;
+const PAIRING_TRIES = 5;
 /** A code shown on a paired TV opens the page this long. */
 const OPENING_MS = 10 * 60 * 1000;
 const OPENING_TRIES = 5;
@@ -119,16 +128,69 @@ function openingCode() {
   };
   return {code: opening.code, lasts: OPENING_MS};
 }
+const ownAddresses = () => [
+  '127.0.0.1',
+  '::1',
+  ...Object.values(networkInterfaces())
+    .flat()
+    .map(({address}) => address),
+];
+/**
+ * Asked from this very computer. The name in the address counts too: a
+ * website that points its own name here is not the page of the gateway.
+ */
+function fromHere(request) {
+  const own = ownAddresses();
+  const from = String(request.socket.remoteAddress ?? '').replace(/^::ffff:/, '');
+  const asked = String(request.headers.host ?? '').replace(/:\d+$/, '');
+  return own.includes(from) && ['localhost', ...own].includes(asked);
+}
+/** Takes a TV in: its code was typed, or compared, on this computer. */
+function acceptTv(id, asked) {
+  save({
+    ...state,
+    tvs: [
+      ...state.tvs,
+      {id, name: asked.name, key: asked.key, paired: Date.now()},
+    ],
+  });
+  asked.status = 'accepted';
+}
+/**
+ * The code of a TV that asks to be paired, typed on this computer. Never from
+ * elsewhere: any device at home can ask, and it knows the code of its own.
+ */
+function pairWith(code) {
+  const asking = [...waiting()].filter(([, {status}]) => status === 'waiting');
+  const right = asking.filter(([, asked]) => equal(code, asked.code));
+  if (right.length === 1) {
+    acceptTv(...right[0]);
+    return true;
+  }
+  asking.forEach(([id, asked]) => {
+    asked.tries = (asked.tries ?? PAIRING_TRIES) - 1;
+    if (asked.tries <= 0) {
+      requests.delete(id);
+    }
+  });
+  return false;
+}
 /** The page's key for the right code. A few wrong ones end the code. */
-function openWith(code) {
+function openWith(typed, here) {
+  const code = String(typed).replace(/\s/g, '');
+  if (here && pairWith(code)) {
+    return {key: state.key};
+  }
   if (!opening || Date.now() > opening.until) {
     opening = undefined;
     throw new Refusal(
       403,
-      'Ce code n’est plus valable. Affichez-en un nouveau sur la télé.',
+      here
+        ? 'Ce code n’est pas valable. Affichez-en un nouveau sur la télé.'
+        : 'Ce code n’est pas valable ici. Affichez-en un nouveau sur la télé. Pour associer une télé, ouvrez cette page sur l’ordinateur où la passerelle est ouverte.',
     );
   }
-  if (!equal(String(code).replace(/\s/g, ''), opening.code)) {
+  if (!equal(code, opening.code)) {
     if (--opening.tries <= 0) {
       opening = undefined;
     }
@@ -359,15 +421,10 @@ const actions = {
       throw new Refusal(404, 'Cette demande a expiré.');
     }
     if (accept) {
-      save({
-        ...state,
-        tvs: [
-          ...state.tvs,
-          {id, name: asked.name, key: asked.key, paired: Date.now()},
-        ],
-      });
+      acceptTv(id, asked);
+    } else {
+      asked.status = 'refused';
     }
-    asked.status = accept ? 'accepted' : 'refused';
   },
   async 'tv/delete'({id}) {
     save({...state, tvs: state.tvs.filter((tv) => tv.id !== id)});
@@ -439,7 +496,10 @@ const server = http.createServer(async (request, response) => {
         .end(PAGE);
     } else if (path === '/open' && request.method === 'POST') {
       // Other websites cannot send this header.
-      send(200, openWith(request.headers['x-code'] ?? ''));
+      send(
+        200,
+        openWith(request.headers['x-code'] ?? '', fromHere(request)),
+      );
     } else if (path.startsWith('/api/') && request.method === 'POST') {
       // Other websites cannot send this header, nor know the key.
       if (!equal(request.headers['x-key'] ?? '', state.key)) {
@@ -471,8 +531,9 @@ const server = http.createServer(async (request, response) => {
 /** The new gateway runs under this one, so its window and Ctrl + C still work. */
 function restart() {
   server.close(() => {
-    const next = spawn(process.execPath, process.argv.slice(1), {
+    const next = spawn(process.execPath, [OWN, ...process.argv.slice(2)], {
       stdio: 'inherit',
+      cwd: dirname(OWN),
       env: {...process.env, NO_OPEN: '1'},
     });
     const pass = (signal) => next.kill(signal);

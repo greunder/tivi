@@ -8,6 +8,16 @@
   vide ne s'affiche pas.
 - Films et Séries : première catégorie **Historique**, propre à chaque rubrique, du plus récent au plus ancien, avec les
   titres commencés et terminés. Supprimer un titre dans la page Historique le retire ici aussi.
+- Menu de gauche : après OK, la sélection arrive sur le **premier contenu** de la rubrique, en haut de la page. Si la liste
+  charge encore, elle attend, sauf si vous avez déjà changé la sélection. Une liste vide la laisse sur sa catégorie.
+- Passerelle web : la télé affiche une adresse **seulement si une passerelle y répond**, même avant l'association, et le dit
+  clairement si aucune ne répond.
+- Première association : tapez sur l'ordinateur le code affiché par la télé. Il change à chaque demande, vaut 5 minutes et
+  5 essais, et ne marche que sur l'ordinateur où la passerelle est ouverte.
+- Une passerelle absente, une nouvelle adresse ou une erreur ne supprime plus jamais l'association de la télé.
+- **À propos** affiche la version et le build de Tivi, puis la version d'IPTVnator sur laquelle il est basé. Jusqu'à la 1.2.0,
+  seul le numéro d'IPTVnator y figurait. La page de la passerelle affiche aussi sa version, et se recharge si elle change.
+- `install.sh` ne remplace jamais une version par une plus ancienne, et ne réinstalle pas une version déjà présente.
 
 ## 1.2.0 — 26 décembre 2026
 

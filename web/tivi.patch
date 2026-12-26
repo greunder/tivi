@@ -1,3 +1,76 @@
+diff --git a/apps/tv/build-info.test.mjs b/apps/tv/build-info.test.mjs
+index 97fd0f1..aaf1432 100644
+--- a/apps/tv/build-info.test.mjs
++++ b/apps/tv/build-info.test.mjs
+@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { join } from 'node:path';
+ import { fileURLToPath } from 'node:url';
+-import { tvBuildInfo, tvBuildIdentity } from './build-info.ts';
++import { tiviVersion, tvBuildInfo, tvBuildIdentity } from './build-info.ts';
+ 
+ function fixture(t) {
+     const root = mkdtempSync(join(tmpdir(), 'tv-build-info-'));
+@@ -35,6 +35,7 @@ function fixture(t) {
+ test('TV version follows the workspace even with a stale app manifest and no Git', (t) => {
+     const { root, app } = fixture(t);
+     assert.deepEqual(tvBuildInfo(root, '2026-01-02T03:04:05.000Z', ''), {
++        tivi: undefined,
+         title: app.title,
+         version: '0.30.0',
+         vendor: app.vendor,
+@@ -112,3 +113,20 @@ test('a new revision and local changes invalidate the build identity cache key',
+         { ...next, modified: true }
+     );
+ });
++
++test('Tivi names its own version and build, beside that of IPTVnator', (t) => {
++    const { root } = fixture(t);
++    const file = join(root, 'manifest.toml');
++    writeFileSync(
++        file,
++        'schema-version = 1\n[package]\nversion = "3.2.1"\nbuild-number = 45\n'
++    );
++    assert.deepEqual(tiviVersion(file), { version: '3.2.1', build: '45' });
++    process.env.TIVI_MANIFEST = file;
++    t.after(() => delete process.env.TIVI_MANIFEST);
++    const info = tvBuildInfo(root, '', '');
++    assert.deepEqual(info.tivi, { version: '3.2.1', build: '45' });
++    assert.equal(info.releaseVersion, '0.30.0');
++    writeFileSync(file, 'version = "3.2.1"\n');
++    assert.throws(() => tiviVersion(file), /build-number/);
++});
+diff --git a/apps/tv/build-info.ts b/apps/tv/build-info.ts
+index e70cbf3..b4affa5 100644
+--- a/apps/tv/build-info.ts
++++ b/apps/tv/build-info.ts
+@@ -44,6 +44,18 @@ export function tvPackageInfo(
+     return { app, pkg, releaseVersion: nightly || pkg.version };
+ }
+ 
++/** What Tivi's manifest.toml says; `file` comes from its web/build.sh. */
++export function tiviVersion(file = process.env.TIVI_MANIFEST) {
++    if (!file) return undefined;
++    const text = readFileSync(file, 'utf8');
++    const read = (name: string) => {
++        const value = new RegExp(`^${name} *= *"?([\\d.]+)"?`, 'm').exec(text);
++        if (!value) throw new Error(`manifest.toml has no ${name}`);
++        return value[1];
++    };
++    return { version: read('version'), build: read('build-number') };
++}
++
+ export function tvBuildInfo(
+     root = process.cwd(),
+     builtAt = new Date().toISOString(),
+@@ -51,6 +63,7 @@ export function tvBuildInfo(
+ ): TvBuildInfo {
+     const { app, pkg, releaseVersion } = tvPackageInfo(root, nightly);
+     return {
++        tivi: tiviVersion(),
+         title: app.title,
+         version: app.version,
+         releaseVersion,
 diff --git a/apps/tv/index.html b/apps/tv/index.html
 index f914609..866f196 100644
 --- a/apps/tv/index.html
@@ -3928,10 +4001,10 @@ index 0000000..4744957
 +`;
 diff --git a/apps/tv/src/french-texts.ts b/apps/tv/src/french-texts.ts
 new file mode 100644
-index 0000000..428b709
+index 0000000..248d0c3
 --- /dev/null
 +++ b/apps/tv/src/french-texts.ts
-@@ -0,0 +1,410 @@
+@@ -0,0 +1,414 @@
 +/** English interface texts, one per line: English = French. Others stay English. */
 +export const TEXTS = `
 +From your source = De votre source
@@ -4018,16 +4091,20 @@ index 0000000..428b709
 +Asking the web gateway for a code… = Demande d’un code à la passerelle…
 +The web gateway on the computer is an older version. Update it to get a code. = La passerelle de l’ordinateur est une version plus ancienne. Mettez-la à jour pour obtenir un code.
 +No code: the web gateway does not answer. = Pas de code : la passerelle ne répond pas.
-+The web gateway does not answer at this address. Open it on your computer: if its address changed, this TV finds it by itself. = La passerelle ne répond pas à cette adresse. Ouvrez-la sur votre ordinateur : si son adresse a changé, la télé la retrouve seule.
++No web gateway answers for now. Open it on your computer: this TV finds its address by itself, and stays paired. = Aucune passerelle ne répond pour l’instant. Ouvrez-la sur votre ordinateur : la télé retrouve seule son adresse et reste associée.
 +Manage your playlists, TMDB and the categories to show from a computer or a phone. Changes reach this TV by themselves. = Gérez vos playlists, TMDB et les catégories à afficher depuis un ordinateur ou un téléphone. Les changements arrivent seuls sur cette télé.
 +Looking for the web gateway on your home network… = Recherche de la passerelle sur votre réseau…
 +No web gateway found. Start it on your computer, or enter its address. = Aucune passerelle trouvée. Lancez-la sur votre ordinateur, ou saisissez son adresse.
 +The request was refused on the computer. = La demande a été refusée sur l’ordinateur.
-+The computer removed this TV. Pair it again to go on. = L’ordinateur a retiré cette télé. Associez-la de nouveau pour continuer.
++The web gateway no longer knows this TV. Pair it again: your playlists stay here. = La passerelle ne connaît plus cette télé. Associez-la de nouveau : vos playlists restent ici.
++Pair again = Associer de nouveau
 +Synchronising… = Synchronisation…
 +Synchronise now = Synchroniser maintenant
 +Stop synchronising = Ne plus synchroniser
-+Accept this TV on the computer. Code: = Acceptez cette télé sur l’ordinateur. Code :
++The web gateway answers at this address: = La passerelle répond à cette adresse :
++On the computer where the web gateway is open, go to: = Sur l’ordinateur où la passerelle est ouverte, ouvrez :
++Type this code there. It works for 5 minutes. = Tapez-y ce code. Il est valable 5 minutes.
++Search again = Chercher de nouveau
 +No playlist yet? Try the app with free films. = Pas encore de playlist ? Essayez l’app avec des films libres de droits.
 +Try the demonstration = Essayer la démonstration
 +Pair with the web gateway = Associer la passerelle web
@@ -5123,7 +5200,7 @@ index 0000000..283e5b4
 +}
 diff --git a/apps/tv/src/vod.css b/apps/tv/src/vod.css
 new file mode 100644
-index 0000000..37fbb24
+index 0000000..bb0e840
 --- /dev/null
 +++ b/apps/tv/src/vod.css
 @@ -0,0 +1,607 @@
@@ -5654,7 +5731,7 @@ index 0000000..37fbb24
 +}
 +
 +/* Web gateway */
-+.companion-code strong {
++.companion-code strong:not(.companion-address) {
 +    display: block;
 +    margin: var(--tv-space-2) 0;
 +    font-size: 110px;
@@ -8535,19 +8612,35 @@ index 377c1fe..d86ce1a 100644
      }
  }
 diff --git a/libs/tv/feature/src/about.tsx b/libs/tv/feature/src/about.tsx
-index eae893f..4b99e15 100644
+index eae893f..8917a88 100644
 --- a/libs/tv/feature/src/about.tsx
 +++ b/libs/tv/feature/src/about.tsx
-@@ -29,7 +29,7 @@ export function About({ build }: { build: TvBuildInfo }) {
+@@ -3,6 +3,8 @@ import { tvPlatformLabels } from '@iptvnator/tv/util';
+ import { useEffect, useState } from 'preact/hooks';
+ 
+ export interface TvBuildInfo {
++    /** Tivi's own version and build, from its manifest.toml. */
++    tivi?: { version: string; build: string };
+     title: string;
+     version: string;
+     releaseVersion: string;
+@@ -28,8 +30,13 @@ export function About({ build }: { build: TvBuildInfo }) {
+     const chrome = /Chrome\/([\d.]+)/.exec(navigator.userAgent)?.[1];
      const platform = tvPlatformLabels[currentTvPlatform()];
      const application = [
-         ['TV app version', build.version],
+-        ['TV app version', build.version],
 -        ['IPTVnator release', build.releaseVersion],
-+        ['Version IPTVnator d’origine', build.releaseVersion],
++        [
++            'Version',
++            build.tivi
++                ? `Tivi ${build.tivi.version} (build ${build.tivi.build})`
++                : 'Not available',
++        ],
++        ['Projet d’origine', `Basé sur IPTVnator ${build.releaseVersion}`],
          [
              'Revision',
              build.revision
-@@ -50,10 +50,11 @@ export function About({ build }: { build: TvBuildInfo }) {
+@@ -50,10 +57,11 @@ export function About({ build }: { build: TvBuildInfo }) {
          ['This device', runtime],
      ];
      return (
@@ -8561,7 +8654,7 @@ index eae893f..4b99e15 100644
              </p>
              <div class="about-columns">
                  {groups.map(([heading, rows]) => (
-@@ -70,6 +71,25 @@ export function About({ build }: { build: TvBuildInfo }) {
+@@ -70,6 +78,25 @@ export function About({ build }: { build: TvBuildInfo }) {
                      </section>
                  ))}
              </div>
@@ -9195,10 +9288,10 @@ index 0000000..1244627
 +}
 diff --git a/libs/tv/feature/src/companion-settings.tsx b/libs/tv/feature/src/companion-settings.tsx
 new file mode 100644
-index 0000000..7d87572
+index 0000000..bc962f2
 --- /dev/null
 +++ b/libs/tv/feature/src/companion-settings.tsx
-@@ -0,0 +1,156 @@
+@@ -0,0 +1,213 @@
 +import { restoreFocus } from '@iptvnator/tv/ui';
 +import { useEffect, useState } from 'preact/hooks';
 +import type { TvModel } from './use-tv';
@@ -9208,7 +9301,6 @@ index 0000000..7d87572
 +    missing:
 +        'No web gateway found. Start it on your computer, or enter its address.',
 +    refused: 'The request was refused on the computer.',
-+    forgotten: 'The computer removed this TV. Pair it again to go on.',
 +};
 +
 +const pageTexts = {
@@ -9216,19 +9308,70 @@ index 0000000..7d87572
 +    old: 'The web gateway on the computer is an older version. Update it to get a code.',
 +    failed: 'No code: the web gateway does not answer.',
 +};
++const FOUND = 'The web gateway answers at this address:';
++const spaced = (code: string) => code.replace(/(...)/, '$1 ');
 +
 +/** Pairs this TV with the web gateway and shows how they get along. */
-+export function CompanionSettings({ tv }: { tv: TvModel }) {
++export function CompanionSettings({
++    tv,
++    open,
++}: {
++    tv: TvModel;
++    /** The section is on the screen. */
++    open: boolean;
++}) {
 +    const { companion } = tv;
 +    const [address, setAddress] = useState('');
-+    const { link, status, page } = companion;
++    const { link, status, page, nearby } = companion;
 +    const pairing = status === 'searching' || status === 'code';
-+    // Once accepted on the computer, the pairing button is gone.
 +    const paired = !!link;
++    // An address is only shown while a gateway answers there.
++    useEffect(() => {
++        if (!open) return;
++        if (paired) companion.syncNow();
++        else companion.look();
++    }, [open, paired]);
++    // Once accepted on the computer, the pairing button is gone.
 +    useEffect(() => {
 +        if (paired && document.activeElement === document.body)
 +            restoreFocus('companion:open');
 +    }, [paired]);
++    const found = typeof nearby === 'object' ? nearby.url : undefined;
++    const code =
++        status === 'code' ? (
++            <div class="companion-code" role="status">
++                <p>On the computer where the web gateway is open, go to:</p>
++                <strong class="companion-address">{found}</strong>
++                <p>Type this code there. It works for 5 minutes.</p>
++                <strong>{spaced(companion.code)}</strong>
++            </div>
++        ) : null;
++    const pair = (label: string) => (
++        <button
++            type="button"
++            class="primary"
++            data-focus="companion:pair"
++            onClick={() =>
++                pairing ? companion.cancel() : void companion.pair(address)
++            }
++        >
++            {pairing ? 'Cancel' : label}
++        </button>
++    );
++    const forget = (
++        <button
++            type="button"
++            data-focus="companion:forget"
++            onClick={() =>
++                void companion
++                    .forget()
++                    .then(() => restoreFocus('companion:pair'))
++                    .catch(() => tv.setError('Settings could not be saved.'))
++            }
++        >
++            Stop synchronising
++        </button>
++    );
 +    return (
 +        <section class="companion-settings">
 +            <h2>Web gateway</h2>
@@ -9236,25 +9379,42 @@ index 0000000..7d87572
 +                Manage your playlists, TMDB and the categories to show from a
 +                computer or a phone. Changes reach this TV by themselves.
 +            </p>
-+            {link ? (
++            {link && (status === 'forgotten' || pairing) ? (
++                <>
++                    {code ?? (
++                        <p role="status">
++                            {texts[status] ??
++                                'The web gateway no longer knows this TV. Pair it again: your playlists stay here.'}
++                        </p>
++                    )}
++                    <div class="actions">
++                        {pair('Pair again')}
++                        {forget}
++                    </div>
++                </>
++            ) : link ? (
 +                <>
 +                    <h3>To control tivi from a phone or a computer</h3>
-+                    <ol class="companion-steps">
-+                        <li>
-+                            On the same Wi-Fi, open this address in the browser:
-+                            <strong class="companion-address">
-+                                {link.url}
-+                            </strong>
-+                        </li>
-+                        <li>
-+                            Type the code shown here when the page asks for it.
-+                            {typeof page === 'object' ? (
-+                                <strong class="companion-page-code">
-+                                    {page.code.replace(/(...)/, '$1 ')}
++                    {status === 'synced' ? (
++                        <ol class="companion-steps">
++                            <li>
++                                On the same Wi-Fi, open this address in the
++                                browser:
++                                <strong class="companion-address">
++                                    {link.url}
 +                                </strong>
-+                            ) : null}
-+                        </li>
-+                    </ol>
++                            </li>
++                            <li>
++                                Type the code shown here when the page asks for
++                                it.
++                                {typeof page === 'object' ? (
++                                    <strong class="companion-page-code">
++                                        {spaced(page.code)}
++                                    </strong>
++                                ) : null}
++                            </li>
++                        </ol>
++                    ) : null}
 +                    <p class="muted" role="status">
 +                        {typeof page === 'object'
 +                            ? 'This code works for 10 minutes, at home only.'
@@ -9264,8 +9424,8 @@ index 0000000..7d87572
 +                    </p>
 +                    <p role="status">
 +                        {status === 'away'
-+                            ? 'The web gateway does not answer at this address. Open it on your computer: if its address changed, this TV finds it by itself.'
-+                            : link.lastSync
++                            ? 'No web gateway answers for now. Open it on your computer: this TV finds its address by itself, and stays paired.'
++                            : status === 'synced' && link.lastSync
 +                              ? `Synchronised at ${new Date(
 +                                    link.lastSync
 +                                ).toLocaleTimeString('fr-FR', {
@@ -9292,49 +9452,39 @@ index 0000000..7d87572
 +                        >
 +                            Synchronise now
 +                        </button>
-+                        <button
-+                            type="button"
-+                            data-focus="companion:forget"
-+                            onClick={() =>
-+                                void companion
-+                                    .forget()
-+                                    .then(() => restoreFocus('companion:pair'))
-+                                    .catch(() =>
-+                                        tv.setError(
-+                                            'Settings could not be saved.'
-+                                        )
-+                                    )
-+                            }
-+                        >
-+                            Stop synchronising
-+                        </button>
++                        {forget}
 +                    </div>
 +                </>
 +            ) : (
 +                <>
-+                    {status === 'code' ? (
-+                        <div class="companion-code" role="status">
-+                            <p>Accept this TV on the computer. Code:</p>
-+                            <strong>
-+                                {companion.code.replace(/(...)/, '$1 ')}
-+                            </strong>
-+                        </div>
-+                    ) : texts[status] ? (
-+                        <p role="status">{texts[status]}</p>
-+                    ) : null}
++                    {code ??
++                        (texts[status] ? (
++                            <p role="status">{texts[status]}</p>
++                        ) : found ? (
++                            <p role="status">
++                                {FOUND}
++                                <strong class="companion-address">
++                                    {found}
++                                </strong>
++                            </p>
++                        ) : nearby ? (
++                            <p role="status">
++                                {nearby === 'looking'
++                                    ? texts.searching
++                                    : texts.missing}
++                            </p>
++                        ) : null)}
 +                    <div class="actions">
-+                        <button
-+                            type="button"
-+                            class="primary"
-+                            data-focus="companion:pair"
-+                            onClick={() =>
-+                                pairing
-+                                    ? companion.cancel()
-+                                    : void companion.pair(address)
-+                            }
-+                        >
-+                            {pairing ? 'Cancel' : 'Pair with the web gateway'}
-+                        </button>
++                        {pair('Pair with the web gateway')}
++                        {pairing ? null : (
++                            <button
++                                type="button"
++                                data-focus="companion:look"
++                                onClick={companion.look}
++                            >
++                                Search again
++                            </button>
++                        )}
 +                    </div>
 +                    <label>
 +                        Address of the computer (optional)
@@ -12735,6 +12885,113 @@ index c724288..d39bc8b 100644
          </header>
      );
  }
+diff --git a/libs/tv/feature/src/page-start.ts b/libs/tv/feature/src/page-start.ts
+new file mode 100644
+index 0000000..f3dd38c
+--- /dev/null
++++ b/libs/tv/feature/src/page-start.ts
+@@ -0,0 +1,101 @@
++import { focusKey, reveal } from '@iptvnator/tv/ui';
++import { useEffect, useRef } from 'preact/hooks';
++import type { View } from './navigation';
++
++/** What a page opened from the menu begins with; the first one there wins. */
++const FIRST: Partial<Record<View, string>> = {
++    home: '.home-rows .rail [data-focus]',
++    live: '.channel-pane .channels [data-virtual-index="0"]',
++    movies: '.catalog-results [data-virtual-index="0"]',
++    series: '.catalog-results [data-virtual-index="0"]',
++    favorites: '[data-virtual-index="0"]',
++    history: '.history-list [data-focus^="history:"]',
++    search: '[data-focus="search-field"]',
++};
++/** Where to go on from an empty one, the most useful first. */
++const EMPTY: Partial<Record<View, string[]>> = {
++    home: ['.empty button'],
++    live: ['.category-list [aria-pressed="true"]'],
++    movies: ['.catalog-categories [aria-current="true"]'],
++    series: ['.catalog-categories [aria-current="true"]'],
++    favorites: [
++        '.empty button',
++        '.favorite-types button:not(:disabled)[aria-pressed="false"]',
++        '.favorite-types button',
++    ],
++    history: ['.empty button'],
++};
++/** Lists that scroll on their own, besides the page. */
++const PANES = 'main, main > .home-rows, .channel-pane .channels';
++/** The page has drawn itself, and its list has begun to load. */
++const SETTLE_FRAMES = 3;
++const LONGEST_MS = 120_000;
++
++const shown = (selector: string) =>
++    Array.from(
++        document
++            .querySelector('main')
++            ?.querySelectorAll<HTMLElement>(selector) ?? []
++    ).find((e) => !!e.offsetWidth && !e.matches(':disabled'));
++
++/**
++ * After OK in the menu, the selection waits there for the first item of the
++ * page, and goes to it as soon as it is there. Any key pressed meanwhile
++ * leaves the selection to the viewer.
++ */
++export function usePageStart(page: { view: View; loaded: boolean }) {
++    const latest = useRef(page);
++    latest.current = page;
++    const stop = useRef(() => undefined as void);
++    useEffect(() => () => stop.current(), []);
++    return (view: View) => {
++        stop.current();
++        let live = true;
++        let frames = 0;
++        let timer: ReturnType<typeof setTimeout>;
++        const until = Date.now() + LONGEST_MS;
++        const moved = (event: KeyboardEvent) => {
++            // The OK that opened the page may still be held.
++            if (!event.repeat) stop.current();
++        };
++        document.addEventListener('keydown', moved, true);
++        stop.current = () => {
++            live = false;
++            clearTimeout(timer);
++            document.removeEventListener('keydown', moved, true);
++        };
++        const look = () => {
++            if (!live) return;
++            const at = document.activeElement;
++            const waiting =
++                !at || at === document.body || focusKey() === `nav:${view}`;
++            if (++frames > SETTLE_FRAMES) {
++                if (
++                    !waiting ||
++                    latest.current.view !== view ||
++                    Date.now() > until
++                )
++                    return stop.current();
++                document
++                    .querySelectorAll<HTMLElement>(PANES)
++                    .forEach((pane) => (pane.scrollTop = 0));
++                const target =
++                    shown(FIRST[view] ?? '') ??
++                    (latest.current.loaded
++                        ? (EMPTY[view] ?? []).reduce<HTMLElement | undefined>(
++                              (found, next) => found ?? shown(next),
++                              undefined
++                          )
++                        : undefined);
++                if (target) {
++                    stop.current();
++                    target.focus({ preventScroll: true });
++                    reveal(target);
++                    return;
++                }
++            }
++            timer = setTimeout(look, frames > 60 ? 100 : 16);
++        };
++        look();
++    };
++}
 diff --git a/libs/tv/feature/src/person-avatar.tsx b/libs/tv/feature/src/person-avatar.tsx
 index dc6cf62..b28d7cf 100644
 --- a/libs/tv/feature/src/person-avatar.tsx
@@ -14222,7 +14479,7 @@ index 1c3f377..bacccab 100644
              >
                  {saving ? 'Saving…' : 'Save settings'}
 diff --git a/libs/tv/feature/src/settings.tsx b/libs/tv/feature/src/settings.tsx
-index 809ad67..99a47e3 100644
+index 809ad67..8aafff2 100644
 --- a/libs/tv/feature/src/settings.tsx
 +++ b/libs/tv/feature/src/settings.tsx
 @@ -1,9 +1,12 @@
@@ -14248,7 +14505,7 @@ index 809ad67..99a47e3 100644
                          >
                              <span id={`settings-label-${id}`}>{title}</span>
                              <small>{subtitle}</small>
-@@ -82,7 +84,11 @@ export function Settings({
+@@ -82,7 +84,14 @@ export function Settings({
                              memory.scroll[id] = event.currentTarget.scrollTop;
                          }}
                      >
@@ -14256,12 +14513,15 @@ index 809ad67..99a47e3 100644
 +                        {id === 'playlists' ? (
 +                            <Playlists tv={tv} />
 +                        ) : id === 'companion' ? (
-+                            <CompanionSettings tv={tv} />
++                            <CompanionSettings
++                                tv={tv}
++                                open={navigation.category === id}
++                            />
 +                        ) : id === 'connection' ? (
                              <>
                                  <BackendConnection
                                      tv={tv}
-@@ -92,6 +98,8 @@ export function Settings({
+@@ -92,6 +101,8 @@ export function Settings({
                              </>
                          ) : id === 'library' ? (
                              <LibrarySettings tv={tv} />
@@ -14270,7 +14530,7 @@ index 809ad67..99a47e3 100644
                          ) : id === 'appearance' ? (
                              <SettingsPreferences
                                  key={`layout:${phoneRevision}`}
-@@ -129,15 +137,18 @@ export function Settings({
+@@ -129,15 +140,18 @@ export function Settings({
                                      to categories, then to your last title.
                                  </p>
                                  <p class="muted">
@@ -14814,7 +15074,7 @@ index 0000000..eb8b47e
 +    }
 +}
 diff --git a/libs/tv/feature/src/use-catalog.ts b/libs/tv/feature/src/use-catalog.ts
-index 8e92aa0..a747599 100644
+index 8e92aa0..f4c4bfe 100644
 --- a/libs/tv/feature/src/use-catalog.ts
 +++ b/libs/tv/feature/src/use-catalog.ts
 @@ -27,7 +27,7 @@ export function useCatalog(
@@ -14957,7 +15217,16 @@ index 8e92aa0..a747599 100644
          return () => {
              clearTimeout(timer);
              lane.current.cancel();
-@@ -219,9 +286,10 @@ export function useCatalog(
+@@ -204,6 +271,8 @@ export function useCatalog(
+     return {
+         catalog: state.key === key ? state.catalog : empty(),
+         catalogBusy: active && state.busy,
++        /** The open list has come, even if it is empty, or has failed. */
++        catalogLoaded: state.key === key && !state.busy,
+         catalogError: state.key === key ? state.error : '',
+         hasMore: state.key === key && state.more,
+         loadMore: () => {
+@@ -219,9 +288,10 @@ export function useCatalog(
              }
              void load(append);
          },
@@ -14970,7 +15239,7 @@ index 8e92aa0..a747599 100644
           * such as Series after Update now on Movies, keeps its pages.
           */
          reloadCatalog: () => {
-@@ -234,7 +302,7 @@ export function useCatalog(
+@@ -234,7 +304,7 @@ export function useCatalog(
                  return;
              lane.current.cancel();
              request.current = false;
@@ -14981,10 +15250,10 @@ index 8e92aa0..a747599 100644
      };
 diff --git a/libs/tv/feature/src/use-companion.ts b/libs/tv/feature/src/use-companion.ts
 new file mode 100644
-index 0000000..f74232d
+index 0000000..9ddc9a8
 --- /dev/null
 +++ b/libs/tv/feature/src/use-companion.ts
-@@ -0,0 +1,301 @@
+@@ -0,0 +1,333 @@
 +import {
 +    askPairing,
 +    CompanionRefused,
@@ -15024,6 +15293,9 @@ index 0000000..f74232d
 +    return active ? sourceFingerprint(active) : '';
 +};
 +
++/** The gateway seen from a TV that is not paired yet. */
++export type Nearby = 'looking' | 'none' | { url: string };
++
 +type Status =
 +    | 'idle'
 +    | 'searching'
@@ -15060,6 +15332,13 @@ index 0000000..f74232d
 +        CompanionPage | 'asking' | 'old' | 'failed'
 +    >();
 +    const link = data.companion;
++    const [nearby, setNearby] = useState<Nearby>();
++    const looking = useRef(new LatestRequest());
++    /** What the pairing shows is not replaced by a synchronisation. */
++    const report = (next: Status) =>
++        setStatus((now) =>
++            now === 'searching' || now === 'code' ? now : next
++        );
 +
 +    /** False when the gateway did not answer. */
 +    async function sync(signal: AbortSignal) {
@@ -15114,16 +15393,13 @@ index 0000000..f74232d
 +            failures.current = 0;
 +            searchDue.current = false;
 +            setPage((now) => (now === 'failed' ? undefined : now));
-+            setStatus('synced');
++            report('synced');
 +            return true;
 +        } catch (error) {
 +            if (signal.aborted) return true;
-+            if (error instanceof CompanionRefused) {
-+                await forget();
-+                setStatus('forgotten');
-+                return true;
-+            }
-+            setStatus('away');
++            // Whatever answers at this address may not be the paired gateway:
++            // only the viewer ends a pairing.
++            report(error instanceof CompanionRefused ? 'forgotten' : 'away');
 +            return false;
 +        } finally {
 +            running.current = false;
@@ -15180,14 +15456,15 @@ index 0000000..f74232d
 +        setPage('asking');
 +        try {
 +            const answer = await ask(companion.url).catch(async (error) => {
-+                if (error instanceof CompanionRefused) throw error;
 +                const url = await relocate(signal);
 +                if (!url) throw error;
 +                return ask(url);
 +            });
 +            setPage(answer.page ?? 'old');
-+        } catch {
-+            setPage('failed');
++        } catch (error) {
++            const refused = error instanceof CompanionRefused;
++            setPage(refused ? undefined : 'failed');
++            report(refused ? 'forgotten' : 'away');
 +        }
 +    }
 +    // A code that ran out is not left on the screen.
@@ -15202,7 +15479,15 @@ index 0000000..f74232d
 +        setPage(undefined);
 +        await latest.current.update((d) => ({ ...d, companion: undefined }));
 +    }
++    /** Shows an address only once a gateway has answered there. */
++    async function look() {
++        const job = looking.current.start();
++        setNearby('looking');
++        const url = await findCompanion(job.signal).catch(() => undefined);
++        if (looking.current.owns(job)) setNearby(url ? { url } : 'none');
++    }
 +    async function pair(typed = '') {
++        looking.current.cancel();
 +        const job = lane.current.start();
 +        const owns = () => lane.current.owns(job);
 +        setStatus('searching');
@@ -15211,12 +15496,18 @@ index 0000000..f74232d
 +            if (typed.trim()) {
 +                const address = companionUrl(typed);
 +                if (await isCompanion(address, job.signal)) url = address;
-+            } else
-+                url = await findCompanion(
-+                    job.signal,
-+                    latest.current.data.companion?.url
-+                );
++            } else {
++                const known =
++                    typeof nearby === 'object'
++                        ? nearby.url
++                        : latest.current.data.companion?.url;
++                url =
++                    known && (await isCompanion(known, job.signal))
++                        ? known
++                        : await findCompanion(job.signal, known);
++            }
 +            if (!owns()) return;
++            setNearby(url ? { url } : 'none');
 +            if (!url) return setStatus('missing');
 +            const request = await askPairing(url, 'Fire TV', job.signal);
 +            if (!owns()) return;
@@ -15230,6 +15521,8 @@ index 0000000..f74232d
 +                if (answer.status === 'refused') return setStatus('refused');
 +                if (answer.status === 'accepted') {
 +                    const address = url;
++                    // The first synchronisation says how it goes from here.
++                    setStatus('idle');
 +                    await latest.current.update((d) => ({
 +                        ...d,
 +                        companion: {
@@ -15270,7 +15563,13 @@ index 0000000..f74232d
 +            clearTimeout(timer);
 +        };
 +    }, [ready, key, watching]);
-+    useEffect(() => () => lane.current.cancel(), []);
++    useEffect(
++        () => () => {
++            lane.current.cancel();
++            looking.current.cancel();
++        },
++        []
++    );
 +    return {
 +        link,
 +        status,
@@ -15281,6 +15580,8 @@ index 0000000..f74232d
 +            lane.current.cancel();
 +            setStatus('idle');
 +        },
++        nearby,
++        look: () => void look(),
 +        page,
 +        openPage: () => void openPage(),
 +        syncNow: () => void reach(new AbortController().signal, true),
@@ -16122,10 +16423,10 @@ index 0000000..30c2d02
 +}
 diff --git a/libs/tv/feature/src/use-open-settings.ts b/libs/tv/feature/src/use-open-settings.ts
 new file mode 100644
-index 0000000..afbb3b4
+index 0000000..9a83581
 --- /dev/null
 +++ b/libs/tv/feature/src/use-open-settings.ts
-@@ -0,0 +1,34 @@
+@@ -0,0 +1,42 @@
 +import type { UserData } from '@iptvnator/tv/util';
 +import { useState } from 'preact/hooks';
 +import type { SettingsCategory, SettingsMemory } from './settings-navigation';
@@ -16150,6 +16451,14 @@ index 0000000..afbb3b4
 +    return {
 +        settingsMemory,
 +        openSettings,
++        /** From the menu: Settings from its first section and first control. */
++        openFirstSetting: () =>
++            openSettings(
++                'playlists',
++                data.sources.length
++                    ? `playlist:${data.sources[0].id}`
++                    : 'playlist:demo'
++            ),
 +        /** The subscription in use, or adding a first one. */
 +        openPlaylists: () =>
 +            openSettings(
@@ -16671,7 +16980,7 @@ index b935f9b..bb68c82 100644
          return () => {
              removeImeGuard();
 diff --git a/libs/tv/feature/src/use-tv.ts b/libs/tv/feature/src/use-tv.ts
-index c43f507..e8e2e61 100644
+index c43f507..95afd25 100644
 --- a/libs/tv/feature/src/use-tv.ts
 +++ b/libs/tv/feature/src/use-tv.ts
 @@ -1,28 +1,51 @@
@@ -16702,6 +17011,7 @@ index c43f507..e8e2e61 100644
 +    useRouteHistory,
 +    type NavigationOrigin,
 +} from './use-route-history';
++import { usePageStart } from './page-start';
 +import { useTitlePages } from './use-title-pages';
 +import { usePlaybackOrigin } from './use-playback-origin';
  import { useUserData } from './user-data';
@@ -16711,7 +17021,6 @@ index c43f507..e8e2e61 100644
  import { cancelConnectionOnBack, useProvider } from './use-provider';
  import { useSourceNavigation } from './use-source-navigation';
  import {
-+    historyEntries,
 +    watchedTitles,
      LatestRequest,
 -    Media,
@@ -16795,7 +17104,7 @@ index c43f507..e8e2e61 100644
      const connection = useProvider(data, storageReady, retry, {
          update,
          report: reportConnection,
-@@ -68,29 +118,46 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -68,29 +118,44 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
      });
      const { provider, ready, providerFailed, busy, connectionKey, enabled } =
          connection;
@@ -16833,10 +17142,8 @@ index c43f507..e8e2e61 100644
          recovery.resetReconnect();
          setRetry((n) => n + 1);
      }
-+    const { settingsMemory, openSettings, openPlaylists } = useOpenSettings(
-+        data,
-+        () => navigate('settings')
-+    );
++    const { settingsMemory, openSettings, openFirstSetting, openPlaylists } =
++        useOpenSettings(data, () => navigate('settings'));
      useEffect(() => {
          if (!storageReady) return;
 -        if (!data.sources.length) {
@@ -16848,7 +17155,7 @@ index c43f507..e8e2e61 100644
      }, [storageReady]);
      const recovery = useReconnect({
          key: connectionKey,
-@@ -103,12 +170,11 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -103,12 +168,11 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          retry: () => setRetry((n) => n + 1),
      });
      function cancelPlayback() {
@@ -16862,7 +17169,7 @@ index c43f507..e8e2e61 100644
          cancelPlayback();
          player.current?.stop();
          setPlaying(undefined);
-@@ -119,17 +185,27 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -119,17 +183,37 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          else stop();
          stack.current = [];
          pendingFocus.current = '';
@@ -16873,13 +17180,23 @@ index c43f507..e8e2e61 100644
              kind: catalogKind(view),
          });
 -        restoreFocus(`nav:${view}`, '', 0);
-+        // History opens on the latest programme, never on what erases it.
-+        const latest = view === 'history' && historyEntries(data)[0];
-+        restoreFocus(
-+            latest ? `history:${latest.item.id}` : `nav:${view}`,
-+            `nav:${view}`,
-+            0
-+        );
++        restoreFocus(`nav:${view}`, `nav:${view}`, 0);
++    }
++    const catalogView = ['live', 'movies', 'series'].includes(route.view);
++    const startPage = usePageStart({
++        view: route.view,
++        loaded:
++            !data.sources.length ||
++            !!providerFailed ||
++            (catalogView
++                ? content.catalogLoaded
++                : route.view !== 'home' || (!!ready && !content.busy)),
++    });
++    /** A section chosen by the viewer: it begins on its first item. */
++    function enter(view: View) {
++        if (view === 'settings') return openFirstSetting();
++        navigate(view);
++        startPage(view);
      }
      function open(item: Media, origin?: NavigationOrigin) {
 -        if (item.sourceId !== data.activeId) return;
@@ -16892,7 +17209,7 @@ index c43f507..e8e2e61 100644
              if (route.view !== 'live') {
                  setRoute({ ...firstRoute(), view: 'live', kind: 'live' });
              }
-@@ -137,8 +213,22 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -137,8 +221,22 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
              void play(item);
              return;
          }
@@ -16917,7 +17234,7 @@ index c43f507..e8e2e61 100644
      }
      function openPerson(person: { tmdbId: number; name: string }) {
          cancelPlayback();
-@@ -162,7 +252,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -162,7 +260,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          category = route.category,
          origin: string | NavigationOrigin = focusKey(),
          signal?: AbortSignal,
@@ -16925,7 +17242,7 @@ index c43f507..e8e2e61 100644
          forceRestart = false
      ) {
          if (!ready || item.sourceId !== data.activeId || signal?.aborted)
-@@ -170,7 +259,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -170,7 +267,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          const originAtStart =
              typeof origin === 'string' ? playerOrigin.capture(origin) : origin;
          cancelPlayback();
@@ -16933,7 +17250,7 @@ index c43f507..e8e2e61 100644
          if (!forceRestart && playing?.id === item.id && item.kind === 'live') {
              if (!fullscreen) {
                  playerOrigin.remember(originAtStart);
-@@ -187,8 +275,13 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -187,8 +283,13 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          };
          signal?.addEventListener('abort', cancel);
          setError('');
@@ -16948,7 +17265,7 @@ index c43f507..e8e2e61 100644
              if (!lane.owns(job)) return false;
              playerOrigin.remember(originAtStart);
              setPlaying(item);
-@@ -210,43 +303,14 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -210,43 +311,14 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
              const position = resumeSeconds(
                  repo.current!.data.positions[item.id]
              );
@@ -16995,7 +17312,7 @@ index c43f507..e8e2e61 100644
      async function startOver(
          item: Media,
          origin = fullscreen ? playerOrigin.current : playerOrigin.capture()
-@@ -274,6 +338,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -274,6 +346,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          }
      }
      function back() {
@@ -17003,7 +17320,7 @@ index c43f507..e8e2e61 100644
          if (cancelConnectionOnBack(backend, connection, route.view, fullscreen))
              return;
          if (fullscreen) {
-@@ -297,78 +362,58 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -297,78 +370,58 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
                  stop();
              pendingFocus.current = previous.focus;
              pendingScroll.current = previous.scroll;
@@ -17100,10 +17417,12 @@ index c43f507..e8e2e61 100644
          busy: busy || content.busy,
          connecting: busy,
          connectionEnabled: enabled,
-@@ -379,14 +424,20 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -378,15 +431,21 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+         playingCategory: playingCategory.current,
          fullscreen,
          setFullscreen,
-         navigate,
+-        navigate,
++        navigate: enter,
 +        visit,
          open,
          openPerson,
@@ -17972,6 +18291,154 @@ index 0000000..3d01a12
 +    ])
 +        assert.equal(isChannelHeading(name), false, name);
 +});
+diff --git a/libs/tv/testing/companion-kept.test.ts b/libs/tv/testing/companion-kept.test.ts
+new file mode 100644
+index 0000000..ff8e538
+--- /dev/null
++++ b/libs/tv/testing/companion-kept.test.ts
+@@ -0,0 +1,142 @@
++import assert from 'node:assert/strict';
++import { webcrypto } from 'node:crypto';
++import { test, type TestContext } from 'node:test';
++import { h, render } from 'preact';
++import { act } from 'preact/test-utils';
++import { seal, unseal } from '../data-access/src/companion-secret';
++import {
++    hydrateUserData,
++    initialData,
++    type UserData,
++} from '@iptvnator/tv/util';
++import { useCompanion } from '../feature/src/use-companion';
++import { browser } from './dom';
++
++globalThis.crypto ??= webcrypto as Crypto;
++const KEY = Buffer.alloc(32, 7).toString('base64');
++const OLD = 'http://10.9.8.7:4780';
++const link = {
++    url: OLD,
++    tv: 'tv1',
++    key: KEY,
++    revision: 3,
++    fingerprint: '',
++    lastSync: 1,
++};
++
++type Answer = (url: string, body: Record<string, string>) => unknown;
++function pairedTv(t: TestContext, answer: Answer) {
++    const { window } = browser(t);
++    Object.defineProperty(window.document, 'hidden', { value: false });
++    t.mock.method(
++        globalThis,
++        'fetch',
++        async (url: string, init?: RequestInit) => {
++            const value = await answer(
++                String(url),
++                JSON.parse(String(init?.body ?? '{}'))
++            );
++            if (value === undefined) throw new TypeError('Failed to fetch');
++            return typeof value === 'number'
++                ? new Response('{}', { status: value })
++                : new Response(JSON.stringify(value));
++        }
++    );
++    let data: UserData = { ...initialData(), companion: { ...link } };
++    let companion!: ReturnType<typeof useCompanion>;
++    const root = window.document.createElement('div');
++    const View = () => {
++        companion = useCompanion(
++            {
++                data,
++                storageReady: true,
++                update: async (change) => {
++                    data = change(data);
++                },
++            },
++            false,
++            false
++        );
++        return null;
++    };
++    const draw = () => act(() => render(h(View, {}), root));
++    draw();
++    t.after(() => act(() => render(null, root)));
++    return {
++        draw,
++        data: () => data,
++        get: () => companion,
++        settle: () => new Promise((done) => setTimeout(done, 300)),
++    };
++}
++
++test('a gateway that does not know the TV, or fails, never ends the pairing', async (t) => {
++    for (const status of [401, 500, undefined]) {
++        await t.test(String(status ?? 'no answer'), async (t) => {
++            const tv = pairedTv(t, (url) =>
++                url.startsWith(OLD) ? status : undefined
++            );
++            await tv.settle();
++            tv.draw();
++            assert.deepEqual(tv.data().companion, link);
++            assert.equal(
++                tv.get().status,
++                status === 401 ? 'forgotten' : 'away'
++            );
++        });
++    }
++});
++
++test('the computer has another address: same pairing, new address', async (t) => {
++    const NEW = 'http://10.9.8.20:4780';
++    const session = 'demarrage';
++    const tv = pairedTv(t, async (url, body) => {
++        if (!url.startsWith(`${NEW}/`)) return undefined;
++        if (url.endsWith('/tv/hello')) return { service: 'tivi-passerelle' };
++        if (body.session !== session) return { session };
++        const about = `${body.tv} ${session} ${body.count}`;
++        await unseal(KEY, `tv ${about}`, { iv: body.iv, data: body.data });
++        return {
++            session,
++            ...(await seal(KEY, `gateway ${about}`, { revision: 3 })),
++        };
++    });
++    await tv.settle();
++    tv.get().syncNow();
++    await tv.settle();
++    const { companion } = tv.data();
++    assert.equal(companion?.url, NEW);
++    assert.equal(companion?.key, KEY);
++    assert.equal(companion?.tv, 'tv1');
++});
++
++test('data saved by 1.2.0 keeps its pairing, playlists and history', () => {
++    const source = {
++        id: 'a',
++        name: 'Salon',
++        provider: 'xtream',
++        url: 'http://demo.test',
++        username: 'u',
++        password: 'p',
++    };
++    const item = { id: 'film', sourceId: 'a', kind: 'movie', title: 'Phare' };
++    const progress = { item, position: 60, duration: 600, updatedAt: 5 };
++    const saved = JSON.parse(
++        JSON.stringify({
++            ...initialData(),
++            sources: [source],
++            activeId: 'a',
++            favorites: [item],
++            history: [progress],
++            positions: { film: progress },
++            companion: link,
++        })
++    );
++    const next = hydrateUserData(saved);
++    assert.deepEqual(next.companion, link);
++    assert.equal(next.sources.length, 1);
++    assert.equal(next.sources[0].password, 'p');
++    assert.equal(next.history.length, 1);
++    assert.equal(next.favorites.length, 1);
++    assert.equal(next.positions.film.position, 60);
++});
 diff --git a/libs/tv/testing/companion-search.test.ts b/libs/tv/testing/companion-search.test.ts
 new file mode 100644
 index 0000000..3e26fc6
@@ -18819,6 +19286,116 @@ index 0000000..0a1d671
 +    assert.deepEqual(data.homeRows, ['favorite-channels', 'catalog-live']);
 +    await act(() => boxes()[6].click());
 +    assert.deepEqual(data.homeRows, ['favorite-channels']);
++});
+diff --git a/libs/tv/testing/page-start.test.ts b/libs/tv/testing/page-start.test.ts
+new file mode 100644
+index 0000000..f9ce331
+--- /dev/null
++++ b/libs/tv/testing/page-start.test.ts
+@@ -0,0 +1,104 @@
++import assert from 'node:assert/strict';
++import { test, type TestContext } from 'node:test';
++import { h, render } from 'preact';
++import { act } from 'preact/test-utils';
++import type { View } from '../feature/src/navigation';
++import { usePageStart } from '../feature/src/page-start';
++import { browser } from './dom';
++
++const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
++
++function page(t: TestContext) {
++    // Before the page itself goes away.
++    let root: HTMLElement;
++    t.after(() => act(() => render(null, root)));
++    const { window } = browser(t);
++    const { document } = window;
++    const proto = window.HTMLElement.prototype;
++    for (const name of ['offsetWidth', 'offsetHeight'])
++        Object.defineProperty(proto, name, { get: () => 10 });
++    proto.scrollIntoView = () => undefined;
++    document.body.innerHTML =
++        '<aside><button data-focus="nav:movies"></button><button data-focus="nav:history"></button></aside><main></main><div id="root"></div>';
++    root = document.getElementById('root')!;
++    const main = document.querySelector('main')!;
++    let start!: (view: View) => void;
++    const View = (props: { view: View; loaded: boolean }) => {
++        start = usePageStart(props);
++        return null;
++    };
++    const show = (view: View, loaded: boolean, html: string) => {
++        act(() => render(h(View, { view, loaded }), root));
++        main.innerHTML = html;
++    };
++    return {
++        show,
++        open: (view: View) => {
++            document
++                .querySelector<HTMLElement>(`[data-focus="nav:${view}"]`)!
++                .focus();
++            start(view);
++        },
++        press: (key: string, repeat = false) =>
++            document.activeElement!.dispatchEvent(
++                new window.KeyboardEvent('keydown', {
++                    key,
++                    repeat,
++                    bubbles: true,
++                })
++            ),
++        focused: () =>
++            (document.activeElement as HTMLElement).dataset.focus ?? '',
++    };
++}
++const categories =
++    '<nav class="catalog-categories"><button data-focus="category:" aria-current="true"></button></nav>';
++const titles =
++    '<div class="catalog-results"><button data-virtual-index="0" data-focus="film-1"></button></div>';
++
++test('the selection waits for the list, then goes to its first title', async (t) => {
++    const p = page(t);
++    p.show('movies', false, '<input data-focus="search">');
++    p.open('movies');
++    // The OK that opened the page is still held.
++    p.press('Enter', true);
++    await wait(150);
++    assert.equal(p.focused(), 'nav:movies');
++    p.show('movies', true, categories + titles);
++    await wait(150);
++    assert.equal(p.focused(), 'film-1');
++});
++
++test('a key pressed while the list loads leaves the selection alone', async (t) => {
++    const p = page(t);
++    p.show('movies', false, '');
++    p.open('movies');
++    await wait(100);
++    p.press('ArrowDown');
++    p.show('movies', true, categories + titles);
++    await wait(200);
++    assert.equal(p.focused(), 'nav:movies');
++});
++
++test('an empty list puts the selection on its category', async (t) => {
++    const p = page(t);
++    p.show('movies', false, categories);
++    p.open('movies');
++    await wait(150);
++    assert.equal(p.focused(), 'nav:movies', 'it may still come');
++    p.show('movies', true, categories);
++    await wait(150);
++    assert.equal(p.focused(), 'category:');
++});
++
++test('History opens on its latest programme, not on what erases it', async (t) => {
++    const p = page(t);
++    p.show(
++        'history',
++        true,
++        '<button data-focus="history-clear"></button><div class="history-list"><button data-focus="history:a"></button><button data-focus="history-remove:a"></button></div>'
++    );
++    p.open('history');
++    await wait(150);
++    assert.equal(p.focused(), 'history:a');
 +});
 diff --git a/libs/tv/testing/playlists.test.ts b/libs/tv/testing/playlists.test.ts
 new file mode 100644

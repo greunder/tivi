@@ -1,13 +1,15 @@
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {once} from 'node:events';
+import http from 'node:http';
 import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
 import {isHeading, parsePlaylist} from './provider.mjs';
-import {agree, pairingKeys, seal, unseal} from './secret.mjs';
+import {agree, commitment, pairingKeys, seal, unseal} from './secret.mjs';
 import {
   changeHidden,
   cleanSettings,
@@ -281,4 +283,70 @@ test('playlists added, changed and removed on the TV reach the gateway', async (
   await post('/api/source/delete', {id: 'b'}, {'x-key': 'cle-de-la-page'});
   const answer = await sync({revision});
   assert.deepEqual(answer.settings.sources, []);
+});
+
+/** A TV that asks to be paired; its code is the one it shows. */
+async function asks(post) {
+  const mine = pairingKeys();
+  const {id, key} = await post('/tv/pair', {commitment: commitment(mine.publicKey)});
+  // The six digits as the TV works them out: its key first, then the gateway's.
+  const digits = createHash('sha256')
+    .update('tivi code 2')
+    .update(mine.publicKey)
+    .update(Buffer.from(key, 'base64'))
+    .digest()
+    .readUInt32BE(0);
+  const code = String(digits % 1_000_000).padStart(6, '0');
+  const {status} = await post(`/tv/pair/${id}`, {key: mine.publicKey.toString('base64')});
+  assert.equal(status, 'waiting');
+  return {code, status: async () => (await post(`/tv/pair/${id}`, {})).status};
+}
+/** As a website that points its own name at this computer would ask. */
+const fromElsewhere = (port, code) =>
+  new Promise((resolve, reject) => {
+    http
+      .request(
+        {port, host: '127.0.0.1', path: '/open', method: 'POST', headers: {host: `ailleurs.test:${port}`, 'x-code': code}},
+        (reply) => {
+          reply.resume();
+          resolve(reply.statusCode);
+        },
+      )
+      .on('error', reject)
+      .end();
+  });
+const wrongFor = (...codes) => ['111111', '222222', '333333'].find((code) => !codes.includes(code));
+
+test('the code of a new TV typed on the computer pairs it and opens the page', async (t) => {
+  const {url, post, open} = await gateway(t, 47804);
+  const tv = await asks(post);
+  assert.equal((await post('/api/state', {})).status, 401, 'nothing before the code');
+  assert.doesNotMatch(await (await fetch(url)).text(), /cle-de-la-page/);
+  assert.equal(await fromElsewhere(47804, tv.code), 403, 'only from this computer');
+  assert.equal(await tv.status(), 'waiting');
+  const {key} = await open(tv.code);
+  assert.equal(await tv.status(), 'accepted');
+  assert.equal((await post('/api/state', {}, {'x-key': key})).tvs.length, 2);
+  assert.equal((await open(tv.code)).status, 403, 'it works once');
+});
+
+test('a pairing code changes each time and ends after a few wrong ones', async (t) => {
+  const {post, open} = await gateway(t, 47805);
+  const [one, two] = [await asks(post), await asks(post)];
+  assert.notEqual(one.code, two.code);
+  for (let n = 0; n < 5; n++) {
+    assert.equal((await open(wrongFor(one.code, two.code))).status, 403);
+  }
+  assert.equal((await open(one.code)).status, 403);
+  assert.equal(await one.status(), 'refused');
+});
+
+test('the page says which version it comes from', async (t) => {
+  const {url} = await gateway(t, 47806);
+  const {release} = await (await fetch(`${url}/tv/hello`)).json();
+  const reply = await fetch(url);
+  assert.equal(reply.headers.get('cache-control'), 'no-store');
+  const page = await reply.text();
+  assert.match(page, new RegExp(`Passerelle tivi <small class="soft">${release}<`));
+  assert.doesNotMatch(page, /\{\{VERSION/);
 });

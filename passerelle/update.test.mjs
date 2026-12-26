@@ -7,6 +7,7 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -71,6 +72,8 @@ async function scene(t, port, {tag, tool}) {
     `#!/bin/bash\necho "$*" >>'${log}'\n${tool}`,
     {mode: 0o755},
   );
+  // install.sh opens the gateway it installed: never for real from here.
+  writeFileSync(join(home, 'vega', 'bin', 'open'), `#!/bin/bash\necho "open $*" >>'${log}'\n`, {mode: 0o755});
   const github = http.createServer((request, response) => {
     const name = request.url.slice(1);
     if (name === 'latest') return response.end(JSON.stringify({tag_name: tag}));
@@ -159,6 +162,37 @@ test('a TV that is already newer is left alone, and it is said', async (t) => {
   assert.match(update.message, /déjà une version plus récente/);
 });
 
+const INSTALLED = (build) => `case "$*" in
+*"device info"*) echo '{"os":"vega","architecture":"armv7"}';;
+*"vpt info"*) echo 'Tivi com.example.tivi v9.0.0 b20 1';;
+*"vpm info"*) printf 'version:      9.0.0\\nbuild number: ${build}\\n';;
+*installed-apps*) echo com.example.tivi.main;;
+esac`;
+
+test('the same build is not installed twice', async (t) => {
+  const s = await scene(t, 47818, {tag: 'v9.0.0', tool: INSTALLED(20)});
+  await s.api('update', {address: '192.168.1.20'});
+  assert.equal((await s.ended()).status, 'done');
+  assert.doesNotMatch(s.log(), /install-app|uninstall/);
+});
+
+test('an older build is replaced in place', async (t) => {
+  const s = await scene(t, 47819, {tag: 'v9.0.0', tool: INSTALLED(19)});
+  await s.api('update', {address: '192.168.1.20'});
+  assert.equal((await s.ended()).status, 'done');
+  assert.match(s.log(), /install-app/);
+  assert.doesNotMatch(s.log(), /uninstall/);
+});
+
+test('an app that is newer on the TV is never replaced nor removed', async (t) => {
+  const s = await scene(t, 47817, {tag: 'v9.0.0', tool: INSTALLED(21)});
+  await s.api('update', {address: '192.168.1.20'});
+  const update = await s.ended();
+  assert.equal(update.status, 'failed');
+  assert.match(update.message, /plus récente/);
+  assert.doesNotMatch(s.log(), /install-app|uninstall/);
+});
+
 test('an older version on GitHub is never installed', async (t) => {
   const s = await scene(t, 47813, {tag: 'v1.0.0', tool: FINE});
   const {code, error} = await s.api('update', {address: '192.168.1.20'});
@@ -214,4 +248,20 @@ test('la passerelle, le paquet et le projet ont la même version', async () => {
   const {VERSION} = await import('./update.mjs');
   assert.equal(/^version = "(.*)"/m.exec(lire('manifest.toml'))[1], VERSION);
   assert.equal(JSON.parse(lire('package.json')).version, VERSION);
+});
+
+test('l’app affiche la version et le build de manifest.toml, et celle d’IPTVnator', () => {
+  const lire = (fichier) => readFileSync(new URL(`../${fichier}`, import.meta.url), 'utf8');
+  const manifeste = lire('manifest.toml');
+  const [, version] = /^version = "(.*)"/m.exec(manifeste);
+  const [, build] = /^build-number = (\d+)/m.exec(manifeste);
+  const dossier = new URL('../assets/assets/', import.meta.url);
+  const code = readdirSync(dossier)
+    .filter((nom) => nom.endsWith('.js'))
+    .map((nom) => readFileSync(new URL(nom, dossier), 'utf8'))
+    .join('');
+  const [, affichee, son] = /tivi: ?\{ ?version: ?["'`]([\d.]+)["'`], ?build: ?["'`](\d+)["'`]/.exec(code) ?? [];
+  assert.deepEqual([affichee, son], [version, build], 'lancez web/build.sh');
+  const [, origine] = /releaseVersion: ?["'`]([\d.]+)["'`]/.exec(code) ?? [];
+  assert.equal(origine, lire('web/UPSTREAM-VERSION').trim());
 });

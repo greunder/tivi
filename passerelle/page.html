@@ -57,7 +57,7 @@ input[type=checkbox].pick:indeterminate::after{display:block;top:7px;left:3px;wi
 </head>
 <body>
 <header><div class="wrap">
-  <div class="top"><h1>Passerelle tivi</h1><span id="link" class="small soft" role="status"></span></div>
+  <div class="top"><h1>Passerelle tivi <small class="soft">{{VERSION}}</small></h1><span id="link" class="small soft" role="status"></span></div>
   <nav role="tablist" id="tabs"></nav>
 </div></header>
 <main class="wrap">
@@ -121,10 +121,12 @@ function askCode() {
   document.getElementById('tabs').hidden = true;
   document.getElementById('pairing').replaceChildren();
   view.replaceChildren(el('section', {}, el('h2', {}, 'Entrez le code affiché sur la télé'),
-    el('p', {className: 'soft'}, 'Dans tivi, ouvrez Réglages, Passerelle web, puis « Afficher le code ».'), form, said,
-    el('p', {className: 'soft small'}, 'Pas encore de télé associée ? Ouvrez cette page depuis l’ordinateur, avec « Passerelle tivi ».')));
+    el('p', {className: 'soft'}, 'Dans tivi, ouvrez Réglages, Passerelle web, puis « Afficher le code », ou « Associer la passerelle web » la première fois.'), form, said,
+    el('p', {className: 'soft small'}, 'La première association se fait sur l’ordinateur où la passerelle est ouverte.')));
   code.focus();
 }
+/** This page came from this version; the gateway may be a newer one since. */
+const VERSION = '{{VERSION}}';
 const TABS = {sources: 'Playlists', categories: 'Chaînes et catégories', tmdb: 'TMDB', preferences: 'Réglages de la télé', tvs: 'Télés', update: 'Mise à jour'};
 let tab = 'sources';
 let state;
@@ -474,6 +476,7 @@ async function refresh() {
   if (asking) return;
   try {
     const next = await api('state');
+    if (next.update.version !== VERSION) { location.reload(); return; }
     const changed = !state || (next.revision !== state.revision) || next.tvs.length !== state.tvs.length;
     state = next;
     // Never redraws under the viewer's fingers.

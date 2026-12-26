@@ -247,9 +247,35 @@ paquet() {
   ok "Paquet prêt ($cible)"
 }
 
+# Compare « version build » du paquet et de l'app déjà sur la télé : plus, pareil, moins,
+# ou rien si l'un des deux n'a pas pu être lu.
+comparer() {
+  node -e '
+    const [paquet, tele] = process.argv.slice(1);
+    const nouveau = /\bv(\d+)\.(\d+)\.(\d+) b(\d+)\b/.exec(paquet);
+    const version = /^\s*version:\s*(\d+)\.(\d+)\.(\d+)\s*$/m.exec(tele);
+    const build = /^\s*build number:\s*(\d+)\s*$/m.exec(tele);
+    if (nouveau && version && build) {
+      const la = [...version.slice(1), build[1]];
+      const ecart = nouveau.slice(1).map((n, i) => n - la[i]).find((n) => n) || 0;
+      console.log(ecart > 0 ? "plus" : ecart < 0 ? "moins" : "pareil");
+    }' "$(vega exec vpt info "$PAQUET" 2>/dev/null </dev/null)" \
+    "$(vda -s "$TV:5555" shell "vpm info ${APP%.main}" 2>/dev/null | tr -d '\r')"
+}
+
 installer() {
   local sortie
   etape "4/5  Installation sur la Fire TV"
+  # Toujours par-dessus, jamais de désinstallation : elle effacerait playlists, reprises et historique.
+  case "$(comparer)" in
+    moins) erreur "La Fire TV a déjà une version plus récente de tivi : rien n'a été changé." \
+      "Ne la désinstallez pas pour en mettre une plus ancienne : vos playlists et votre historique seraient effacés." ;;
+    pareil)
+      ok "Cette version est déjà installée : rien à changer"
+      [ -n "$SANS_OUVRIR" ] || vega device launch-app --device "$TV:5555" --appName "$APP" >/dev/null 2>&1 </dev/null
+      return
+      ;;
+  esac
   vega device terminate-app --device "$TV:5555" --appName "$APP" >/dev/null 2>&1 </dev/null
   sortie="$(vega device install-app --device "$TV:5555" --packagePath "$PAQUET" 2>&1 </dev/null)"
   vega device installed-apps --device "$TV:5555" 2>/dev/null </dev/null | grep -qF "$APP" &&

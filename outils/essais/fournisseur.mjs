@@ -12,15 +12,16 @@ const chans = Array.from({length: 1440}, (_, n) => ({num: n+1, name: `Chaîne d�
 const series = Array.from({length: 1400}, (_, n) => ({num: n+1, name: `Série ${title(n+3)}`, series_id: 9000+n, cover: `http://127.0.0.1:${P}/p/${n+50}.svg`, category_id: String(n%14+1), last_modified: '1700000000'}));
 const b = s => Buffer.from(s).toString('base64');
 // Pannes à la demande : /ctl?mode=ok|500|403|refus|fige|muet ; /journal
-let epg = 0, lent = 0, img = 0, film = 'film.mp4', mode = 'ok', journal = [], ouverts = new Map(), max = 0;
+let epg = 0, lent = 0, liste = 0, img = 0, film = 'film.mp4', mode = 'ok', journal = [], ouverts = new Map(), max = 0;
 const lignes = readFileSync(D+'hls/live.m3u8', 'utf8').split('\n'), segs = []; for (let i = 0; i < lignes.length; i++) { const m = lignes[i].match(/^#EXTINF:([\d.]+)/); if (m) segs.push({d: +m[1], f: lignes[i+1].trim()}); }
 let t0 = Date.now(), arret = 0; const total = segs.reduce((a, s) => a + s.d, 0);
 const direct = () => { const t = ((arret || Date.now()) - t0) / 1000 + 40; let a = 0, k = 0; while (k < segs.length && a + segs[k].d <= t % total) a += segs[k++].d; const de = Math.max(0, k - 5); return `#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:13\n#EXT-X-MEDIA-SEQUENCE:${de}\n` + segs.slice(de, k).map(s => `#EXTINF:${s.d},\n${s.f}\n`).join(''); };
 http.createServer(async (q, r) => {
   if (/action=get_(vod|series)_info/.test(q.url)) { journal.push({t: Date.now(), u: q.url.match(/action=.*/)[0].slice(0, 60)}); if (lent) await new Promise(x => setTimeout(x, lent)); if (lent < 0) return; }
+  if (/action=(get_(vod|live)_streams|get_series(&|$))/.test(q.url) && /username=lent/.test(q.url) && liste) await new Promise(x => setTimeout(x, liste));
   if (/player_api.*(epg|simple_data)/.test(q.url) && epg) { if (epg < 0) return; await new Promise(x => setTimeout(x, epg)); }
   if (/^\/p\/.*fond/.test(q.url) && img) await new Promise(x => setTimeout(x, img));
-  if (q.url.startsWith('/ctl')) { const x = new URL(q.url, 'http://x').searchParams; if (x.has('epg')) epg = +x.get('epg'); if (x.has('lent')) lent = +x.get('lent'); if (x.has('img')) img = +x.get('img'); if (x.get('film')) film = x.get('film'); mode = x.get('mode') ?? mode; if (mode === 'fige') arret = Date.now(); else if (mode === 'ok' && arret) { t0 += Date.now() - arret; arret = 0; } if (x.get('coupe')) for (const s of ouverts.keys()) s.destroy(); r.writeHead(200, {'access-control-allow-origin': '*'}); return r.end('ok'); }
+  if (q.url.startsWith('/ctl')) { const x = new URL(q.url, 'http://x').searchParams; if (x.has('epg')) epg = +x.get('epg'); if (x.has('lent')) lent = +x.get('lent'); if (x.has('liste')) liste = +x.get('liste'); if (x.has('img')) img = +x.get('img'); if (x.get('film')) film = x.get('film'); mode = x.get('mode') ?? mode; if (mode === 'fige') arret = Date.now(); else if (mode === 'ok' && arret) { t0 += Date.now() - arret; arret = 0; } if (x.get('coupe')) for (const s of ouverts.keys()) s.destroy(); r.writeHead(200, {'access-control-allow-origin': '*'}); return r.end('ok'); }
   if (q.url.startsWith('/journal')) { r.writeHead(200, {'access-control-allow-origin': '*'}); const j = JSON.stringify({journal, max}); if (/vide/.test(q.url)) { journal = []; max = 0; } return r.end(j); }
   if (/\.(m3u8|ts|mp4)/.test(q.url)) {
     journal.push({t: Date.now(), u: q.url.split('/').pop().slice(0, 24), mode, r: q.headers.range});
