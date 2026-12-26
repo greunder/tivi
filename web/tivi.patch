@@ -12111,7 +12111,7 @@ index 0000000..fde69ad
 +    );
 +}
 diff --git a/libs/tv/feature/src/settings-navigation.ts b/libs/tv/feature/src/settings-navigation.ts
-index 67e81db..39742f7 100644
+index 67e81db..d8f67ce 100644
 --- a/libs/tv/feature/src/settings-navigation.ts
 +++ b/libs/tv/feature/src/settings-navigation.ts
 @@ -4,9 +4,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
@@ -12128,7 +12128,25 @@ index 67e81db..39742f7 100644
      ['epg', 'Programme guide', 'Provider schedules'],
      ['playback', 'Playback', 'Autoplay next episode'],
      ['metadata', 'Metadata · TMDB', 'Artwork & descriptions'],
-@@ -85,6 +88,9 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+@@ -78,6 +81,17 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+                 'button,input,select,textarea,summary'
+             ) ?? []
+         ).filter(available);
++    /** The control just before this one, when both share a line. */
++    const beside = (target: HTMLElement) => {
++        const candidates = controls();
++        const before = candidates[candidates.indexOf(target) - 1];
++        if (!before) return undefined;
++        const a = before.getBoundingClientRect();
++        const b = target.getBoundingClientRect();
++        return a.right <= b.left && a.top < b.bottom && b.top < a.bottom
++            ? before
++            : undefined;
++    };
+     const enter = () => {
+         const candidates = controls();
+         (
+@@ -85,6 +99,9 @@ export function useSettingsNavigation(memory: SettingsMemory) {
                  (element) =>
                      element.dataset.focus === memory.controls[memory.category]
              ) ??
@@ -12138,7 +12156,7 @@ index 67e81db..39742f7 100644
              candidates[0] ??
              panel()
          )?.focus();
-@@ -93,6 +99,8 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+@@ -93,6 +110,8 @@ export function useSettingsNavigation(memory: SettingsMemory) {
          if (panel()) panel()!.scrollTop = memory.scroll[category] ?? 0;
      }, [category, memory]);
      useEffect(() => {
@@ -12147,6 +12165,15 @@ index 67e81db..39742f7 100644
          const frame = requestAnimationFrame(() => {
              const target = Array.from(
                  root.current?.querySelectorAll<HTMLElement>('[data-focus]') ??
+@@ -137,7 +156,7 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+         ) {
+             event.preventDefault();
+             event.stopPropagation();
+-            categoryButton()?.focus();
++            ((back ? undefined : beside(target)) ?? categoryButton())?.focus();
+         } else if (
+             inPanel &&
+             key === 'Enter' &&
 diff --git a/libs/tv/feature/src/settings-preferences.tsx b/libs/tv/feature/src/settings-preferences.tsx
 index 1c3f377..bacccab 100644
 --- a/libs/tv/feature/src/settings-preferences.tsx
@@ -12752,10 +12779,10 @@ index 8e92aa0..a747599 100644
      };
 diff --git a/libs/tv/feature/src/use-companion.ts b/libs/tv/feature/src/use-companion.ts
 new file mode 100644
-index 0000000..c03f1f4
+index 0000000..f74232d
 --- /dev/null
 +++ b/libs/tv/feature/src/use-companion.ts
-@@ -0,0 +1,285 @@
+@@ -0,0 +1,301 @@
 +import {
 +    askPairing,
 +    CompanionRefused,
@@ -12824,6 +12851,8 @@ index 0000000..c03f1f4
 +    latest.current = { data, update, playing };
 +    const running = useRef(false);
 +    const failures = useRef(0);
++    /** A search that is due waits for the picture to stop, it is not skipped. */
++    const searchDue = useRef(false);
 +    /** The code to open the page, and until when; or why there is none. */
 +    const [page, setPage] = useState<
 +        CompanionPage | 'asking' | 'old' | 'failed'
@@ -12881,6 +12910,8 @@ index 0000000..c03f1f4
 +                    };
 +                });
 +            failures.current = 0;
++            searchDue.current = false;
++            setPage((now) => (now === 'failed' ? undefined : now));
 +            setStatus('synced');
 +            return true;
 +        } catch (error) {
@@ -12902,9 +12933,9 @@ index 0000000..c03f1f4
 +     */
 +    async function relocate(signal: AbortSignal) {
 +        const { companion } = latest.current.data;
-+        if (!companion) return false;
++        if (!companion) return undefined;
 +        const url = await findCompanion(signal, companion.url);
-+        if (!url || url === companion.url || signal.aborted) return !!url;
++        if (!url || url === companion.url || signal.aborted) return url;
 +        try {
 +            await syncCompanion(
 +                { ...companion, url },
@@ -12913,7 +12944,7 @@ index 0000000..c03f1f4
 +            );
 +        } catch {
 +            // Another home's gateway: this pairing stays as it is.
-+            return false;
++            return undefined;
 +        }
 +        await latest.current.update((d) =>
 +            d.companion?.key === companion.key
@@ -12921,30 +12952,37 @@ index 0000000..c03f1f4
 +                : d
 +        );
 +        tvLog().info('settings', 'Web gateway found at another address');
-+        return true;
++        return url;
 +    }
 +    /** Synchronises; a gateway that stopped answering is looked for. */
 +    async function reach(signal: AbortSignal, search = false) {
 +        if (await sync(signal)) return true;
 +        const count = ++failures.current;
-+        if (
-+            !search &&
-+            (latest.current.playing ||
-+                (count !== MOVED_AFTER && count % MOVED_EVERY))
-+        )
++        if (count === MOVED_AFTER || count % MOVED_EVERY === 0)
++            searchDue.current = true;
++        if (!search && (latest.current.playing || !searchDue.current))
 +            return false;
-+        return relocate(signal);
++        searchDue.current = false;
++        return !!(await relocate(signal));
 +    }
 +    async function openPage() {
 +        const { companion } = latest.current.data;
 +        if (!companion) return;
++        const { signal } = new AbortController();
++        const ask = (url: string) =>
++            syncCompanion(
++                { ...companion, url },
++                { revision: companion.revision, open: true },
++                signal
++            );
 +        setPage('asking');
 +        try {
-+            const answer = await syncCompanion(
-+                companion,
-+                { revision: companion.revision, open: true },
-+                new AbortController().signal
-+            );
++            const answer = await ask(companion.url).catch(async (error) => {
++                if (error instanceof CompanionRefused) throw error;
++                const url = await relocate(signal);
++                if (!url) throw error;
++                return ask(url);
++            });
 +            setPage(answer.page ?? 'old');
 +        } catch {
 +            setPage('failed');
@@ -13017,7 +13055,12 @@ index 0000000..c03f1f4
 +        const run = async () => {
 +            const reached = document.hidden || (await reach(abort.signal));
 +            if (!abort.signal.aborted)
-+                timer = setTimeout(run, reached ? EVERY_MS : AWAY_MS);
++                timer = setTimeout(
++                    run,
++                    reached || failures.current < MOVED_AFTER
++                        ? EVERY_MS
++                        : AWAY_MS
++                );
 +        };
 +        void run();
 +        return () => {
@@ -14819,6 +14862,176 @@ index 0000000..3d01a12
 +        '',
 +    ])
 +        assert.equal(isChannelHeading(name), false, name);
++});
+diff --git a/libs/tv/testing/companion-search.test.ts b/libs/tv/testing/companion-search.test.ts
+new file mode 100644
+index 0000000..3e26fc6
+--- /dev/null
++++ b/libs/tv/testing/companion-search.test.ts
+@@ -0,0 +1,164 @@
++import assert from 'node:assert/strict';
++import { test, type TestContext } from 'node:test';
++import { h, render } from 'preact';
++import { act } from 'preact/test-utils';
++import { initialData, type UserData } from '@iptvnator/tv/util';
++import {
++    useSettingsNavigation,
++    type SettingsMemory,
++} from '../feature/src/settings-navigation';
++import { useCompanion } from '../feature/src/use-companion';
++import { browser } from './dom';
++
++/** A paired TV whose gateway has left its address; nothing answers. */
++function lostGateway(t: TestContext) {
++    const { window } = browser(t);
++    // jsdom calls its page hidden, and a hidden TV asks nothing.
++    Object.defineProperty(window.document, 'hidden', { value: false });
++    const asked: string[] = [];
++    t.mock.method(globalThis, 'fetch', async (url: string) => {
++        asked.push(String(url));
++        throw new TypeError('Failed to fetch');
++    });
++    t.mock.timers.enable({ apis: ['setTimeout'] });
++    const data: UserData = {
++        ...initialData(),
++        companion: {
++            url: 'http://10.9.8.7:4780',
++            tv: 'tv',
++            key: '00'.repeat(32),
++            revision: 1,
++            fingerprint: '',
++            lastSync: 0,
++        },
++    };
++    let companion!: ReturnType<typeof useCompanion>;
++    const View = ({ playing }: { playing: boolean }) => {
++        companion = useCompanion(
++            { data, storageReady: true, update: async () => undefined },
++            playing,
++            false
++        );
++        return null;
++    };
++    const root = window.document.createElement('div');
++    window.document.body.append(root);
++    t.after(() => act(() => render(null, root)));
++    const settle = async () => {
++        for (let i = 0; i < 40; i++)
++            await new Promise((done) => setImmediate(done));
++    };
++    return {
++        show: async (playing: boolean) => {
++            await act(() => render(h(View, { playing }), root));
++            await settle();
++        },
++        pass: async (ms: number) => {
++            t.mock.timers.tick(ms);
++            await settle();
++        },
++        open: async () => {
++            companion.openPage();
++            await settle();
++        },
++        searched: () => asked.some((url) => url.includes('//10.9.8.1:')),
++    };
++}
++
++test('a gateway that moved is looked for ten seconds after the first failure', async (t) => {
++    const tv = lostGateway(t);
++    await tv.show(false);
++    assert.equal(tv.searched(), false);
++    await tv.pass(10_000);
++    assert.equal(tv.searched(), true);
++});
++
++test('a search due during playback happens once it stops', async (t) => {
++    const tv = lostGateway(t);
++    await tv.show(true);
++    await tv.pass(10_000);
++    await tv.pass(60_000);
++    assert.equal(tv.searched(), false);
++    await tv.show(false);
++    await tv.pass(60_000);
++    assert.equal(tv.searched(), true);
++});
++
++test('asking for the code looks for the gateway at once', async (t) => {
++    const tv = lostGateway(t);
++    await tv.show(true);
++    assert.equal(tv.searched(), false);
++    await tv.open();
++    assert.equal(tv.searched(), true);
++});
++
++test('Left goes to the button beside, then to the category', async (t) => {
++    const { window } = browser(t);
++    const { requestAnimationFrame, cancelAnimationFrame } = globalThis;
++    Object.assign(globalThis, {
++        requestAnimationFrame: () => 0,
++        cancelAnimationFrame: () => undefined,
++    });
++    t.after(() =>
++        Object.assign(globalThis, {
++            requestAnimationFrame,
++            cancelAnimationFrame,
++        })
++    );
++    const memory: SettingsMemory = {
++        category: 'companion',
++        controls: {},
++        scroll: {},
++    };
++    const View = () => {
++        const { root, onFocus, onKeyDown } = useSettingsNavigation(memory);
++        const button = (key: string) => h('button', { 'data-focus': key }, key);
++        return h(
++            'div',
++            { ref: root, onFocusCapture: onFocus, onKeyDown },
++            h(
++                'div',
++                { class: 'settings-categories' },
++                button('settings:companion')
++            ),
++            h(
++                'div',
++                { id: 'settings-panel-companion', 'data-settings-panel': '' },
++                button('above'),
++                button('first'),
++                button('second')
++            )
++        );
++    };
++    const root = window.document.createElement('div');
++    window.document.body.append(root);
++    await act(() => render(h(View, {}), root));
++    const at = (key: string) =>
++        root.querySelector<HTMLElement>(`[data-focus="${key}"]`)!;
++    const place = (key: string, left: number, top: number) => {
++        const box = { left, top, right: left + 90, bottom: top + 40 };
++        const element = at(key);
++        element.getBoundingClientRect = () => box as DOMRect;
++        element.getClientRects = () => [box] as unknown as DOMRectList;
++        Object.defineProperty(element, 'offsetHeight', { value: 40 });
++    };
++    place('settings:companion', 0, 0);
++    place('above', 100, 0);
++    place('first', 100, 50);
++    place('second', 200, 50);
++    const press = (key: string) =>
++        window.document.activeElement!.dispatchEvent(
++            new window.KeyboardEvent('keydown', { key, bubbles: true })
++        );
++    const focused = () =>
++        (window.document.activeElement as HTMLElement).dataset.focus;
++    at('second').focus();
++    press('ArrowLeft');
++    assert.equal(focused(), 'first');
++    press('ArrowLeft');
++    assert.equal(focused(), 'settings:companion');
++    at('second').focus();
++    press('Escape');
++    assert.equal(focused(), 'settings:companion');
++    await act(() => render(null, root));
 +});
 diff --git a/libs/tv/testing/companion-secret.test.ts b/libs/tv/testing/companion-secret.test.ts
 new file mode 100644

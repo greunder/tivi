@@ -21,8 +21,8 @@ La mise à jour se fait par-dessus la 1.0.0 : playlists, favoris et réglages so
 - Lecteur : OK affiche les commandes sans mettre en pause. La pause se fait avec la touche Lecture / Pause, ou avec OK
   sur le bouton pause.
 - Passerelle web : la télé affiche l'adresse à ouvrir et, à la demande, un code valable dix minutes pour y entrer depuis
-  un téléphone ou un ordinateur. Si l'ordinateur change d'adresse, la télé le retrouve. **La passerelle doit être mise à
-  jour et relancée** pour donner ce code.
+  un téléphone ou un ordinateur. Si l'ordinateur change d'adresse, la télé le retrouve seule, plus vite qu'avant, ou dès
+  que vous demandez le code. **La passerelle doit être mise à jour et relancée** pour donner ce code.
 - Passerelle web : nouvel onglet **Mise à jour**. Il signale une version plus récente sur GitHub et l'installe sur la
   Fire TV en un clic, sans ligne de commande. La passerelle se met à jour en même temps.
 - Passerelle web : l'ouvrir une deuxième fois affiche sa page au lieu de s'arrêter.
