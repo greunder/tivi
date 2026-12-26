@@ -4312,10 +4312,10 @@ index 0000000..3659c3a
 +};
 diff --git a/apps/tv/src/french-more.ts b/apps/tv/src/french-more.ts
 new file mode 100644
-index 0000000..796596b
+index 0000000..6294861
 --- /dev/null
 +++ b/apps/tv/src/french-more.ts
-@@ -0,0 +1,381 @@
+@@ -0,0 +1,382 @@
 +/** The rest of the interface, in the format of french-texts.ts. */
 +export const MORE_TEXTS = `
 +Version = Version
@@ -4695,6 +4695,7 @@ index 0000000..796596b
 +Full HD = Full HD
 +This movie has no complete stream ID and file extension or direct address. = Ce film n’a ni identifiant complet, ni adresse directe.
 +Language = Langue
++TV series = Série
 +licence = licence
 +`;
 diff --git a/apps/tv/src/french-texts.ts b/apps/tv/src/french-texts.ts
@@ -6732,10 +6733,10 @@ index 0000000..4ab8766
 +}
 diff --git a/libs/tv/data-access/src/companion.ts b/libs/tv/data-access/src/companion.ts
 new file mode 100644
-index 0000000..17120d2
+index 0000000..ac5885a
 --- /dev/null
 +++ b/libs/tv/data-access/src/companion.ts
-@@ -0,0 +1,189 @@
+@@ -0,0 +1,227 @@
 +import type { CompanionLink, SyncedSettings } from '@iptvnator/tv/util';
 +import {
 +    agree,
@@ -6822,15 +6823,53 @@ index 0000000..17120d2
 +    return info?.service === SERVICE;
 +}
 +
++/**
++ * A network of this home has a box that answers, or refuses, at once. The
++ * others never do, and each address asked there keeps a connection of the web
++ * view busy for minutes: a few hundred of them stop every later request.
++ */
++async function answers(network: string, signal: AbortSignal) {
++    const abort = new AbortController();
++    const cancel = () => abort.abort();
++    signal.addEventListener('abort', cancel);
++    if (signal.aborted) cancel();
++    const timer = setTimeout(cancel, 1500);
++    const box = (host: number) =>
++        fetch(`http://${network}.${host}/`, {
++            mode: 'no-cors',
++            headers: { 'x-vega-stream': '1' },
++            signal: abort.signal,
++        }).then(
++            () => true,
++            () => {
++                // Refused, but by someone.
++                if (!abort.signal.aborted) return true;
++                throw new Error('No answer');
++            }
++        );
++    try {
++        return await Promise.any([box(1), box(254)]);
++    } catch {
++        return false;
++    } finally {
++        cancel();
++        clearTimeout(timer);
++        signal.removeEventListener('abort', cancel);
++    }
++}
++
 +/** Looks for the gateway at home; `known` networks come first. */
 +export async function findCompanion(
 +    signal: AbortSignal,
 +    known?: string
 +): Promise<string | undefined> {
 +    const first = /\/\/(\d+\.\d+\.\d+)\.\d+/.exec(known ?? '')?.[1];
-+    const networks = Array.from(
-+        new Set([...(first ? [first] : []), ...NETWORKS])
-+    );
++    const all = Array.from(new Set([...(first ? [first] : []), ...NETWORKS]));
++    const here = await Promise.all(all.map((n) => answers(n, signal)));
++    // A box may keep silent: then every network is looked through.
++    const networks = here.includes(true)
++        ? all.filter((network, i) => here[i] || network === first)
++        : all;
 +    let found: string | undefined;
 +    for (const network of networks) {
 +        let host = 1;
@@ -18668,7 +18707,7 @@ index edb7abd..7b7fd24 100644
                                  }
 diff --git a/libs/tv/feature/src/vod-controls.tsx b/libs/tv/feature/src/vod-controls.tsx
 new file mode 100644
-index 0000000..7b58bd3
+index 0000000..eb90884
 --- /dev/null
 +++ b/libs/tv/feature/src/vod-controls.tsx
 @@ -0,0 +1,429 @@
@@ -18940,7 +18979,7 @@ index 0000000..7b58bd3
 +                                {replay
 +                                    ? `Replay · ${replay.channel}`
 +                                    : item.kind === 'episode'
-+                                      ? 'Series'
++                                      ? 'TV series'
 +                                      : 'Film'}
 +                            </span>
 +                            <h1 translate={false}>{mediaTitle(item)}</h1>
@@ -19613,6 +19652,84 @@ index 0000000..ff8e538
 +    assert.equal(next.history.length, 1);
 +    assert.equal(next.favorites.length, 1);
 +    assert.equal(next.positions.film.position, 60);
++});
+diff --git a/libs/tv/testing/companion-networks.test.ts b/libs/tv/testing/companion-networks.test.ts
+new file mode 100644
+index 0000000..7ab86cf
+--- /dev/null
++++ b/libs/tv/testing/companion-networks.test.ts
+@@ -0,0 +1,72 @@
++import assert from 'node:assert/strict';
++import { test, type TestContext } from 'node:test';
++import { findCompanion } from '../data-access/src/companion';
++
++/** `boxes` answer or refuse at once, `gateway` is there, the rest is silent. */
++function home(t: TestContext, boxes: string[], gateway?: string) {
++    const asked: string[] = [];
++    t.mock.timers.enable({ apis: ['setTimeout'] });
++    t.mock.method(
++        globalThis,
++        'fetch',
++        (url: string, { signal }: RequestInit) => {
++            asked.push(url);
++            if (url === `${gateway}/tv/hello`)
++                return Promise.resolve(
++                    Response.json({ service: 'tivi-passerelle' })
++                );
++            if (boxes.includes(url))
++                return Promise.reject(new TypeError('Failed to fetch'));
++            return new Promise((_, reject) =>
++                signal!.addEventListener('abort', () =>
++                    reject(new DOMException('Aborted', 'AbortError'))
++                )
++            );
++        }
++    );
++    return {
++        find: async (known?: string) => {
++            const search = findCompanion(new AbortController().signal, known);
++            let done = false;
++            void search.then(() => (done = true));
++            while (!done) {
++                for (let i = 0; i < 30; i++)
++                    await new Promise((next) => setImmediate(next));
++                t.mock.timers.tick(1500);
++            }
++            return search;
++        },
++        /** Networks where every address was asked for the gateway. */
++        networks: () => [
++            ...new Set(
++                asked
++                    .filter((url) => url.includes(':4780'))
++                    .map((url) => url.split('/')[2].replace(/\.\d+:.*/, ''))
++            ),
++        ],
++    };
++}
++
++test('only the networks whose box answers are looked through', async (t) => {
++    const tv = home(t, ['http://192.168.1.254/']);
++    assert.equal(await tv.find(), undefined);
++    assert.deepEqual(tv.networks(), ['192.168.1']);
++});
++
++test('the gateway is found there', async (t) => {
++    const at = 'http://192.168.68.67:4780';
++    const tv = home(t, ['http://192.168.68.1/'], at);
++    assert.equal(await tv.find(), at);
++});
++
++test('the network already known is always looked through', async (t) => {
++    const at = 'http://10.9.8.7:4780';
++    const tv = home(t, ['http://192.168.1.1/'], at);
++    assert.equal(await tv.find('http://10.9.8.30:4780'), at);
++});
++
++test('when no box answers, every network is', async (t) => {
++    const tv = home(t, []);
++    assert.equal(await tv.find(), undefined);
++    assert.equal(tv.networks().length, 9);
 +});
 diff --git a/libs/tv/testing/companion-search.test.ts b/libs/tv/testing/companion-search.test.ts
 new file mode 100644
