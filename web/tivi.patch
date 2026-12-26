@@ -12,14 +12,14 @@ index f914609..866f196 100644
      <body>
          <div id="app"></div>
 diff --git a/apps/tv/public/appinfo.json b/apps/tv/public/appinfo.json
-index afa5c79..40c268e 100644
+index afa5c79..3623885 100644
 --- a/apps/tv/public/appinfo.json
 +++ b/apps/tv/public/appinfo.json
 @@ -1,12 +1,13 @@
  {
 -    "id": "com.iptvnator.tv.prototype",
 -    "vendor": "IPTVnator",
-+    "id": "io.github.greunder.tivi",
++    "id": "com.example.tivi",
 +    "vendor": "IPTVnator (4gray), modifié",
      "type": "web",
      "main": "index.html",
@@ -3887,10 +3887,10 @@ index bb5fa54..9693f09 100644
      display: flex;
 diff --git a/apps/tv/src/french-texts.ts b/apps/tv/src/french-texts.ts
 new file mode 100644
-index 0000000..69034df
+index 0000000..bb29bde
 --- /dev/null
 +++ b/apps/tv/src/french-texts.ts
-@@ -0,0 +1,399 @@
+@@ -0,0 +1,400 @@
 +/** English interface texts, one per line: English = French. Others stay English. */
 +export const TEXTS = `
 +From your source = De votre source
@@ -4286,6 +4286,7 @@ index 0000000..69034df
 +Your remote = Votre télécommande
 +Buttons & navigation = Boutons et navigation
 +Arrows move focus. OK selects. Back returns to categories, then to your last title. = Les flèches déplacent la sélection. OK valide. Retour revient en arrière.
++Menu on the left: Up / Down choose, only OK opens. Right returns to the open page. In a page, Right or OK opens a category. Left returns to categories. Text fields keep Left / Right for the caret; Up / Down leaves the field. Select lists keep Up / Down for choices. = Menu de gauche : haut et bas choisissent, seul OK ouvre. Droite ramène à la page ouverte. Dans une page, droite ou OK ouvre une catégorie, gauche y revient. Dans un champ, gauche et droite déplacent le curseur, haut et bas en sortent.
 +Live: first OK starts preview; OK again opens fullscreen. Player: OK shows the controls. The Play / Pause key pauses, or OK on the pause button. = Direct : un premier OK lance l'aperçu, un second passe en plein écran. Lecteur : OK affiche les commandes. Pause avec la touche Lecture / Pause, ou OK sur le bouton pause.
 +Options = Options
 +Cancel opening title = Annuler
@@ -7877,7 +7878,7 @@ index eae893f..4b99e15 100644
                  <h3>Project & source code</h3>
                  <p>{build.projectUrl}</p>
 diff --git a/libs/tv/feature/src/app.tsx b/libs/tv/feature/src/app.tsx
-index 238c370..e768c01 100644
+index 238c370..75c5755 100644
 --- a/libs/tv/feature/src/app.tsx
 +++ b/libs/tv/feature/src/app.tsx
 @@ -13,15 +13,13 @@ import { playerNeedsAttention, usePlayerControls } from './player-controls';
@@ -7958,7 +7959,7 @@ index 238c370..e768c01 100644
 +                    </section>
 +                ) : null}
 +                <MainRail
-+                    current={r.view}
++                    current={tv.section}
 +                    hidden={tv.fullscreen || !tv.storageReady}
 +                    open={(view) => {
 +                        homeActions.leave();
@@ -10558,7 +10559,7 @@ index 51fcf34..95fd03a 100644
          </div>
      );
 diff --git a/libs/tv/feature/src/navigation.ts b/libs/tv/feature/src/navigation.ts
-index 1950b53..cbfe60c 100644
+index 1950b53..f4e1235 100644
 --- a/libs/tv/feature/src/navigation.ts
 +++ b/libs/tv/feature/src/navigation.ts
 @@ -7,7 +7,6 @@ export type View =
@@ -10569,14 +10570,22 @@ index 1950b53..cbfe60c 100644
      | 'settings'
      | 'person'
      | 'detail';
-@@ -19,7 +18,6 @@ export const mainNavigation: [View, string][] = [
+@@ -19,9 +18,14 @@ export const mainNavigation: [View, string][] = [
      ['favorites', 'Favorites'],
      ['history', 'History'],
      ['search', 'Search'],
 -    ['sources', 'Sources'],
      ['settings', 'Settings'],
  ];
++/** The menu entry a page belongs to: a title's page is still in its section. */
++export const openSection = (view: View, before: View[]): View =>
++    [...before, view]
++        .reverse()
++        .find((name) => mainNavigation.some(([entry]) => entry === name)) ??
++    view;
  export const isCollectionView = (view?: View) =>
+     view === 'favorites' || view === 'history';
+ export const isSavedView = (view?: View) =>
 diff --git a/libs/tv/feature/src/other-source.ts b/libs/tv/feature/src/other-source.ts
 new file mode 100644
 index 0000000..4af7e7c
@@ -11810,7 +11819,7 @@ index 1c3f377..ee0f583 100644
              >
                  {saving ? 'Saving…' : 'Save settings'}
 diff --git a/libs/tv/feature/src/settings.tsx b/libs/tv/feature/src/settings.tsx
-index 809ad67..da59246 100644
+index 809ad67..fd5c528 100644
 --- a/libs/tv/feature/src/settings.tsx
 +++ b/libs/tv/feature/src/settings.tsx
 @@ -3,7 +3,9 @@ import { LibrarySettings } from './library-settings';
@@ -11836,7 +11845,18 @@ index 809ad67..da59246 100644
                              <>
                                  <BackendConnection
                                      tv={tv}
-@@ -136,8 +142,9 @@ export function Settings({
+@@ -129,15 +135,18 @@ export function Settings({
+                                     to categories, then to your last title.
+                                 </p>
+                                 <p class="muted">
+-                                    Right or OK opens a category. Left returns
+-                                    to categories. Text fields keep Left / Right
++                                    Menu on the left: Up / Down choose, only OK
++                                    opens. Right returns to the open page. In a
++                                    page, Right or OK opens a category. Left
++                                    returns to categories. Text fields keep Left / Right
+                                     for the caret; Up / Down leaves the field.
+                                     Select lists keep Up / Down for choices.
                                  </p>
                                  <p class="muted">
                                      Live: first OK starts preview; OK again
@@ -13115,6 +13135,31 @@ index 15043e3..9e7db85 100644
                              !(
                                  error instanceof ProviderUnavailableError &&
                                  !error.retryable
+diff --git a/libs/tv/feature/src/use-route-history.ts b/libs/tv/feature/src/use-route-history.ts
+index ef6f1b5..7c252f5 100644
+--- a/libs/tv/feature/src/use-route-history.ts
++++ b/libs/tv/feature/src/use-route-history.ts
+@@ -1,5 +1,6 @@
+ import { useRef } from 'preact/hooks';
+ import { focusKey, pageScroller, restoreFocus } from '@iptvnator/tv/ui';
++import { openSection } from './navigation';
+ import type { Route } from './navigation';
+ 
+ export interface NavigationOrigin {
+@@ -22,5 +23,12 @@ export function useRouteHistory(route: Route, setRoute: (next: Route) => void) {
+         setRoute(next);
+         restoreFocus(focus, '', 0, () => current.current === next);
+     }
+-    return { stack, visit };
++    return {
++        stack,
++        visit,
++        section: openSection(
++            route.view,
++            stack.current.map((entry) => entry.route.view)
++        ),
++    };
+ }
 diff --git a/libs/tv/feature/src/use-source-actions.ts b/libs/tv/feature/src/use-source-actions.ts
 index 4e8619a..e603684 100644
 --- a/libs/tv/feature/src/use-source-actions.ts
@@ -13194,7 +13239,7 @@ index b935f9b..b733d50 100644
          return () => {
              removeImeGuard();
 diff --git a/libs/tv/feature/src/use-tv.ts b/libs/tv/feature/src/use-tv.ts
-index c43f507..f6f5467 100644
+index c43f507..1f1b26d 100644
 --- a/libs/tv/feature/src/use-tv.ts
 +++ b/libs/tv/feature/src/use-tv.ts
 @@ -1,9 +1,15 @@
@@ -13235,7 +13280,7 @@ index c43f507..f6f5467 100644
      const [connectionFailed, setConnectionFailed] = useState(false);
      const reportConnection = connectionNotice(
          { setError, clearError },
-@@ -33,6 +35,8 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -33,11 +35,13 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
      const [selected, setSelected] = useState<Media>();
      const [playing, setPlaying] = useState<Media>();
      const [fullscreen, setFullscreen] = useState(false);
@@ -13244,6 +13289,12 @@ index c43f507..f6f5467 100644
      const [replayRequest, setReplayRequest] = useState<AbortSignal>();
      const [, tick] = useState(0);
      const playback = useRef(new LatestRequest());
+     const failedResolution = useRef<FailedPlayback>();
+-    const { stack, visit } = useRouteHistory(route, setRoute);
++    const { stack, visit, section } = useRouteHistory(route, setRoute);
+     const playerOrigin = usePlaybackOrigin();
+     const playingCategory = useRef('');
+     const pendingFocus = useRef('');
 @@ -57,6 +61,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
      const library = useLibrary(data, storageReady, !!playing, update);
      const favoritesSync = useFavoritesSync(user, !!playing);
@@ -13341,12 +13392,13 @@ index c43f507..f6f5467 100644
      return {
          ...user,
          library,
-@@ -358,17 +348,15 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -358,17 +348,16 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          restoreKey: pendingFocus.current,
          restoreScroll: pendingScroll.current,
          backend,
 +        companion,
          route,
++        section,
          setRoute,
 -        error,
 -        errorRetry,
@@ -13362,7 +13414,7 @@ index c43f507..f6f5467 100644
          busy: busy || content.busy,
          connecting: busy,
          connectionEnabled: enabled,
-@@ -379,6 +367,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -379,6 +368,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          fullscreen,
          setFullscreen,
          navigate,
@@ -13370,7 +13422,7 @@ index c43f507..f6f5467 100644
          open,
          openPerson,
          play,
-@@ -387,6 +376,10 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -387,6 +377,10 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          back,
          stop,
          saveSource,
@@ -14803,13 +14855,14 @@ index 0000000..25a04f4
 +});
 diff --git a/libs/tv/testing/rail-navigation.test.ts b/libs/tv/testing/rail-navigation.test.ts
 new file mode 100644
-index 0000000..1ae5dc7
+index 0000000..a43ccf0
 --- /dev/null
 +++ b/libs/tv/testing/rail-navigation.test.ts
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,116 @@
 +import assert from 'node:assert/strict';
 +import test from 'node:test';
 +import { installRemote } from '@iptvnator/tv/ui';
++import { openSection } from '../feature/src/navigation';
 +import { browser } from './dom';
 +
 +const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -14874,15 +14927,53 @@ index 0000000..1ae5dc7
 +    assert.equal(await press('ArrowLeft'), 'home');
 +});
 +
-+test('Right on another section opens and enters it without OK', async (t) => {
++test('only OK opens a section: Right goes back to the open page', async (t) => {
++    const { get, press, active } = page(t);
++    get('b').focus();
++    await press('ArrowLeft');
++    assert.equal(await press('ArrowLeft'), 'home');
++    assert.equal(await press('ArrowDown'), 'live');
++    // Moving over an icon opens nothing, and does not mark it as open.
++    await wait(300);
++    assert.equal(get('home').getAttribute('aria-current'), 'page');
++    assert.equal(get('live').getAttribute('aria-current'), null);
++    assert.equal(await press('ArrowRight'), 'a');
++    await wait(400);
++    assert.equal(active(), 'a');
++    assert.equal(get('news'), null);
++    assert.equal(get('live').getAttribute('aria-current'), null);
++    // Left comes back on the open section, not on the icon last looked at.
++    assert.equal(await press('ArrowLeft'), 'home');
++});
++
++test('OK opens the section and Right then enters it', async (t) => {
 +    const { get, press, active } = page(t);
 +    get('a').focus();
 +    await press('ArrowLeft');
 +    assert.equal(await press('ArrowDown'), 'live');
-+    await press('ArrowRight');
-+    await wait(400);
-+    assert.equal(active(), 'news');
++    get('live').click();
++    await wait(200);
++    assert.equal(active(), 'live');
++    assert.equal(get('live').getAttribute('aria-current'), 'page');
++    assert.equal(await press('ArrowRight'), 'news');
 +    assert.equal(await press('ArrowLeft'), 'live');
++});
++
++test('Right returns to the last control of the page, however the menu was reached', async (t) => {
++    const { get, press } = page(t);
++    get('wide').focus();
++    // Back, for instance, puts focus on the menu without an arrow.
++    get('home').focus();
++    await press('ArrowDown');
++    assert.equal(await press('ArrowRight'), 'wide');
++});
++
++test("a title's page keeps the section it was opened from", () => {
++    assert.equal(openSection('movies', []), 'movies');
++    assert.equal(openSection('detail', ['search']), 'search');
++    assert.equal(openSection('person', ['movies', 'detail']), 'movies');
++    // Settings opened from a title are a section of their own.
++    assert.equal(openSection('settings', ['movies', 'detail']), 'settings');
 +});
 diff --git a/libs/tv/testing/viewer-choices.test.ts b/libs/tv/testing/viewer-choices.test.ts
 new file mode 100644
@@ -15276,7 +15367,7 @@ index 470c333..580a56a 100644
                          alt=""
                          onError={(e) => {
 diff --git a/libs/tv/ui/src/focus.ts b/libs/tv/ui/src/focus.ts
-index a31b876..4c661bd 100644
+index a31b876..cfce858 100644
 --- a/libs/tv/ui/src/focus.ts
 +++ b/libs/tv/ui/src/focus.ts
 @@ -19,6 +19,12 @@ export function editingText(target: Element | null): boolean {
@@ -15292,7 +15383,7 @@ index a31b876..4c661bd 100644
  /** The element is a textarea accepting input right now (not read-only). */
  export function editingTextarea(target: Element | null): boolean {
      return (
-@@ -94,13 +100,82 @@ export function restoreFocus(
+@@ -94,13 +100,53 @@ export function restoreFocus(
          }
      });
  }
@@ -15332,50 +15423,21 @@ index a31b876..4c661bd 100644
  ) {
      registerTvKeys();
 +    restRail(true);
-+    /** Where Right returns to from the rail. */
++    /** Where Right returns to from the rail: the last control of the page. */
 +    let content: HTMLElement | undefined;
-+    /** Up or Down chose another section since the rail was entered. */
-+    let chose = false;
-+    let entering: ReturnType<typeof setInterval> | undefined;
-+    /** Goes on into a section that was just opened, once it has something. */
-+    const enterSoon = (button: HTMLElement) => {
-+        const started = Date.now();
-+        clearInterval(entering);
-+        entering = setInterval(() => {
-+            const waited = Date.now() - started;
-+            const active = document.activeElement;
-+            if (
-+                waited > 8000 ||
-+                (active !== button && active !== document.body)
-+            )
-+                return clearInterval(entering);
-+            // Until then the page still shows the section before it.
-+            if (button.getAttribute('aria-current') !== 'page') return;
-+            const inPage = Array.from(
-+                document.querySelectorAll<HTMLElement>('main *')
-+            ).filter((e) => e.matches(selectors) && reachable(e));
-+            // Lists arrive after the search field above them.
-+            const target =
-+                firstInPage(inPage, waited > 1500) ??
-+                (waited > 3000 ? inPage[0] : undefined);
-+            if (!target) return;
-+            clearInterval(entering);
-+            target.focus();
-+            target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-+        }, 80);
-+    };
      let lastMove = 0;
 +    let arrow = { key: '', at: 0, hurried: false };
 +    /** The last control used, in case the one in focus goes away. */
 +    let known = '';
 +    const remember = (event: FocusEvent) => {
-+        const { dataset } = event.target as HTMLElement;
-+        if (dataset?.focus) known = dataset.focus;
++        const target = event.target as HTMLElement;
++        if (target.dataset?.focus) known = target.dataset.focus;
++        if (target.closest?.('main')) content = target;
 +    };
      let spaceHandled = false;
      const handler = (event: KeyboardEvent) => {
          const code = event.keyCode;
-@@ -115,6 +190,7 @@ export function installRemote(
+@@ -115,6 +161,7 @@ export function installRemote(
              )[code] ?? event.key;
          if (isBackKey(event) && !backspaceEdits(event)) {
              event.preventDefault();
@@ -15383,7 +15445,7 @@ index a31b876..4c661bd 100644
              back();
              return;
          }
-@@ -141,7 +217,9 @@ export function installRemote(
+@@ -141,7 +188,9 @@ export function installRemote(
          // Selects own vertical choice changes and leave horizontally.
          if (
              editingTextarea(from) ||
@@ -15394,7 +15456,7 @@ index a31b876..4c661bd 100644
              (!horizontal && from?.matches('select'))
          )
              return;
-@@ -157,30 +235,82 @@ export function installRemote(
+@@ -157,30 +206,69 @@ export function installRemote(
              const target = items[index + (direction === 'ArrowRight' ? 1 : -1)];
              target?.focus();
              target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -15441,20 +15503,7 @@ index a31b876..4c661bd 100644
 +            return;
 +        }
 +        if (rail && direction === 'ArrowLeft') return;
-+        if (
-+            rail &&
-+            direction === 'ArrowRight' &&
-+            chose &&
-+            from.getAttribute('aria-current') !== 'page'
-+        ) {
-+            // Right opens the section and goes on into it: no OK needed.
-+            chose = false;
-+            content = undefined;
-+            from.click();
-+            // Opening a section puts focus on its rail entry first.
-+            requestAnimationFrame(() => enterSoon(from));
-+            return;
-+        }
++        // Only OK opens a section: Right goes back to the page that is open.
 +        if (rail && direction === 'ArrowRight') {
 +            const target =
 +                content && inPage.includes(content)
@@ -15486,7 +15535,7 @@ index a31b876..4c661bd 100644
          for (const element of candidates) {
              const r = element.getBoundingClientRect();
              const x = r.left + r.width / 2 - rect.left - rect.width / 2;
-@@ -188,11 +318,68 @@ export function installRemote(
+@@ -188,11 +276,65 @@ export function installRemote(
              const primary = horizontal ? x : y;
              const secondary = horizontal ? y : x;
              if (primary * sign <= 3) continue;
@@ -15541,30 +15590,19 @@ index a31b876..4c661bd 100644
 +                list.querySelector<HTMLElement>('[aria-current="true"]') ??
 +                target;
 +        if (target?.closest('aside')) {
-+            chose = !!rail;
-+            if (!rail) {
-+                content = from;
-+                // Open on the current section, not on the nearest icon.
++            // Enter on the open section, not on the nearest icon.
++            if (!rail)
 +                target =
 +                    candidates.find(
 +                        (e) =>
 +                            e.closest('aside') &&
 +                            e.getAttribute('aria-current') === 'page'
 +                    ) ?? target;
-+            }
 +            restRail(false);
          }
          target?.focus();
          target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-@@ -206,6 +393,7 @@ export function installRemote(
-     // Capture phase: grids, rails and the guide stop arrow keys they handle,
-     // and pointer mode must end for those too.
-     const captureRemote = (event: KeyboardEvent) => {
-+        clearInterval(entering);
-         // A held Back must not cascade into the next screen or dismiss the
-         // next overlay. Directional holds and editing Backspace remain native.
-         if (event.repeat && isBackKey(event) && !backspaceEdits(event)) {
-@@ -214,16 +402,27 @@ export function installRemote(
+@@ -214,16 +356,26 @@ export function installRemote(
              return;
          }
          const code = event.keyCode;
@@ -15585,7 +15623,6 @@ index a31b876..4c661bd 100644
      document.addEventListener('keyup', keyup);
 +    document.addEventListener('focusin', remember);
      return () => {
-+        clearInterval(entering);
          document.removeEventListener('keydown', captureRemote, true);
          document.removeEventListener('keydown', handler);
          document.removeEventListener('keyup', keyup);

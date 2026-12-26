@@ -28,8 +28,9 @@ Tout se passe dans **Réglages > Playlists**. La playlist en cours est marquée.
 De haut en bas : accueil, TV en direct, films, séries, favoris, historique, recherche, puis réglages.
 La recherche porte à la fois sur les chaînes, les films et les séries.
 
-Haut et bas parcourent le menu, **droite** ouvre la rubrique et y entre, **gauche** revient au menu. Sur l'accueil,
-**Retour** remonte au début de la page.
+Haut et bas parcourent le menu, et seul **OK** ouvre une rubrique. **Droite** ramène à la page ouverte, là où vous étiez,
+même si une autre icône est sélectionnée. **Gauche** revient au menu. Sur l'accueil, **Retour** remonte au début de la
+page.
 
 Dans les films et les séries, les flèches restent dans la grille. **Gauche**, depuis le premier titre d'une rangée, va aux
 catégories ; **droite** revient au titre quitté. Une touche maintenue s'arrête au bord.

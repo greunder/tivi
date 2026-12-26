@@ -7,8 +7,8 @@
 > 1. Open Tivi. The first screen is "Sources".
 > 2. Press Right, then Select on "Essayer la démonstration" (Try the demonstration).
 > 3. The home screen shows four Creative Commons films by the Blender Foundation and two public test streams.
-> 4. Press Right, Down, choose a film, then Select twice to play it. Select pauses, Left and Right seek, Back leaves.
-> 5. Left opens the side menu. Up and Down move in it, Right opens a section. "TV" holds the two test streams.
+> 4. Press Right, Down, choose a film, then Select twice to play it. Select shows the controls, the Play/Pause key pauses, Left and Right seek, Back leaves.
+> 5. Left opens the side menu. Up and Down move in it, Select opens a section, Right returns to the page. "TV" holds the two test streams.
 > 6. On the home screen, Back returns to the top of the page, and Back again leaves the app.
 >
 > Films in the demonstration: Big Buck Bunny, Sintel, Tears of Steel (CC BY 3.0) and Elephants Dream (CC BY 2.5), © Blender Foundation, streamed from Wikimedia Commons.

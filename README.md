@@ -55,6 +55,7 @@ Relancez-la pour mettre à jour.
 
 Vos identifiants restent sur la télé et, si vous utilisez la passerelle, sur votre ordinateur. tivi n'a ni compte,
 ni serveur, ni statistiques. L'app ne contacte que vos sources, TMDB si vous donnez une clé, et votre passerelle.
+La passerelle cherche les nouvelles versions de tivi sur GitHub.
 Voyez la [politique de confidentialité](CONFIDENTIALITE.md).
 
 ## Fonctionnement du code

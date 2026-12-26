@@ -5,8 +5,8 @@ title = "Tivi"
 icon = "@image/icon.png"
 version = "1.2.0"
 # Floor so local builds pass vpt validate; pass an increasing --build-number for every Appstore upload.
-build-number = 11
-id = "io.github.greunder.tivi"
+build-number = 12
+id = "com.example.tivi"
 
 [os.version]
 min = "2.0"
@@ -20,7 +20,7 @@ allowed-domains = ["*"]
 [needs]
 [components]
 [[components.interactive]]
-id = "io.github.greunder.tivi.main"
+id = "com.example.tivi.main"
 runtime-module = "/com.amazon.kepler.runtime.react_native_kepler_4@IReactNativeKepler_0"
 launch-type = "singleton"
 categories = ["com.amazon.category.main"]

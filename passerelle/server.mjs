@@ -27,6 +27,7 @@ import {
   KINDS,
   masked,
 } from './settings.mjs';
+import {createUpdater, fingerprint, VERSION} from './update.mjs';
 
 const PORT = Number(process.env.PORT) || 4780;
 const FILE =
@@ -85,6 +86,8 @@ function waiting() {
 }
 /** When each TV was last heard; not worth a write every ten seconds. */
 const seen = new Map();
+/** Where each TV spoke from: the address its updates are sent to. */
+const places = new Map();
 /** A message is accepted once: its number grows, and is tied to this start. */
 const session = secret();
 const counted = new Map();
@@ -160,7 +163,7 @@ async function body(request) {
 /** What a TV may ask. */
 async function forTv(path, request) {
   if (path === '/tv/hello') {
-    return {service: 'tivi-passerelle', version: 2};
+    return {service: 'tivi-passerelle', version: 2, release: VERSION};
   }
   if (request.method !== 'POST') {
     throw new Refusal(404, 'Introuvable.');
@@ -221,6 +224,10 @@ async function forTv(path, request) {
     }
     counted.set(tv.id, sent.count);
     seen.set(tv.id, Date.now());
+    places.set(
+      tv.id,
+      String(request.socket.remoteAddress ?? '').replace(/^::ffff:/, ''),
+    );
     const {state: next, answer} = exchange(
       state,
       Number(message.revision) || 0,
@@ -264,6 +271,16 @@ const kindOf = (value) => {
   }
   return value;
 };
+
+const started = fingerprint();
+const updater = createUpdater({
+  done() {
+    // Its own files were replaced too: the new ones take over.
+    if (fingerprint() !== started) {
+      setTimeout(restart, 8000);
+    }
+  },
+});
 
 /** What the page may ask. */
 const actions = {
@@ -355,16 +372,34 @@ const actions = {
   async 'tv/delete'({id}) {
     save({...state, tvs: state.tvs.filter((tv) => tv.id !== id)});
   },
-  async state() {},
+  async update({address}) {
+    try {
+      await updater.start(address);
+    } catch (error) {
+      throw new Refusal(400, error.message);
+    }
+  },
+  async 'update/check'() {
+    await updater.check(true);
+  },
+  async state() {
+    void updater.check();
+  },
 };
 const view = () => ({
   settings: masked(state.settings),
   revision: state.revision,
-  tvs: state.tvs.map(({id, name}) => ({id, name, seen: seen.get(id) ?? 0})),
+  tvs: state.tvs.map(({id, name}) => ({
+    id,
+    name,
+    seen: seen.get(id) ?? 0,
+    address: places.get(id) ?? '',
+  })),
   requests: [...waiting()]
     .filter(([, {status}]) => status === 'waiting')
     .map(([id, {name, code}]) => ({id, name, code})),
   address: `http://${lan()}:${PORT}/#${state.key}`,
+  update: updater.view(),
 });
 
 const server = http.createServer(async (request, response) => {
@@ -433,28 +468,75 @@ const server = http.createServer(async (request, response) => {
   }
 });
 
+/** The new gateway runs under this one, so its window and Ctrl + C still work. */
+function restart() {
+  server.close(() => {
+    const next = spawn(process.execPath, process.argv.slice(1), {
+      stdio: 'inherit',
+      env: {...process.env, NO_OPEN: '1'},
+    });
+    const pass = (signal) => next.kill(signal);
+    process.on('SIGINT', () => {});
+    process.on('SIGTERM', pass);
+    process.on('SIGHUP', pass);
+    next.on('exit', (code) => process.exit(code ?? 0));
+    next.on('error', () => process.exit(1));
+  });
+  server.closeAllConnections();
+}
+
+const local = `http://127.0.0.1:${PORT}/#${state.key}`;
+function openPage() {
+  if (process.env.NO_OPEN) {
+    return;
+  }
+  const [command, args] =
+    process.platform === 'darwin'
+      ? ['open', [local]]
+      : process.platform === 'win32'
+      ? ['cmd', ['/c', 'start', '', local]]
+      : ['xdg-open', [local]];
+  spawn(command, args, {stdio: 'ignore', detached: true})
+    .on('error', () => {})
+    .unref();
+}
+
+/** Opened twice: shows the gateway that runs, or says what to close. */
+async function alreadyOpen() {
+  let other;
+  try {
+    const reply = await fetch(`http://127.0.0.1:${PORT}/tv/hello`, {
+      signal: AbortSignal.timeout(3000),
+    });
+    other = await reply.json();
+  } catch {}
+  if (other?.service !== 'tivi-passerelle') {
+    console.log(
+      `Un autre programme utilise le port ${PORT} : fermez-le, puis rouvrez la passerelle.`,
+    );
+    process.exit(1);
+  }
+  if (other.release !== VERSION) {
+    console.log(
+      `Une autre version de la passerelle est restée ouverte. Fermez sa fenêtre de terminal, puis rouvrez celle-ci (${VERSION}).`,
+    );
+    process.exit(1);
+  }
+  console.log('La passerelle est déjà ouverte : sa page s’affiche.');
+  openPage();
+}
+
 server.on('error', (error) => {
-  console.log(
-    error.code === 'EADDRINUSE'
-      ? 'La passerelle est déjà ouverte.'
-      : `La passerelle n'a pas pu démarrer : ${error.message}`,
-  );
+  if (error.code === 'EADDRINUSE') {
+    void alreadyOpen();
+    return;
+  }
+  console.log(`La passerelle n'a pas pu démarrer : ${error.message}`);
   process.exit(1);
 });
 server.listen(PORT, () => {
-  const local = `http://127.0.0.1:${PORT}/#${state.key}`;
   console.log(
     `Passerelle tivi ouverte sur le port ${PORT}.\nAdresse à saisir sur la télé, si besoin : ${lan()}\nPour l'arrêter : Ctrl + C`,
   );
-  if (!process.env.NO_OPEN) {
-    const [command, args] =
-      process.platform === 'darwin'
-        ? ['open', [local]]
-        : process.platform === 'win32'
-        ? ['cmd', ['/c', 'start', '', local]]
-        : ['xdg-open', [local]];
-    spawn(command, args, {stdio: 'ignore', detached: true})
-      .on('error', () => {})
-      .unref();
-  }
+  openPage();
 });

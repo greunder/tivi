@@ -125,7 +125,7 @@ function askCode() {
     el('p', {className: 'soft small'}, 'Pas encore de télé associée ? Ouvrez cette page depuis l’ordinateur, avec « Passerelle tivi ».')));
   code.focus();
 }
-const TABS = {sources: 'Playlists', categories: 'Chaînes et catégories', tmdb: 'TMDB', preferences: 'Réglages de la télé', tvs: 'Télés'};
+const TABS = {sources: 'Playlists', categories: 'Chaînes et catégories', tmdb: 'TMDB', preferences: 'Réglages de la télé', tvs: 'Télés', update: 'Mise à jour'};
 let tab = 'sources';
 let state;
 const view = document.getElementById('view');
@@ -139,13 +139,15 @@ async function act(button, where, work, done = '') {
   finally { button.disabled = false; }
 }
 
+/** The version on GitHub is newer than the one that came with this gateway. */
+const isNew = () => !!state.update?.latest && state.update.latest !== state.update.version && !state.update.older;
 function showTop() {
   const link = document.getElementById('link');
   const near = state.tvs.filter(tv => Date.now() - tv.seen < 90000).length;
   link.textContent = near ? '● Télé connectée' : state.tvs.length ? '○ Télé hors ligne' : '○ Aucune télé associée';
   link.style.color = near ? 'var(--good)' : '';
   document.getElementById('tabs').replaceChildren(...Object.entries(TABS).map(([id, name]) =>
-    el('button', {role: 'tab', 'aria-selected': String(id === tab), onclick: () => { tab = id; show(); }}, name)));
+    el('button', {role: 'tab', 'aria-selected': String(id === tab), onclick: () => { tab = id; show(); }}, name, id === 'update' && isNew() ? el('span', {className: 'tag'}, state.update.latest) : null)));
   document.getElementById('pairing').replaceChildren(...state.requests.map(request => {
     const said = notice();
     const answer = accept => event => act(event.currentTarget, said, async () => { state = await api('pair', {id: request.id, accept}); showTop(); if (tab === 'tvs') show(); });
@@ -433,6 +435,40 @@ views.tvs = () => {
     el('input', {readOnly: true, value: state.address, 'aria-label': 'Lien pour le téléphone', onfocus: event => event.currentTarget.select()}))];
 };
 
+/** Kept while the page is open: the address being typed, and what was drawn. */
+let tvAddress;
+let drawn = '';
+views.update = () => {
+  const now = state.update;
+  drawn = JSON.stringify(now);
+  const running = now.status === 'running';
+  const near = state.tvs.filter(tv => tv.address).sort((a, b) => b.seen - a.seen);
+  const said = notice();
+  if (now.message) say(said, now.message, now.status === 'failed' ? 'bad' : 'good');
+  const address = el('input', {id: 'tv-address', value: tvAddress ?? near[0]?.address ?? '', placeholder: '192.168.1.20', inputMode: 'decimal', autocomplete: 'off', spellcheck: false, disabled: running, oninput: () => { tvAddress = address.value; }});
+  const title = !now.latest ? now.problem || 'Recherche de la dernière version…'
+    : now.older ? 'Rien de plus récent sur GitHub'
+    : isNew() ? `tivi ${now.latest} est disponible` : `tivi ${now.latest} est la dernière version`;
+  const about = !now.latest ? null
+    : now.older ? `GitHub propose la ${now.latest}. Cette passerelle est déjà en ${now.version}.`
+    : 'La version est téléchargée depuis GitHub, vérifiée, puis installée sur la Fire TV. Vos playlists et réglages sont conservés.';
+  const step = [...now.lines].reverse().find(line => line.startsWith('▸'))?.slice(1).trim();
+  const start = el('button', {className: 'main', disabled: running || !now.latest || now.older || !now.supported, onclick: async event => {
+    const button = event.currentTarget;
+    if (await act(button, said, async () => { state = await api('update', {address: address.value}); })) { button.blur(); show(); }
+  }}, running ? 'Mise à jour en cours…' : isNew() ? 'Mettre à jour' : 'Installer sur la Fire TV');
+  return el('section', {}, el('h2', {}, title), about ? el('p', {className: 'soft'}, about) : null,
+    now.supported ? null : el('p', {}, 'Les outils d’Amazon n’existent que pour macOS et Linux : ouvrez la passerelle sur un de ces ordinateurs.'),
+    el('div', {className: 'grid'}, el('label', {}, el('span', {}, 'Adresse IP de la Fire TV (vide : la chercher)'), address)),
+    el('p', {className: 'soft small'}, 'tivi se ferme un instant sur la télé, puis se rouvre. Attendez la fin de ce que vous regardez.'),
+    el('div', {className: 'row'}, start, el('button', {className: 'quiet', disabled: running, onclick: async event => {
+      const button = event.currentTarget;
+      if (await act(button, said, async () => { state = await api('update/check'); })) { button.blur(); show(); }
+    }}, 'Vérifier maintenant')),
+    running ? el('p', {className: 'notice small', role: 'status'}, step ? `Étape ${step}` : 'Préparation…') : said,
+    now.lines.length ? el('details', {}, el('summary', {className: 'small soft'}, 'Détails'), el('pre', {className: 'small soft', style: 'white-space:pre-wrap;overflow-wrap:anywhere'}, now.lines.join('\n'))) : null);
+};
+
 async function refresh() {
   if (!key) askCode();
   if (asking) return;
@@ -442,7 +478,9 @@ async function refresh() {
     state = next;
     // Never redraws under the viewer's fingers.
     const busy = !!view.querySelector('.pick:checked') || view.contains(document.activeElement) && document.activeElement !== document.body;
-    if (changed && !busy) show(); else showTop();
+    const moved = tab === 'update' && JSON.stringify(state.update) !== drawn;
+    // An installation that moves on is always drawn: its fields are locked.
+    if ((changed || moved) && (!busy || moved && state.update.status === 'running')) show(); else showTop();
   } catch (error) {
     if (asking) return;
     const link = document.getElementById('link'); link.textContent = error.message; link.style.color = 'var(--bad)';
