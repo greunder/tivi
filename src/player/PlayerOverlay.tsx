@@ -28,6 +28,8 @@ const HIDE_CONTROLS_MS = 4000;
 const KEY_UP = 1;
 /** One press can arrive both from the page and from React Native. */
 const SAME_PRESS_MS = 150;
+/** OK shows the button first: its echo must not press it at once. */
+const SAME_OK_MS = 400;
 
 const STATUS_LABEL: Record<PlayerStatus, string> = {
   loading: 'Chargement…',
@@ -37,7 +39,7 @@ const STATUS_LABEL: Record<PlayerStatus, string> = {
   error: 'Lecture impossible',
 };
 
-type Action = 'toggle' | 'back' | 'rewind' | 'forward' | 'show';
+type Action = 'ok' | 'toggle' | 'back' | 'rewind' | 'forward' | 'show';
 
 const TV_EVENTS: Record<string, Action> = {
   left: 'rewind',
@@ -45,13 +47,13 @@ const TV_EVENTS: Record<string, Action> = {
   right: 'forward',
   skip_forward: 'forward',
   playpause: 'toggle',
-  select: 'toggle',
+  select: 'ok',
   up: 'show',
   down: 'show',
 };
 /** Key codes of the web view. */
 const PAGE_KEYS: Record<number, Action> = {
-  13: 'toggle',
+  13: 'ok',
   27: 'back',
   37: 'rewind',
   38: 'show',
@@ -107,6 +109,11 @@ export const PlayerOverlay = forwardRef<PlayerHandle, PlayerOverlayProps>(
     const {width} = useWindowDimensions();
     const u = width / 1920;
 
+    const shown = controlsShown || status !== 'playing';
+    /** Read when a key arrives, whatever was drawn when it was handled last. */
+    const visible = useRef(shown);
+    visible.current = shown;
+
     const showControls = useCallback(() => {
       setControlsShown(true);
       if (hideTimer.current) {
@@ -139,7 +146,7 @@ export const PlayerOverlay = forwardRef<PlayerHandle, PlayerOverlayProps>(
       (action: Action) => {
         const at = Date.now();
         const last = lastPress.current;
-        if (last?.action === action && at - last.at < SAME_PRESS_MS) {
+        if (last?.action === action && at - last.at < (action === 'ok' ? SAME_OK_MS : SAME_PRESS_MS)) {
           return;
         }
         lastPress.current = {action, at};
@@ -147,9 +154,10 @@ export const PlayerOverlay = forwardRef<PlayerHandle, PlayerOverlayProps>(
           close();
           return;
         }
-        if (action === 'toggle') {
+        // OK presses the button on the screen; hidden, it only shows it.
+        if (action === 'toggle' || (action === 'ok' && visible.current)) {
           toggle();
-        } else if (action !== 'show' && !request.live) {
+        } else if (action !== 'show' && action !== 'ok' && !request.live) {
           seekBy(action === 'forward' ? SEEK_SECONDS : -SEEK_SECONDS);
         }
         showControls();
@@ -220,11 +228,11 @@ export const PlayerOverlay = forwardRef<PlayerHandle, PlayerOverlayProps>(
           testID="player-surface"
           role="button"
           aria-label="Lecture ou pause"
-          accessibilityHint="Met la vidéo en pause ou la relance"
+          accessibilityHint="Affiche les commandes, puis met en pause ou relance"
           hasTVPreferredFocus
-          onPress={() => press('toggle')}
+          onPress={() => press('ok')}
         />
-        {controlsShown || status !== 'playing' ? (
+        {shown ? (
           <View
             testID="player-controls"
             pointerEvents="none"
@@ -232,6 +240,41 @@ export const PlayerOverlay = forwardRef<PlayerHandle, PlayerOverlayProps>(
               styles.controls,
               {paddingHorizontal: 96 * u, paddingVertical: 54 * u},
             ]}>
+            <View
+              testID="player-button"
+              style={[
+                styles.button,
+                {
+                  width: 88 * u,
+                  height: 88 * u,
+                  borderRadius: 44 * u,
+                  marginBottom: 20 * u,
+                },
+              ]}>
+              {status === 'playing' || status === 'loading' ? (
+                <>
+                  <View style={[styles.bar, {width: 10 * u, height: 36 * u}]} />
+                  <View
+                    style={[
+                      styles.bar,
+                      {width: 10 * u, height: 36 * u, marginLeft: 12 * u},
+                    ]}
+                  />
+                </>
+              ) : (
+                <View
+                  style={[
+                    styles.triangle,
+                    {
+                      borderTopWidth: 20 * u,
+                      borderBottomWidth: 20 * u,
+                      borderLeftWidth: 32 * u,
+                      marginLeft: 8 * u,
+                    },
+                  ]}
+                />
+              )}
+            </View>
             <Text style={[styles.title, {fontSize: 44 * u}]} numberOfLines={1}>
               {request.title}
             </Text>
@@ -256,7 +299,7 @@ export const PlayerOverlay = forwardRef<PlayerHandle, PlayerOverlayProps>(
                     {formatTime(currentTime)} / {formatTime(duration)}
                   </Text>
                   <Text style={[styles.hint, {fontSize: 28 * u}]}>
-                    OK : pause · Gauche/droite : {SEEK_SECONDS} s · Retour :
+                    OK : {status === 'paused' ? 'lecture' : 'pause'} · Gauche/droite : {SEEK_SECONDS} s · Retour :
                     quitter
                   </Text>
                 </View>
@@ -277,6 +320,20 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     backgroundColor: 'rgba(11, 15, 23, 0.85)',
+  },
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFFFFF',
+  },
+  bar: {backgroundColor: '#0B0F17'},
+  triangle: {
+    width: 0,
+    height: 0,
+    borderTopColor: 'transparent',
+    borderBottomColor: 'transparent',
+    borderLeftColor: '#0B0F17',
   },
   title: {color: '#FFFFFF', fontWeight: '600'},
   hint: {color: '#AAB4C8'},

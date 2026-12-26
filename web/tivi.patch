@@ -3887,10 +3887,10 @@ index bb5fa54..9693f09 100644
      display: flex;
 diff --git a/apps/tv/src/french-texts.ts b/apps/tv/src/french-texts.ts
 new file mode 100644
-index 0000000..200a2d4
+index 0000000..69034df
 --- /dev/null
 +++ b/apps/tv/src/french-texts.ts
-@@ -0,0 +1,373 @@
+@@ -0,0 +1,399 @@
 +/** English interface texts, one per line: English = French. Others stay English. */
 +export const TEXTS = `
 +From your source = De votre source
@@ -3929,13 +3929,46 @@ index 0000000..200a2d4
 +Searching… = Recherche…
 +Nothing found. Try another word. = Aucun résultat. Essayez un autre mot.
 +Show all = Tout voir
-+Playlists & categories = Playlists et catégories
++From a computer or a phone = Depuis un ordinateur ou un téléphone
++Subscriptions = Vos abonnements
++Playlists = Playlists
++OK on a playlist: use, update, edit or remove. = OK sur une playlist : l’utiliser, la mettre à jour, la modifier ou la supprimer.
++In use = En cours d’utilisation
++Add a playlist = Ajouter une playlist
++Edit playlist = Modifier la playlist
++Playlist type = Type de playlist
++Easier from a computer: open Web gateway, just below. = Plus simple depuis un ordinateur : ouvrez Passerelle web, juste en dessous.
++Use this playlist = Utiliser cette playlist
++Use and update now = Utiliser et mettre à jour maintenant
++Managed by your server library: edit or remove it there. = Gérée par votre bibliothèque : modifiez-la ou supprimez-la là-bas.
++Its login, favorites, history and viewing positions are erased from this TV. This cannot be undone. = Ses identifiants, ses favoris, son historique et ses positions de lecture seront effacés de cette télé. C’est définitif.
++It is removed from the web gateway as well. = Elle sera aussi retirée de la passerelle web.
++Your subscription with the provider does not change. = Votre abonnement chez le fournisseur ne change pas.
++Remove this playlist = Supprimer cette playlist
++Playlist was not removed. = La playlist n’a pas été supprimée.
++Leave empty to keep it unchanged = Laissez vide pour le garder
++Save changes = Enregistrer
++Connection settings = Réglages de connexion
++Current playlist only = Playlist en cours seulement
++Favorite sources = Playlists des favoris
++On television = En direct
++OK: full screen · Hold OK: favorites, programmes, replay = OK : plein écran · OK maintenu : favoris, programmes, replay
++OK: watch · Hold OK: favorites, programmes, replay = OK : regarder · OK maintenu : favoris, programmes, replay
++To control tivi from a phone or a computer = Pour piloter tivi depuis un téléphone ou un ordinateur
++On the same Wi-Fi, open this address in the browser: = Sur le même Wi-Fi, ouvrez cette adresse dans le navigateur :
++Type the code shown here when the page asks for it. = Quand la page demande un code, tapez celui affiché ici.
++This code works for 10 minutes, at home only. = Ce code marche 10 minutes, uniquement chez vous.
++Show the code = Afficher le code
++New code = Nouveau code
++Asking the web gateway for a code… = Demande d’un code à la passerelle…
++The web gateway on the computer is an older version. Update it to get a code. = La passerelle de l’ordinateur est une version plus ancienne. Mettez-la à jour pour obtenir un code.
++No code: the web gateway does not answer. = Pas de code : la passerelle ne répond pas.
++The web gateway does not answer at this address. Open it on your computer: if its address changed, this TV finds it by itself. = La passerelle ne répond pas à cette adresse. Ouvrez-la sur votre ordinateur : si son adresse a changé, la télé la retrouve seule.
 +Manage your playlists, TMDB and the categories to show from a computer or a phone. Changes reach this TV by themselves. = Gérez vos playlists, TMDB et les catégories à afficher depuis un ordinateur ou un téléphone. Les changements arrivent seuls sur cette télé.
 +Looking for the web gateway on your home network… = Recherche de la passerelle sur votre réseau…
 +No web gateway found. Start it on your computer, or enter its address. = Aucune passerelle trouvée. Lancez-la sur votre ordinateur, ou saisissez son adresse.
 +The request was refused on the computer. = La demande a été refusée sur l’ordinateur.
 +The computer removed this TV. Pair it again to go on. = L’ordinateur a retiré cette télé. Associez-la de nouveau pour continuer.
-+The web gateway does not answer. This TV keeps the last settings. = La passerelle ne répond pas. La télé garde les derniers réglages.
 +Synchronising… = Synchronisation…
 +Synchronise now = Synchroniser maintenant
 +Stop synchronising = Ne plus synchroniser
@@ -4003,8 +4036,6 @@ index 0000000..200a2d4
 +Saved = Enregistré
 +♡ Save channel = ♡ Ajouter aux favoris
 +● Playing = ● Lecture
-+Confirm removal? = Confirmer ?
-+Your subscriptions. Server sources are managed in the PWA. = Ajoutez une playlist M3U ou un compte Xtream.
 +Stalker portals need IPTVnator’s home server on this TV. Enter its address under Home server below, or use Find backend. = Les portails Stalker ont besoin d'un serveur domestique IPTVnator. Saisissez son adresse ci-dessous.
 +Live = Direct
 +All = Tout
@@ -4030,7 +4061,6 @@ index 0000000..200a2d4
 +Programme guide = Guide des programmes
 +Multi-channel programme guide = Guide de toutes les chaînes
 +Expanded programme guide = Guide agrandi
-+Expand guide ↗ = Agrandir le guide ↗
 +Fullscreen ↗ = Plein écran ↗
 +Open fullscreen = Plein écran
 +Close guide × = Fermer le guide ×
@@ -4126,7 +4156,7 @@ index 0000000..200a2d4
 +Your viewing history is empty. = Votre historique est vide.
 +Recently played across all sources, including watched titles. = Lus récemment, toutes sources confondues.
 +Watch a title or save a favorite to see it here, across all your sources. = Regardez un titre ou ajoutez un favori pour le voir ici.
-+Remove = Retirer
++Remove = Supprimer
 +More actions = Plus d'actions
 +Title actions = Actions
 +Details = Détails
@@ -4190,11 +4220,7 @@ index 0000000..200a2d4
 +Add a source = Ajouter une source
 +Add source = Ajouter la source
 +Add your first source = Ajoutez votre première source
-+Edit source = Modifier la source
-+Edit sources = Modifier les sources
 +Edit = Modifier
-+Active source = Source active
-+Selected source = Source choisie
 +Choose a source = Choisissez une source
 +Enter source details. = Saisissez les informations de la source.
 +No source connected = Aucune source connectée
@@ -4212,7 +4238,7 @@ index 0000000..200a2d4
 +Connecting to your source… = Connexion à votre source…
 +Downloading… = Téléchargement…
 +Updating… = Mise à jour…
-+Update now = Mettre à jour
++Update now = Mettre à jour maintenant
 +Up to date = À jour
 +Update failed = Échec de la mise à jour
 +Not downloaded yet = Pas encore téléchargé
@@ -4223,7 +4249,7 @@ index 0000000..200a2d4
 +This source already exists. Refresh the library before trying again. = Cette source existe déjà.
 +Check the URL fields. Use HTTP or HTTPS addresses without embedded login credentials. = Vérifiez l'adresse. Elle doit commencer par http:// ou https://.
 +Enter the Xtream username and password. = Saisissez l'identifiant et le mot de passe Xtream.
-+The provider did not accept this username and password. Check them in Sources, or ask your provider whether the account is active. = Le serveur répond, mais il refuse cet identifiant ou ce mot de passe. Vérifiez les majuscules, les espaces et chaque caractère.
++The provider did not accept this username and password. Check them in Settings, Playlists, or ask your provider whether the account is active. = Le serveur répond, mais il refuse cet identifiant ou ce mot de passe. Vérifiez les majuscules, les espaces et chaque caractère.
 +This Xtream subscription has expired. Renew it with your provider, then retry. = Cet abonnement Xtream a expiré.
 +The request failed. Check your source and this TV’s network, then retry. = Échec de la requête. Vérifiez la source et le réseau, puis réessayez.
 +This TV could not reach the provider. Check the address and the network, then retry. = La TV n’arrive pas à joindre le serveur. Vérifiez l’adresse et le Wi-Fi, puis réessayez.
@@ -4260,16 +4286,16 @@ index 0000000..200a2d4
 +Your remote = Votre télécommande
 +Buttons & navigation = Boutons et navigation
 +Arrows move focus. OK selects. Back returns to categories, then to your last title. = Les flèches déplacent la sélection. OK valide. Retour revient en arrière.
-+Live: first OK starts preview; OK again opens fullscreen. Playback: Play / Pause, Rewind and Fast Forward are supported. = Direct : un premier OK lance l'aperçu, un second passe en plein écran.
++Live: first OK starts preview; OK again opens fullscreen. Player: OK shows the controls. The Play / Pause key pauses, or OK on the pause button. = Direct : un premier OK lance l'aperçu, un second passe en plein écran. Lecteur : OK affiche les commandes. Pause avec la touche Lecture / Pause, ou OK sur le bouton pause.
 +Options = Options
 +Cancel opening title = Annuler
 +`;
 diff --git a/apps/tv/src/french.ts b/apps/tv/src/french.ts
 new file mode 100644
-index 0000000..feb4016
+index 0000000..9d28a5f
 --- /dev/null
 +++ b/apps/tv/src/french.ts
-@@ -0,0 +1,97 @@
+@@ -0,0 +1,99 @@
 +import { Fragment, options } from 'preact';
 +import { TEXTS } from './french-texts';
 +
@@ -4309,6 +4335,8 @@ index 0000000..feb4016
 +    [/^Last updated /, 'Mis à jour le '],
 +    [/^Subtitles · /, 'Sous-titres · '],
 +    [/^Synchronised at /, 'Synchronisé à '],
++    [/^Remove “(.+)”\?$/, 'Supprimer «\u00a0$1\u00a0»\u00a0?'],
++    [/^Unchanged · /, 'Inchangée · '],
 +    [/^Show removed channels again/, 'Réafficher les chaînes retirées'],
 +    [
 +        /^Channels · No answer from the provider$/,
@@ -4405,6 +4433,25 @@ index 035c753..6d19eb6 100644
 +.tv-rail-rest:not(.tv-pointer) aside:focus-within nav button::before {
 +    width: 100%;
 +}
+diff --git a/apps/tv/src/live-overlay.css b/apps/tv/src/live-overlay.css
+index 0a4c25f..98384ab 100644
+--- a/apps/tv/src/live-overlay.css
++++ b/apps/tv/src/live-overlay.css
+@@ -68,6 +68,14 @@
+ .live-information .section-title button {
+     font-size: var(--tv-type-meta);
+ }
++/* For a mouse only: with the remote, OK on the channel does the same. */
++:root:not(.tv-pointer) .preview-open[data-tv-pointer-only] {
++    display: none;
++}
++.live-hint {
++    margin: 10px 0 0;
++    font-size: var(--tv-type-eyebrow);
++}
+ @media (max-width: 1400px) {
+     .live-overlay-panel {
+         padding: 24px 20px;
 diff --git a/apps/tv/src/main.tsx b/apps/tv/src/main.tsx
 index 898c63f..060252a 100644
 --- a/apps/tv/src/main.tsx
@@ -4434,8 +4481,84 @@ index 0000000..8519ee4
 +    const text: string;
 +    export default text;
 +}
+diff --git a/apps/tv/src/settings.css b/apps/tv/src/settings.css
+index 08034cc..d6f7787 100644
+--- a/apps/tv/src/settings.css
++++ b/apps/tv/src/settings.css
+@@ -171,3 +171,71 @@
+     z-index: 20;
+     background: rgba(0, 0, 0, 0.65);
+ }
++
++/* Playlists */
++.playlist-list {
++    margin: var(--tv-space-3) 0;
++}
++.playlist-row {
++    display: flex;
++    align-items: center;
++    justify-content: space-between;
++    width: 100%;
++    max-width: 1000px;
++    min-height: var(--tv-list-row);
++    margin: 0 0 var(--tv-space-2);
++    padding: 14px 24px;
++    border-left: 6px solid transparent;
++    text-align: left;
++}
++.playlist-row[aria-current='true'] {
++    border-left-color: var(--tv-accent);
++}
++.playlist-name {
++    min-width: 0;
++}
++.playlist-name strong,
++.playlist-name small {
++    display: block;
++    overflow: hidden;
++    text-overflow: ellipsis;
++    white-space: nowrap;
++}
++.playlist-name small,
++.tv-card-options button small {
++    font-size: var(--tv-type-eyebrow);
++    font-weight: 400;
++}
++.tv-card-options button small {
++    display: block;
++}
++.playlist-current {
++    flex-shrink: 0;
++    margin-left: var(--tv-space-3);
++    font-size: var(--tv-type-eyebrow);
++}
++.playlist-row:not(:focus) .playlist-current {
++    color: var(--tv-accent);
++}
++
++/* The address and the code to type elsewhere: read from the sofa */
++.companion-steps {
++    margin: var(--tv-space-2) 0;
++    padding-left: 1.2em;
++}
++.companion-steps li {
++    margin-bottom: var(--tv-space-3);
++}
++.companion-address,
++.companion-page-code {
++    display: block;
++    margin-top: var(--tv-space-1);
++    color: var(--tv-text);
++    font-size: 52px;
++    line-height: 1.2;
++    overflow-wrap: anywhere;
++}
++.companion-page-code {
++    font-size: 84px;
++    letter-spacing: 0.12em;
++}
 diff --git a/apps/tv/src/theme.css b/apps/tv/src/theme.css
-index 46a8f90..2d80a63 100644
+index 46a8f90..5764d46 100644
 --- a/apps/tv/src/theme.css
 +++ b/apps/tv/src/theme.css
 @@ -154,14 +154,13 @@ aside::before {
@@ -4495,6 +4618,17 @@ index 46a8f90..2d80a63 100644
  .tv-pointer aside.rail-open .nav-label {
      opacity: 1;
  }
+@@ -239,8 +233,8 @@ aside:focus-within nav button::before,
+ .tv-pointer aside.rail-open nav button::before {
+     width: calc(var(--tv-rail-open) - 44px);
+ }
+-/* Sources and Settings sit apart, at the bottom of the rail. */
+-nav button[data-focus='nav:sources'] {
++/* Settings sit apart, at the bottom of the rail. */
++nav button[data-focus='nav:settings'] {
+     margin-top: auto;
+ }
+ nav button[aria-current='page'] {
 @@ -274,7 +268,6 @@ nav button[aria-current='page'] {
      width: 100%;
  }
@@ -5435,6 +5569,51 @@ index d41c402..bfd5685 100644
      ]);
      let a = 0xdeadbeef;
      let b = 0x41c6ce57;
+diff --git a/libs/tv/data-access/src/catalog-store.ts b/libs/tv/data-access/src/catalog-store.ts
+index df0041b..d885da2 100644
+--- a/libs/tv/data-access/src/catalog-store.ts
++++ b/libs/tv/data-access/src/catalog-store.ts
+@@ -1,5 +1,6 @@
+ import type { Source } from '@iptvnator/tv/util';
+ import {
++    catalogFingerprint,
+     pruneCatalogs,
+     ResidentLists,
+     type CatalogCache,
+@@ -132,6 +133,19 @@ export class IndexedDbCatalogStore implements CatalogStore {
+         });
+         return Promise.race([writing, left]);
+     }
++    /** When the newest stored list of a source was downloaded; 0 for none. */
++    async savedAt(sourceId: string, fingerprint: string) {
++        const headers = await listHeaders(await this.open());
++        return Math.max(
++            0,
++            ...headers
++                .filter(
++                    (h) =>
++                        h.sourceId === sourceId && h.fingerprint === fingerprint
++                )
++                .map((h) => h.savedAt)
++        );
++    }
+     prune(keep: Map<string, string>) {
+         // Queued behind writes, so a list database no header names comes from an interrupted write.
+         return this.serial(async () => {
+@@ -258,6 +272,13 @@ export function defaultCatalogCache(): CatalogCache | undefined {
+     return shared ?? undefined;
+ }
+ 
++/** When the lists of a source, also one not in use, were last downloaded. */
++export async function storedCatalogDate(source: Source) {
++    const store = defaultCatalogCache()?.store;
++    if (!(store instanceof IndexedDbCatalogStore)) return 0;
++    return store.savedAt(source.id, catalogFingerprint(source)).catch(() => 0);
++}
++
+ export function pruneStoredCatalogs(sources: Source[]) {
+     return pruneCatalogs(defaultCatalogCache(), sources);
+ }
 diff --git a/libs/tv/data-access/src/companion-secret.ts b/libs/tv/data-access/src/companion-secret.ts
 new file mode 100644
 index 0000000..4ab8766
@@ -5562,10 +5741,10 @@ index 0000000..4ab8766
 +}
 diff --git a/libs/tv/data-access/src/companion.ts b/libs/tv/data-access/src/companion.ts
 new file mode 100644
-index 0000000..773657f
+index 0000000..17120d2
 --- /dev/null
 +++ b/libs/tv/data-access/src/companion.ts
-@@ -0,0 +1,177 @@
+@@ -0,0 +1,189 @@
 +import type { CompanionLink, SyncedSettings } from '@iptvnator/tv/util';
 +import {
 +    agree,
@@ -5710,15 +5889,27 @@ index 0000000..773657f
 +        6000
 +    );
 +
++/** Lets a phone or a computer open the gateway's page, for a few minutes. */
++export interface CompanionPage {
++    code: string;
++    /** How long the code is accepted, in milliseconds. */
++    lasts: number;
++}
++
 +/** Names the running gateway; it changes each time the gateway starts. */
 +let session = '';
 +let count = 0;
 +/** Sends what changed here, and receives what changed there. */
 +export async function syncCompanion(
 +    { url, tv, key }: Pick<CompanionLink, 'url' | 'tv' | 'key'>,
-+    body: { revision: number; settings?: SyncedSettings },
++    body: { revision: number; settings?: SyncedSettings; open?: boolean },
 +    signal: AbortSignal
-+): Promise<{ revision: number; settings?: SyncedSettings }> {
++): Promise<{
++    revision: number;
++    settings?: SyncedSettings;
++    /** Asked with `open`; a gateway before 1.2.0 does not answer it. */
++    page?: CompanionPage;
++}> {
 +    for (let attempt = 0; attempt < 3; attempt++) {
 +        count = Math.max(count + 1, Date.now());
 +        const about = `${tv} ${session} ${count}`;
@@ -5851,8 +6042,21 @@ index 0000000..081141f
 +        await attempt('Provider, by the app', (s) => ways.app(url, s), judge)
 +    );
 +}
+diff --git a/libs/tv/data-access/src/direct-transport.ts b/libs/tv/data-access/src/direct-transport.ts
+index 0ba1722..1e67459 100644
+--- a/libs/tv/data-access/src/direct-transport.ts
++++ b/libs/tv/data-access/src/direct-transport.ts
+@@ -13,7 +13,7 @@ import {
+ } from './gateway';
+ 
+ export const STALKER_NEEDS_SERVER =
+-    'Stalker portals need IPTVnator’s home server on this TV. Add its address in Sources or Settings.';
++    'Stalker portals need IPTVnator’s home server on this TV. Add its address in Settings, Connection.';
+ 
+ async function download(
+     url: string,
 diff --git a/libs/tv/data-access/src/index.ts b/libs/tv/data-access/src/index.ts
-index 65bc827..2dc2b6e 100644
+index 65bc827..d4018a1 100644
 --- a/libs/tv/data-access/src/index.ts
 +++ b/libs/tv/data-access/src/index.ts
 @@ -8,6 +8,7 @@ import { StalkerProvider } from './stalker';
@@ -5863,7 +6067,20 @@ index 65bc827..2dc2b6e 100644
  export { ProviderTransport };
  export {
      CATALOG_REFRESH_MS,
-@@ -90,3 +91,16 @@ export * from './favorites-server';
+@@ -18,7 +19,11 @@ export {
+     type CatalogEntry,
+     type CatalogStore,
+ } from './catalog-cache';
+-export { IndexedDbCatalogStore, pruneStoredCatalogs } from './catalog-store';
++export {
++    IndexedDbCatalogStore,
++    pruneStoredCatalogs,
++    storedCatalogDate,
++} from './catalog-store';
+ export { describeError, exceedsSizeLimit, failureOf } from './failure-reason';
+ export {
+     startTvLog,
+@@ -90,3 +95,16 @@ export * from './favorites-server';
  export * from './favorites-import';
  
  export { hydrateStalkerFavorite } from './favorites-stalker';
@@ -7660,10 +7877,18 @@ index eae893f..4b99e15 100644
                  <h3>Project & source code</h3>
                  <p>{build.projectUrl}</p>
 diff --git a/libs/tv/feature/src/app.tsx b/libs/tv/feature/src/app.tsx
-index 238c370..07fd177 100644
+index 238c370..e768c01 100644
 --- a/libs/tv/feature/src/app.tsx
 +++ b/libs/tv/feature/src/app.tsx
-@@ -21,7 +21,7 @@ import { Home, CatalogScreen } from './screens';
+@@ -13,15 +13,13 @@ import { playerNeedsAttention, usePlayerControls } from './player-controls';
+ import { useEffect, useRef } from 'preact/hooks';
+ import { useTv } from './use-tv';
+ import { MainRail } from './main-rail';
+-import { Sources } from './forms';
+ import { Settings } from './settings';
+ import type { TvBuildInfo } from './about';
+-import type { SettingsMemory } from './settings-navigation';
+ import { Home, CatalogScreen } from './screens';
  import { Detail } from './detail';
  import { useDetailSeason } from './use-detail-season';
  import { Live } from './live';
@@ -7672,7 +7897,7 @@ index 238c370..07fd177 100644
  import { useMetadata } from './use-metadata';
  import { useSeriesContext } from './use-series-context';
  import { useSeriesDetails } from './use-series-details';
-@@ -30,16 +30,19 @@ import { useTvRemote } from './use-tv-remote';
+@@ -30,16 +28,14 @@ import { useTvRemote } from './use-tv-remote';
  import { useBackendUnavailable } from './use-backend-unavailable';
  import { ConnectionAlerts } from './connection-alerts';
  import { PersonPage } from './person-page';
@@ -7681,19 +7906,18 @@ index 238c370..07fd177 100644
  import type { FilmographyMemory } from './use-filmography-search';
  export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
      const personMemory = useRef<FilmographyMemory>(new WeakMap());
-     const settingsMemory = useRef<SettingsMemory>({
+-    const settingsMemory = useRef<SettingsMemory>({
 -        category: 'connection',
-+        category: 'companion',
-         controls: {},
-         scroll: {},
-     });
+-        controls: {},
+-        scroll: {},
+-    });
      const video = useRef<HTMLVideoElement>(null);
      const tv = useTv(video);
 +    const posters = usePosterLookup(tv);
      const backendUnavailable = useBackendUnavailable({
          enabled: tv.connectionEnabled,
          connecting: tv.connecting,
-@@ -65,6 +68,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
+@@ -65,6 +61,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
          player: tv.player.current,
          restore: tv.restorePlaybackFocus,
          startOver: tv.startOver,
@@ -7701,8 +7925,15 @@ index 238c370..07fd177 100644
      });
      useSeriesContext(tv);
      const browse = useLiveBrowse(tv);
-@@ -126,150 +130,156 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
-         tv.navigate('sources');
+@@ -121,155 +118,162 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
+         !!overlay.panel || (video.current?.paused ?? true),
+         playerNeedsAttention(tv, vod, homeActions, seriesDetails)
+     );
+-    const openSources = () => {
++    const openPlaylists = () => {
+         homeActions.leave();
+-        tv.navigate('sources');
++        tv.openPlaylists();
      };
      return (
 -        <div class={`tv-app ${tv.data.layout}`} onMouseMove={pointerMoved}>
@@ -7775,12 +8006,15 @@ index 238c370..07fd177 100644
 +                    <ConnectionAlerts
 +                        backendError={backendUnavailable.error}
 +                        retryBackend={backendUnavailable.tryAgain}
-+                        openBackendSources={openSources}
++                        openBackendSettings={() => {
++                            homeActions.leave();
++                            tv.openSettings('connection', 'backend:url');
++                        }}
 +                        error={tv.error}
 +                        retryError={tv.errorRetry}
 +                        retryErrorLabel={tv.errorRetryLabel}
 +                        dismissError={() => tv.setError('')}
-+                        editSources={openSources}
++                        editPlaylist={openPlaylists}
 +                    />
 +                    {!tv.fullscreen ? (
 +                        <ProgressSaveNotice
@@ -7805,12 +8039,10 @@ index 238c370..07fd177 100644
 +                                seriesDetails.busy || homeActions.pending
 +                            }
 +                        />
-+                    ) : r.view === 'sources' ? (
-+                        <Sources tv={tv} />
 +                    ) : r.view === 'settings' ? (
 +                        <Settings
 +                            tv={tv}
-+                            memory={settingsMemory.current}
++                            memory={tv.settingsMemory}
 +                            buildInfo={buildInfo}
 +                            cancelOpening={homeActions.leave}
 +                        />
@@ -8000,10 +8232,10 @@ index 238c370..07fd177 100644
  }
 diff --git a/libs/tv/feature/src/catalog-categories.tsx b/libs/tv/feature/src/catalog-categories.tsx
 new file mode 100644
-index 0000000..f0692b1
+index 0000000..4857463
 --- /dev/null
 +++ b/libs/tv/feature/src/catalog-categories.tsx
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,109 @@
 +import { TvIcon } from '@iptvnator/tv/ui';
 +import { useEffect, useRef } from 'preact/hooks';
 +
@@ -8011,14 +8243,23 @@ index 0000000..f0692b1
 +export const plainName = (name: string) =>
 +    name.replace(/^[^\w\u00C0-\u024F]{2,10}(?=\w)/, '');
 +
-+/** The first poster, unless the viewer went elsewhere in the meantime. */
-+function focusFirstTitle(category: string) {
++/**
++ * The first poster, or the one the viewer left, unless they went elsewhere in
++ * the meantime.
++ */
++function focusTitle(category: string, left = '') {
 +    const from = document.activeElement as HTMLElement;
 +    if (from !== document.body && from.dataset.focus !== `category:${category}`)
 +        return;
-+    const first = document.querySelector<HTMLElement>(
-+        '.catalog-results [data-virtual-index="0"]'
++    const titles = Array.from(
++        document.querySelectorAll<HTMLElement>(
++            '.catalog-results [data-virtual-index]'
++        )
 +    );
++    const first =
++        titles.find((title) => left && title.dataset.focus === left) ??
++        titles.find((title) => title.dataset.virtualIndex === '0') ??
++        titles[0];
 +    first?.focus({ preventScroll: true });
 +    first?.scrollIntoView({ block: 'nearest' });
 +}
@@ -8032,13 +8273,17 @@ index 0000000..f0692b1
 +    active,
 +    loaded,
 +    choose,
++    left,
 +}: {
 +    categories: { id: string; name: string }[];
 +    active: string;
 +    /** The titles of the open category are on the page. */
 +    loaded: boolean;
 +    choose: (id: string) => void;
++    /** The title last in focus in the open category. */
++    left?: () => string;
 +}) {
++    const list = useRef<HTMLElement>(null);
 +    // They come with the titles: until then the last ones stay, and focus too.
 +    const last = useRef(categories);
 +    if (categories.length) last.current = categories;
@@ -8046,16 +8291,29 @@ index 0000000..f0692b1
 +    useEffect(() => {
 +        if (!loaded || chosen.current !== active) return;
 +        chosen.current = undefined;
-+        focusFirstTitle(active);
++        focusTitle(active);
 +    }, [loaded, active]);
++    // The open category is in view, also when coming back to the page.
++    const count = last.current.length;
++    useEffect(() => {
++        const nav = list.current;
++        const open = nav?.querySelector<HTMLElement>('[aria-current="true"]');
++        if (!nav || !open) return;
++        const top =
++            open.getBoundingClientRect().top - nav.getBoundingClientRect().top;
++        if (top < 0 || top + open.offsetHeight > nav.clientHeight)
++            nav.scrollTop += top - nav.clientHeight / 2;
++    }, [count]);
 +    const open = (id: string) => {
-+        if (id === active && loaded) return focusFirstTitle(id);
++        if (id === active && loaded) return focusTitle(id, left?.());
 +        chosen.current = id;
 +        choose(id);
 +    };
 +    if (!last.current.length) return null;
 +    return (
 +        <nav
++            ref={list}
++            data-tv-column
 +            class="catalog-categories"
 +            aria-label="Category"
 +            data-tv-current-first
@@ -8070,14 +8328,13 @@ index 0000000..f0692b1
 +                        onKeyDown={(event) => {
 +                            // Right opens the category in focus, not the last one.
 +                            if (
-+                                id === active ||
-+                                (event.key !== 'ArrowRight' &&
-+                                    event.keyCode !== 39)
++                                event.key !== 'ArrowRight' &&
++                                event.keyCode !== 39
 +                            )
 +                                return;
 +                            event.preventDefault();
 +                            event.stopPropagation();
-+                            open(id);
++                            if (!event.repeat) open(id);
 +                        }}
 +                    >
 +                        <TvIcon name="movies" />
@@ -8194,12 +8451,12 @@ index 0000000..1244627
 +}
 diff --git a/libs/tv/feature/src/companion-settings.tsx b/libs/tv/feature/src/companion-settings.tsx
 new file mode 100644
-index 0000000..8961022
+index 0000000..7d87572
 --- /dev/null
 +++ b/libs/tv/feature/src/companion-settings.tsx
-@@ -0,0 +1,112 @@
+@@ -0,0 +1,156 @@
 +import { restoreFocus } from '@iptvnator/tv/ui';
-+import { useState } from 'preact/hooks';
++import { useEffect, useState } from 'preact/hooks';
 +import type { TvModel } from './use-tv';
 +
 +const texts: Record<string, string> = {
@@ -8210,12 +8467,24 @@ index 0000000..8961022
 +    forgotten: 'The computer removed this TV. Pair it again to go on.',
 +};
 +
++const pageTexts = {
++    asking: 'Asking the web gateway for a code…',
++    old: 'The web gateway on the computer is an older version. Update it to get a code.',
++    failed: 'No code: the web gateway does not answer.',
++};
++
 +/** Pairs this TV with the web gateway and shows how they get along. */
 +export function CompanionSettings({ tv }: { tv: TvModel }) {
 +    const { companion } = tv;
 +    const [address, setAddress] = useState('');
-+    const { link, status } = companion;
++    const { link, status, page } = companion;
 +    const pairing = status === 'searching' || status === 'code';
++    // Once accepted on the computer, the pairing button is gone.
++    const paired = !!link;
++    useEffect(() => {
++        if (paired && document.activeElement === document.body)
++            restoreFocus('companion:open');
++    }, [paired]);
 +    return (
 +        <section class="companion-settings">
 +            <h2>Web gateway</h2>
@@ -8225,9 +8494,33 @@ index 0000000..8961022
 +            </p>
 +            {link ? (
 +                <>
++                    <h3>To control tivi from a phone or a computer</h3>
++                    <ol class="companion-steps">
++                        <li>
++                            On the same Wi-Fi, open this address in the browser:
++                            <strong class="companion-address">
++                                {link.url}
++                            </strong>
++                        </li>
++                        <li>
++                            Type the code shown here when the page asks for it.
++                            {typeof page === 'object' ? (
++                                <strong class="companion-page-code">
++                                    {page.code.replace(/(...)/, '$1 ')}
++                                </strong>
++                            ) : null}
++                        </li>
++                    </ol>
++                    <p class="muted" role="status">
++                        {typeof page === 'object'
++                            ? 'This code works for 10 minutes, at home only.'
++                            : page
++                              ? pageTexts[page]
++                              : ''}
++                    </p>
 +                    <p role="status">
 +                        {status === 'away'
-+                            ? 'The web gateway does not answer. This TV keeps the last settings.'
++                            ? 'The web gateway does not answer at this address. Open it on your computer: if its address changed, this TV finds it by itself.'
 +                            : link.lastSync
 +                              ? `Synchronised at ${new Date(
 +                                    link.lastSync
@@ -8237,11 +8530,19 @@ index 0000000..8961022
 +                                })}`
 +                              : 'Synchronising…'}
 +                    </p>
-+                    <p class="muted">{link.url}</p>
 +                    <div class="actions">
 +                        <button
 +                            type="button"
 +                            class="primary"
++                            data-focus="companion:open"
++                            onClick={companion.openPage}
++                        >
++                            {typeof page === 'object'
++                                ? 'New code'
++                                : 'Show the code'}
++                        </button>
++                        <button
++                            type="button"
 +                            data-focus="companion:sync"
 +                            onClick={companion.syncNow}
 +                        >
@@ -8310,6 +8611,55 @@ index 0000000..8961022
 +        </section>
 +    );
 +}
+diff --git a/libs/tv/feature/src/connection-alerts.tsx b/libs/tv/feature/src/connection-alerts.tsx
+index ca6e7f6..7201df2 100644
+--- a/libs/tv/feature/src/connection-alerts.tsx
++++ b/libs/tv/feature/src/connection-alerts.tsx
+@@ -1,21 +1,21 @@
+ export function ConnectionAlerts({
+     backendError,
+     retryBackend,
+-    openBackendSources,
++    openBackendSettings,
+     error,
+     retryError,
+     retryErrorLabel,
+     dismissError,
+-    editSources,
++    editPlaylist,
+ }: {
+     backendError: string;
+     retryBackend: () => void;
+-    openBackendSources: () => void;
++    openBackendSettings: () => void;
+     error: string;
+     retryError?: () => void;
+     retryErrorLabel?: string;
+     dismissError: () => void;
+-    editSources: () => void;
++    editPlaylist: () => void;
+ }) {
+     return (
+         <>
+@@ -26,15 +26,15 @@ export function ConnectionAlerts({
+                         <button onClick={retryError}>{retryErrorLabel}</button>
+                     ) : null}
+                     <button onClick={dismissError}>Dismiss</button>
+-                    <button onClick={editSources}>Edit sources</button>
++                    <button onClick={editPlaylist}>Edit playlist</button>
+                 </div>
+             ) : null}
+             {backendError ? (
+                 <div role="alert" class="error">
+                     <span>{backendError}</span>
+                     <button onClick={retryBackend}>Try again</button>
+-                    <button onClick={openBackendSources}>
+-                        Sources / Settings
++                    <button onClick={openBackendSettings}>
++                        Connection settings
+                     </button>
+                 </div>
+             ) : null}
 diff --git a/libs/tv/feature/src/detail.tsx b/libs/tv/feature/src/detail.tsx
 index 69d27b9..f2ff960 100644
 --- a/libs/tv/feature/src/detail.tsx
@@ -8434,6 +8784,71 @@ index 2ec91e6..171b856 100644
              {diagnostics.serviceNote ? (
                  <p class="muted" role="status">
                      {diagnostics.serviceNote}
+diff --git a/libs/tv/feature/src/favorites.tsx b/libs/tv/feature/src/favorites.tsx
+index fe08810..105cbf7 100644
+--- a/libs/tv/feature/src/favorites.tsx
++++ b/libs/tv/feature/src/favorites.tsx
+@@ -1,3 +1,4 @@
++import { otherSource } from './other-source';
+ import { storedMediaPoster } from '@iptvnator/tv/data-access';
+ import {
+     Empty,
+@@ -9,13 +10,15 @@ import {
+ import { Kind, Media } from '@iptvnator/tv/util';
+ import { TvModel } from './use-tv';
+ export function favoritesFor(tv: TvModel, kind: Kind) {
+-    return tv.favoriteItems().filter(
+-        (item) =>
+-            (tv.data.favoriteScope === 'all' ||
+-                item.sourceId === tv.data.activeId) &&
+-            (item.kind === kind ||
+-                (kind === 'series' && item.kind === 'episode'))
+-    );
++    return tv
++        .favoriteItems()
++        .filter(
++            (item) =>
++                (tv.data.favoriteScope === 'all' ||
++                    item.sourceId === tv.data.activeId) &&
++                (item.kind === kind ||
++                    (kind === 'series' && item.kind === 'episode'))
++        );
+ }
+ const tabs = [
+     ['movie', 'Movies'],
+@@ -59,7 +62,9 @@ export function FavoriteSources({
+     tv: TvModel;
+     cancel: () => void;
+ }) {
+-    const source = tv.data.sources.find((s) => s.id === tv.data.activeId);
++    // A choice only where there are several, and never a name in the header.
++    if (tv.data.sources.length < 2 && tv.data.favoriteScope === 'all')
++        return null;
+     return (
+         <TvSelect
+             label="Favorite sources"
+@@ -69,7 +74,7 @@ export function FavoriteSources({
+                 { value: 'all', label: 'All playlists' },
+                 {
+                     value: 'current',
+-                    label: `Current · ${source?.name ?? 'No playlist selected'}`,
++                    label: 'Current playlist only',
+                 },
+             ]}
+             onChange={(value) =>
+@@ -125,11 +130,7 @@ export function Favorites({
+                             ),
+                         }}
+                         open={actions.open}
+-                        sourceName={
+-                            tv.data.sources.find(
+-                                (source) => source.id === item.sourceId
+-                            )?.name ?? 'Source unavailable'
+-                        }
++                        sourceName={otherSource(tv.data, item) ?? ''}
+                         saved
+                     />
+                 )}
 diff --git a/libs/tv/feature/src/film-options.tsx b/libs/tv/feature/src/film-options.tsx
 new file mode 100644
 index 0000000..8950cbb
@@ -8544,50 +8959,218 @@ index 0000000..8950cbb
 +    );
 +}
 diff --git a/libs/tv/feature/src/forms.tsx b/libs/tv/feature/src/forms.tsx
-index 4a360f6..c3eb04e 100644
+index 4a360f6..e756529 100644
 --- a/libs/tv/feature/src/forms.tsx
 +++ b/libs/tv/feature/src/forms.tsx
-@@ -5,6 +5,7 @@ import { restoreFocus } from '@iptvnator/tv/ui';
- import type { JSX } from 'preact';
- import { useRef, useState } from 'preact/hooks';
- import {
-+    DEMO_SOURCE,
-     httpUrl,
-     removeSourceData,
-     Source,
-@@ -20,6 +21,9 @@ export function Sources({ tv }: { tv: TvModel }) {
-     const [editing, setEditing] = useState<Source>();
+@@ -2,79 +2,46 @@ import { BackendConnection } from './backend-connection';
+ import { PhoneSetup } from './phone-setup';
+ import { normalizeStalkerMacAddress } from '@iptvnator/shared/interfaces';
+ import { restoreFocus } from '@iptvnator/tv/ui';
+-import type { JSX } from 'preact';
+-import { useRef, useState } from 'preact/hooks';
+-import {
+-    httpUrl,
+-    removeSourceData,
+-    Source,
+-    Provider,
+-} from '@iptvnator/tv/util';
++import { useState } from 'preact/hooks';
++import { httpUrl, Source, Provider } from '@iptvnator/tv/util';
+ import { TvModel } from './use-tv';
+ const STALKER_SERVER_NOTE =
+     'Stalker portals need IPTVnator’s home server on this TV. Enter its address under Home server below, or use Find backend.';
+ const STALKER_SERVER_REQUIRED =
+     'Add your home server address under Home server to save a Stalker portal on this TV.';
+-export function Sources({ tv }: { tv: TvModel }) {
+-    const [type, setType] = useState<Provider>('xtream');
+-    const [editing, setEditing] = useState<Source>();
++const PROVIDERS: Provider[] = ['xtream', 'stalker', 'm3u'];
++/** Playlist addresses often carry the login: they are not shown again. */
++const hidesLogin = (source?: Source) =>
++    source?.provider === 'm3u' && source.url.includes('?');
++const hostOf = (url: string) => {
++    try {
++        return new URL(url).host;
++    } catch {
++        return '';
++    }
++};
++
++/** Adds a subscription, or changes one; the saved password is never shown. */
++export function SourceForm({
++    tv,
++    editing,
++    cancel,
++    saved,
++}: {
++    tv: TvModel;
++    editing?: Source;
++    /** Missing while there is no subscription to go back to. */
++    cancel?: () => void;
++    saved: (id: string) => void;
++}) {
++    const [type, setType] = useState<Provider>(editing?.provider ?? 'xtream');
      const [failure, setFailure] = useState('');
      const [saving, setSaving] = useState(false);
-+    // The Vega web view may not show confirm(): press Remove twice instead.
-+    const [removing, setRemoving] = useState('');
+-    const phoneSetupButton = useRef<HTMLButtonElement>(null);
+-    const firstSourceButton = useRef<HTMLButtonElement>(null);
 +    const homeServer = !!tv.backend.url.trim();
-     const phoneSetupButton = useRef<HTMLButtonElement>(null);
-     const firstSourceButton = useRef<HTMLButtonElement>(null);
      // Without a home server this TV requests providers itself, which Stalker cannot use.
-@@ -135,11 +139,13 @@ export function Sources({ tv }: { tv: TvModel }) {
-             <p class="muted">
-                 Your subscriptions. Server sources are managed in the PWA.
-             </p>
+     const stalkerNeedsServer =
+         type === 'stalker' && tv.backend.withoutServer === 'direct';
+-
+-    function moveFocus(
+-        event: KeyboardEvent,
+-        button: HTMLButtonElement | null | undefined
+-    ) {
+-        if (!button || button.disabled) return;
+-        event.preventDefault();
+-        event.stopPropagation();
+-        button.focus();
+-    }
+-
+-    function handleSourceRowKeyDown(
+-        event: JSX.TargetedKeyboardEvent<HTMLDivElement>
+-    ) {
+-        const up = event.key === 'ArrowUp' || event.keyCode === 38;
+-        const down = event.key === 'ArrowDown' || event.keyCode === 40;
+-        if (!up && !down) return;
+-
+-        const row = event.currentTarget;
+-        const adjacentRow = up
+-            ? row.previousElementSibling
+-            : row.nextElementSibling;
+-        if (!adjacentRow) {
+-            if (up) moveFocus(event, phoneSetupButton.current);
+-            return;
+-        }
+-
+-        const column = Array.from(row.querySelectorAll('button')).findIndex(
+-            (button) => button === event.target
+-        );
+-        const buttons = adjacentRow.querySelectorAll('button');
+-        const matchingButton = buttons[column];
+-        moveFocus(
+-            event,
+-            matchingButton && !matchingButton.disabled
+-                ? matchingButton
+-                : buttons[0]
+-        );
+-    }
+-
+-    function handlePhoneSetupKeyDown(event: KeyboardEvent) {
+-        if (event.key === 'ArrowDown' || event.keyCode === 40)
+-            moveFocus(event, firstSourceButton.current);
+-    }
+-
+-    function edit(source: Source) {
+-        setFailure('');
+-        setEditing(source);
+-        setType(source.provider);
+-    }
++    const keepsUrl = hidesLogin(editing);
+     async function submit(event: SubmitEvent) {
+         event.preventDefault();
+         setFailure('');
+@@ -89,19 +56,33 @@ export function Sources({ tv }: { tv: TvModel }) {
+         }
+         try {
+             const source: Source = {
++                // What this form does not ask, such as the hidden categories.
++                ...(editing
++                    ? {
++                          hidden: editing.hidden,
++                          userAgent: editing.userAgent,
++                          referrer: editing.referrer,
++                          origin: editing.origin,
++                      }
++                    : {}),
+                 id:
+                     editing?.id ??
+                     `tv-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                 name: field('name'),
+                 provider: type,
+-                url: httpUrl(field('url')),
++                url:
++                    keepsUrl && editing && !field('url')
++                        ? editing.url
++                        : httpUrl(field('url')),
+                 ...(type !== 'm3u'
+                     ? {
+                           username: field('username'),
++                          // Left empty, the saved one stays.
+                           password:
+-                              type === 'stalker'
+-                                  ? String(values.get('password') ?? '')
+-                                  : field('password'),
++                              (type === 'stalker'
++                                  ? rawField('password')
++                                  : field('password')) ||
++                              (editing?.password ?? ''),
+                       }
+                     : {}),
+                 ...(type === 'stalker'
+@@ -121,7 +102,8 @@ export function Sources({ tv }: { tv: TvModel }) {
+             };
+             setSaving(true);
+             const server = field('backend');
+-            await tv.saveSource(source, server ? httpUrl(server) : '');
++            if (await tv.saveSource(source, server ? httpUrl(server) : ''))
++                saved(source.id);
+         } catch {
+             setFailure(
+                 'Check the URL fields. Use HTTP or HTTPS addresses without embedded login credentials.'
+@@ -132,96 +114,53 @@ export function Sources({ tv }: { tv: TvModel }) {
+     }
+     return (
+         <>
+-            <p class="muted">
+-                Your subscriptions. Server sources are managed in the PWA.
+-            </p>
 -            <PhoneSetup
 -                tv={tv}
 -                startButtonRef={phoneSetupButton}
 -                onStartKeyDown={handlePhoneSetupKeyDown}
 -            />
-+            {homeServer ? (
-+                <PhoneSetup
-+                    tv={tv}
-+                    startButtonRef={phoneSetupButton}
-+                    onStartKeyDown={handlePhoneSetupKeyDown}
-+                />
-+            ) : null}
-             <div class="source-list">
-                 {tv.data.sources.map((source, index) => (
-                     <div
-@@ -169,23 +175,38 @@ export function Sources({ tv }: { tv: TvModel }) {
+-            <div class="source-list">
+-                {tv.data.sources.map((source, index) => (
+-                    <div
+-                        class="source-row"
+-                        key={source.id}
+-                        onKeyDown={handleSourceRowKeyDown}
+-                    >
++            {homeServer && !editing ? <PhoneSetup tv={tv} /> : null}
++            {editing ? null : (
++                <div class="filters" role="group" aria-label="Playlist type">
++                    {PROVIDERS.map((p) => (
                          <button
-                             disabled={!!source.libraryId}
+-                            ref={index === 0 ? firstSourceButton : undefined}
++                            type="button"
++                            data-focus={`playlist:type-${p}`}
++                            aria-pressed={type === p}
                              onClick={() => {
+-                                void tv.switchSource(source.id);
++                                setFailure('');
++                                setType(p);
+                             }}
+                         >
+-                            {tv.data.activeId === source.id ? '● ' : ''}
+-                            {source.name}
++                            {p.toUpperCase()}
+                         </button>
+-                        <button
+-                            disabled={!!source.libraryId || !!source.m3uItems}
+-                            onClick={() => edit(source)}
+-                        >
+-                            {source.libraryId
+-                                ? 'Server source'
+-                                : source.m3uItems
+-                                  ? 'Stored playlist'
+-                                  : 'Edit'}
+-                        </button>
+-                        <button
+-                            disabled={!!source.libraryId}
+-                            onClick={() => {
 -                                if (
 -                                    confirm(
 -                                        `Remove ${source.name} and its local viewing data?`
@@ -8598,43 +9181,37 @@ index 4a360f6..c3eb04e 100644
 -                                    ).catch(() =>
 -                                        tv.setError('Source was not removed.')
 -                                    );
-+                                if (removing !== source.id)
-+                                    return setRemoving(source.id);
-+                                setRemoving('');
-+                                tv.update((d) =>
-+                                    removeSourceData(d, source.id)
-+                                ).catch(() =>
-+                                    tv.setError('Source was not removed.')
-+                                );
-                             }}
-+                            onBlur={() => setRemoving('')}
-                         >
+-                            }}
+-                        >
 -                            Remove
-+                            {removing === source.id
-+                                ? 'Confirm removal?'
-+                                : 'Remove'}
-                         </button>
-                     </div>
-                 ))}
-             </div>
-+            {!tv.data.sources.length ? (
-+                <div class="demo-offer">
-+                    <p class="muted">
-+                        No playlist yet? Try the app with free films.
-+                    </p>
-+                    <button
-+                        type="button"
-+                        data-focus="sources:demo"
-+                        onClick={() => void tv.saveSource(DEMO_SOURCE, '')}
-+                    >
-+                        Try the demonstration
-+                    </button>
+-                        </button>
+-                    </div>
+-                ))}
+-            </div>
+-            <div class="filters">
+-                {(['xtream', 'stalker', 'm3u'] as Provider[]).map((p) => (
+-                    <button
+-                        aria-pressed={type === p}
+-                        onClick={() => {
+-                            setFailure('');
+-                            setType(p);
+-                            setEditing(undefined);
+-                        }}
+-                    >
+-                        {p.toUpperCase()}
+-                    </button>
+-                ))}
+-            </div>
+-            <form
+-                class="source-form"
+-                onSubmit={submit}
+-                key={`${type}:${editing?.id ?? 'new'}`}
+-            >
+-                <h2>{editing ? 'Edit source' : 'Add a source'}</h2>
++                    ))}
 +                </div>
-+            ) : null}
-             <div class="filters">
-                 {(['xtream', 'stalker', 'm3u'] as Provider[]).map((p) => (
-                     <button
-@@ -209,7 +230,9 @@ export function Sources({ tv }: { tv: TvModel }) {
++            )}
++            <form class="source-form" onSubmit={submit} key={type}>
                  {stalkerNeedsServer && !tv.backend.url.trim() ? (
                      <p role="note">{STALKER_SERVER_NOTE}</p>
                  ) : null}
@@ -8644,8 +9221,38 @@ index 4a360f6..c3eb04e 100644
 +                ) : null}
                  <label>
                      Name
-                     <input name="name" required defaultValue={editing?.name} />
-@@ -233,6 +256,9 @@ export function Sources({ tv }: { tv: TvModel }) {
+-                    <input name="name" required defaultValue={editing?.name} />
++                    <input
++                        name="name"
++                        data-focus="playlist:name"
++                        required
++                        defaultValue={editing?.name}
++                    />
+                 </label>
+                 <label>
+                     {type === 'm3u' ? 'Playlist URL' : 'Provider URL'}
+                     <input
+                         name="url"
++                        data-focus="playlist:url"
+                         type="url"
+-                        required
+-                        defaultValue={editing?.url}
+-                        placeholder="https://provider.example"
++                        required={!keepsUrl}
++                        defaultValue={keepsUrl ? '' : editing?.url}
++                        placeholder={
++                            keepsUrl && editing
++                                ? `Unchanged · ${hostOf(editing.url)}`
++                                : 'https://provider.example'
++                        }
+                     />
+                 </label>
+                 {type !== 'm3u' ? (
+@@ -230,19 +169,29 @@ export function Sources({ tv }: { tv: TvModel }) {
+                             Username{type === 'stalker' ? ' (if required)' : ''}
+                             <input
+                                 name="username"
++                                data-focus="playlist:username"
                                  required={type === 'xtream'}
                                  defaultValue={editing?.username}
                                  autoComplete="off"
@@ -8655,14 +9262,64 @@ index 4a360f6..c3eb04e 100644
                              />
                          </label>
                          <label>
-@@ -243,6 +269,7 @@ export function Sources({ tv }: { tv: TvModel }) {
-                                 required={type === 'xtream'}
-                                 defaultValue={editing?.password}
+                             Password
+                             <input
+                                 name="password"
++                                data-focus="playlist:password"
+                                 type="password"
+-                                required={type === 'xtream'}
+-                                defaultValue={editing?.password}
++                                required={type === 'xtream' && !editing}
++                                placeholder={
++                                    editing
++                                        ? 'Leave empty to keep it unchanged'
++                                        : undefined
++                                }
                                  autoComplete="off"
 +                                autoCapitalize="none"
                              />
                          </label>
                      </>
+@@ -253,6 +202,7 @@ export function Sources({ tv }: { tv: TvModel }) {
+                             MAC address
+                             <input
+                                 name="macAddress"
++                                data-focus="playlist:mac"
+                                 required
+                                 defaultValue={editing?.macAddress}
+                                 placeholder="00:1A:79:00:00:01"
+@@ -288,9 +238,28 @@ export function Sources({ tv }: { tv: TvModel }) {
+                     </>
+                 ) : null}
+                 {failure ? <p role="alert">{failure}</p> : null}
+-                <button class="primary" disabled={saving}>
+-                    {saving ? 'Saving…' : 'Save and connect'}
+-                </button>
++                <div class="actions">
++                    <button
++                        class="primary"
++                        data-focus="playlist:save"
++                        disabled={saving}
++                    >
++                        {saving
++                            ? 'Saving…'
++                            : editing
++                              ? 'Save changes'
++                              : 'Save and connect'}
++                    </button>
++                    {cancel ? (
++                        <button
++                            type="button"
++                            data-focus="playlist:cancel"
++                            onClick={cancel}
++                        >
++                            Cancel
++                        </button>
++                    ) : null}
++                </div>
+             </form>
+         </>
+     );
 diff --git a/libs/tv/feature/src/grid-guide-rows.tsx b/libs/tv/feature/src/grid-guide-rows.tsx
 index f21f68d..9ff0607 100644
 --- a/libs/tv/feature/src/grid-guide-rows.tsx
@@ -8922,10 +9579,10 @@ index 721bab8..df90ad2 100644
                          onClick={() =>
                              navigation.focus(
 diff --git a/libs/tv/feature/src/index.ts b/libs/tv/feature/src/index.ts
-index 73c50bf..8f160b5 100644
+index 73c50bf..bcada50 100644
 --- a/libs/tv/feature/src/index.ts
 +++ b/libs/tv/feature/src/index.ts
-@@ -8,3 +8,7 @@ export { useReconnect } from './use-reconnect';
+@@ -8,3 +8,10 @@ export { useReconnect } from './use-reconnect';
  export type { TvModel } from './use-tv';
  export type { VodSequence } from './use-vod-sequence';
  export { usePlayerControls } from './player-controls';
@@ -8933,8 +9590,11 @@ index 73c50bf..8f160b5 100644
 +export { onAir } from './live-controls';
 +export { nextRow } from './player-parts';
 +export { CatalogCategories } from './catalog-categories';
++export { Playlists } from './playlists';
++export { updateLists } from './use-playlist-update';
++export { createSourceEditor } from './source-editor';
 diff --git a/libs/tv/feature/src/live-channels.tsx b/libs/tv/feature/src/live-channels.tsx
-index 54fb04d..92d25ad 100644
+index 54fb04d..5442175 100644
 --- a/libs/tv/feature/src/live-channels.tsx
 +++ b/libs/tv/feature/src/live-channels.tsx
 @@ -1,6 +1,10 @@
@@ -8948,20 +9608,32 @@ index 54fb04d..92d25ad 100644
  import { categoryKey, useLiveBrowse } from './use-live-browse';
  type Browse = ReturnType<typeof useLiveBrowse>;
  function Categories({
-@@ -23,10 +27,11 @@ function Categories({
+@@ -23,10 +27,23 @@ function Categories({
                      <button
                          class="live-category"
                          data-focus={category.id}
 +                        data-hold={category.id}
                          aria-pressed={category.categoryId === tv.route.category}
                          onClick={() => browse.choose(category.categoryId)}
++                        onKeyDown={(event) => {
++                            // Right opens the category in focus, as OK does.
++                            if (
++                                event.key !== 'ArrowRight' &&
++                                event.keyCode !== 39
++                            )
++                                return;
++                            event.preventDefault();
++                            event.stopPropagation();
++                            if (!event.repeat)
++                                browse.choose(category.categoryId);
++                        }}
                      >
 -                        <strong>{category.name}</strong>
 +                        <strong>{plainName(category.name)}</strong>
                          <span aria-hidden="true">→</span>
                      </button>
                  )}
-@@ -94,6 +99,7 @@ function Channels({
+@@ -94,6 +111,7 @@ function Channels({
                      <button
                          class={`channel ${tv.playing?.id === item.id && tv.player.current?.hasConfirmedPlayback ? 'is-playing' : ''}`}
                          data-focus={item.id}
@@ -8969,7 +9641,7 @@ index 54fb04d..92d25ad 100644
                          aria-pressed={tv.selected?.id === item.id}
                          onFocus={() => tv.setSelected(item)}
                          onClick={() => {
-@@ -130,15 +136,46 @@ function Channels({
+@@ -130,15 +148,46 @@ function Channels({
  export function LiveChannels({
      tv,
      browse,
@@ -9016,23 +9688,72 @@ index 54fb04d..92d25ad 100644
          !tv.catalog.items.some((item) => item.id === tv.playing?.id)
              ? tv.playing
              : undefined;
-@@ -146,6 +183,7 @@ export function LiveChannels({
+@@ -146,7 +195,12 @@ export function LiveChannels({
      if (!overlay)
          return (
              <div class="live-browse">
+-                <section class="category-pane" aria-label="Channel categories">
 +                {menu}
-                 <section class="category-pane" aria-label="Channel categories">
++                <section
++                    class="category-pane"
++                    data-tv-column
++                    aria-label="Channel categories"
++                >
                      <div class="channel-pane-header">
                          <h2>Categories</h2>
-@@ -187,6 +225,7 @@ export function LiveChannels({
+                     </div>
+@@ -157,13 +211,25 @@ export function LiveChannels({
+                 <section
+                     class="channel-pane"
+                     aria-label="Channels"
++                    data-tv-column
+                     onKeyDown={(event) => {
+-                        // Left returns to the open category, not the nearest row.
+-                        if (event.key !== 'ArrowLeft' && event.keyCode !== 37)
+-                            return;
++                        // Left returns to the open category, not the nearest
++                        // row; Right reaches the same button from any channel.
++                        const left =
++                            event.key === 'ArrowLeft' || event.keyCode === 37;
++                        const right =
++                            event.key === 'ArrowRight' || event.keyCode === 39;
++                        if (!left && !right) return;
+                         event.preventDefault();
+                         event.stopPropagation();
+-                        browse.back();
++                        if (event.repeat) return;
++                        if (left) browse.back();
++                        else
++                            document
++                                .querySelector<HTMLElement>(
++                                    '[data-focus="live-grid-guide"]'
++                                )
++                                ?.focus();
+                     }}
+                 >
+                     <div class="channel-pane-header">
+@@ -186,7 +252,20 @@ export function LiveChannels({
+             aria-label={
                  browse.categoriesOpen ? 'Channel categories' : 'Channels'
              }
++            onKeyDown={(event) => {
++                // The drawer has one list: Left goes back to the categories,
++                // and no arrow jumps to the buttons above it.
++                const left = event.key === 'ArrowLeft' || event.keyCode === 37;
++                const right =
++                    event.key === 'ArrowRight' || event.keyCode === 39;
++                if (!left && !right) return;
++                event.preventDefault();
++                event.stopPropagation();
++                if (left && !event.repeat && !browse.categoriesOpen)
++                    browse.back();
++            }}
          >
 +            {menu}
              <div class="channel-pane-header">
                  {browse.categoriesOpen ? (
                      <h2>Categories</h2>
-@@ -203,7 +242,7 @@ export function LiveChannels({
+@@ -203,7 +282,7 @@ export function LiveChannels({
                  <span class="muted">
                      {browse.categoriesOpen
                          ? 'Choose a category'
@@ -9043,10 +9764,10 @@ index 54fb04d..92d25ad 100644
              <div
 diff --git a/libs/tv/feature/src/live-controls.tsx b/libs/tv/feature/src/live-controls.tsx
 new file mode 100644
-index 0000000..c1dc62c
+index 0000000..3880751
 --- /dev/null
 +++ b/libs/tv/feature/src/live-controls.tsx
-@@ -0,0 +1,188 @@
+@@ -0,0 +1,186 @@
 +import { SubtitleOptions } from './subtitles';
 +import { useEffect, useState } from 'preact/hooks';
 +import { ChannelLogo } from '@iptvnator/tv/ui';
@@ -9114,7 +9835,6 @@ index 0000000..c1dc62c
 +    const now =
 +        tv.selected?.id === item.id ? onAir(tv.epg, Date.now()) : undefined;
 +    const saved = tv.isFavorite(item);
-+    const source = tv.data.sources.find(({ id }) => id === item.sourceId);
 +    return (
 +        <div
 +            class={`player-controls vod-controls live-controls ${shown ? '' : 'dormant'}`}
@@ -9135,9 +9855,6 @@ index 0000000..c1dc62c
 +                        <div class="live-channel">
 +                            <ChannelLogo src={item.poster} />
 +                            <div>
-+                                <p class="player-source-name">
-+                                    {source?.name ?? 'Source unavailable'}
-+                                </p>
 +                                <h1>{mediaTitle(item)}</h1>
 +                            </div>
 +                        </div>
@@ -9151,16 +9868,18 @@ index 0000000..c1dc62c
 +                    </div>
 +                    <div class="player-icons" data-tv-horizontal>
 +                        <PlayerIcon
-+                            focus="player-toggle"
++                            focus="player-pause"
 +                            label={video?.paused ? 'Play' : 'Pause'}
 +                            icon={video?.paused ? 'play' : 'pause'}
 +                            onFocus={controls.reveal}
 +                            onClick={toggle}
 +                        />
 +                        <PlayerIcon
-+                            focus="player-channels"
++                            // Focus arrives here: OK must not pause by accident.
++                            focus="player-toggle"
 +                            label="Channels"
 +                            icon="list"
++                            onFocus={controls.reveal}
 +                            onClick={overlay.openChannels}
 +                        />
 +                        <PlayerIcon
@@ -9236,17 +9955,18 @@ index 0000000..c1dc62c
 +    );
 +}
 diff --git a/libs/tv/feature/src/live-overlay.tsx b/libs/tv/feature/src/live-overlay.tsx
-index 8325b42..763a01f 100644
+index 8325b42..37ee928 100644
 --- a/libs/tv/feature/src/live-overlay.tsx
 +++ b/libs/tv/feature/src/live-overlay.tsx
-@@ -1,4 +1,5 @@
+@@ -1,4 +1,6 @@
 -import { isBackKey } from '@iptvnator/tv/util';
++import { otherSource } from './other-source';
 +import { isBackKey, replayItem } from '@iptvnator/tv/util';
 +import { useHoldBack } from './use-hold-back';
  import { useEffect, useRef, useState } from 'preact/hooks';
  import { focusKey, restoreFocus } from '@iptvnator/tv/ui';
  import { LiveChannels } from './live-channels';
-@@ -14,8 +15,11 @@ type Panel = 'channels' | 'guide' | 'grid' | undefined;
+@@ -14,12 +16,15 @@ type Panel = 'channels' | 'guide' | 'grid' | undefined;
  export function useLiveOverlay(tv: TvModel, browse: Browse) {
      const [panel, setPanel] = useState<Panel>();
      const origin = useRef('');
@@ -9258,7 +9978,12 @@ index 8325b42..763a01f 100644
          setPanel(undefined);
          restoreFocus(
              origin.current,
-@@ -43,6 +47,20 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
+-            tv.fullscreen ? 'player-channels' : 'live-expand-guide'
++            tv.fullscreen ? 'player-toggle' : (tv.selected?.id ?? '')
+         );
+     };
+     const open = (next: Exclude<Panel, undefined>) => {
+@@ -43,6 +48,20 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
      useEffect(() => {
          setPanel(undefined);
      }, [tv.data.activeId, tv.route.view, tv.fullscreen, tv.ready]);
@@ -9279,7 +10004,7 @@ index 8325b42..763a01f 100644
      useEffect(() => {
          const key = (event: KeyboardEvent) => {
              const current = latest.current;
-@@ -94,6 +112,9 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
+@@ -94,6 +113,9 @@ export function useLiveOverlay(tv: TvModel, browse: Browse) {
      return {
          panel,
          close,
@@ -9289,7 +10014,7 @@ index 8325b42..763a01f 100644
          openGuide: () => open('guide'),
          openGrid: () => open('grid'),
          openChannels: () => open('channels'),
-@@ -127,7 +148,11 @@ export function LiveOverlay({
+@@ -127,19 +149,31 @@ export function LiveOverlay({
                  data-tv-modal
              >
                  {overlay.panel === 'grid' ? (
@@ -9302,7 +10027,13 @@ index 8325b42..763a01f 100644
                  ) : overlay.panel === 'guide' ? (
                      <ProgrammeGuide
                          programs={tv.epg}
-@@ -140,6 +165,18 @@ export function LiveOverlay({
+                         channel={tv.selected}
+-                        sourceName={
+-                            tv.data.sources.find(
+-                                (source) => source.id === tv.selected?.sourceId
+-                            )?.name ?? 'Source unavailable'
+-                        }
++                        sourceName={otherSource(tv.data, tv.selected) ?? ''}
                          enabled={tv.data.epg}
                          error={tv.epgError}
                          close={overlay.close}
@@ -9321,7 +10052,7 @@ index 8325b42..763a01f 100644
                      />
                  ) : (
                      <>
-@@ -160,7 +197,12 @@ export function LiveOverlay({
+@@ -160,7 +194,12 @@ export function LiveOverlay({
                          >
                              TV Guide
                          </button>
@@ -9336,22 +10067,132 @@ index 8325b42..763a01f 100644
                              <p role="alert">
                                  {tv.error}
 diff --git a/libs/tv/feature/src/live.tsx b/libs/tv/feature/src/live.tsx
-index 74c012a..e77ab12 100644
+index 74c012a..f2bbfd2 100644
 --- a/libs/tv/feature/src/live.tsx
 +++ b/libs/tv/feature/src/live.tsx
-@@ -69,7 +69,11 @@ export function Live({
+@@ -30,6 +30,15 @@ function Programme({ program }: { program: TvModel['epg'][number] }) {
+         </div>
+     );
+ }
++/** The channel the panel is about; its column stays on the page. */
++function focusChannel(id?: string) {
++    const rows = Array.from(
++        document.querySelectorAll<HTMLElement>('main .channels .channel')
++    );
++    const row = rows.find((e) => e.dataset.focus === id) ?? rows[0];
++    row?.focus();
++    return !!row;
++}
+ export function Live({
+     tv,
+     browse,
+@@ -65,17 +74,40 @@ export function Live({
+                 ) {
+                     event.preventDefault();
+                     event.stopPropagation();
+-                    browse.back();
++                    if (
++                        !(event.target as HTMLElement).closest(
++                            '.live-information'
++                        ) ||
++                        !focusChannel(tv.selected?.id)
++                    )
++                        browse.back();
                  }
              }}
          >
 -            {!overlayOpen ? <LiveChannels tv={tv} browse={browse} /> : <div />}
+-            <section class="live-information">
 +            {!overlayOpen ? (
 +                <LiveChannels tv={tv} browse={browse} openGuide={openGuide} />
 +            ) : (
 +                <div />
 +            )}
-             <section class="live-information">
++            <section
++                class="live-information"
++                data-tv-column
++                onKeyDown={(event) => {
++                    // Back to the same channel, not to the nearest row.
++                    if (event.key !== 'ArrowLeft' && event.keyCode !== 37)
++                        return;
++                    event.preventDefault();
++                    event.stopPropagation();
++                    if (!event.repeat && !focusChannel(selected?.id))
++                        browse.back();
++                }}
++            >
                  <div class="preview-placeholder">
                      {tv.playing ? (
+                         <button
+                             class="preview-open"
+-                            data-focus="live-fullscreen"
++                            data-tv-pointer-only
++                            tabIndex={-1}
+                             onClick={() => {
+                                 if (tv.playing) void tv.play(tv.playing);
+                             }}
+@@ -89,56 +121,22 @@ export function Live({
+                 </div>
+                 <div class="section-title">
+                     <h2>{selected?.title ?? 'Programme guide'}</h2>
+-                    <p class="muted source-name">
+-                        {
+-                            tv.data.sources.find(
+-                                (source) => source.id === selected?.sourceId
+-                            )?.name
+-                        }
+-                    </p>
+                     <div class="actions">
+                         <button data-focus="live-grid-guide" onClick={openGrid}>
+                             TV Guide
+                         </button>
+-                        <button
+-                            data-focus="live-expand-guide"
+-                            onClick={openGuide}
+-                            disabled={!selected}
+-                        >
+-                            Expand guide ↗
+-                        </button>
+-                        {selected ? (
+-                            <button
+-                                aria-label="Favorite channel"
+-                                onClick={() => tv.favorite(selected)}
+-                            >
+-                                {tv.isFavorite(selected)
+-                                    ? '♥ Saved'
+-                                    : '♡ Save channel'}
+-                            </button>
+-                        ) : null}
+                     </div>
++                    <p class="muted live-hint">
++                        {tv.playing && tv.playing.id === selected?.id
++                            ? 'OK: full screen · Hold OK: favorites, programmes, replay'
++                            : 'OK: watch · Hold OK: favorites, programmes, replay'}
++                    </p>
+                 </div>
+                 <div
+                     class="programme-list"
+                     ref={guide}
+-                    tabIndex={0}
+-                    data-tv-scroll
+-                    data-focus="live-guide"
+                     role="region"
+                     aria-label="Programme guide"
+-                    onKeyDown={(event) => {
+-                        const pane = event.currentTarget;
+-                        const down =
+-                            event.key === 'ArrowDown' || event.keyCode === 40;
+-                        const up =
+-                            event.key === 'ArrowUp' || event.keyCode === 38;
+-                        if (down || (up && pane.scrollTop > 0)) {
+-                            event.preventDefault();
+-                            event.stopPropagation();
+-                            pane.scrollTop += down ? 100 : -100;
+-                        }
+-                    }}
+                 >
+                     {tv.data.epg ? (
+                         <>
 diff --git a/libs/tv/feature/src/main-rail.tsx b/libs/tv/feature/src/main-rail.tsx
 index 2b8b022..6dc2307 100644
 --- a/libs/tv/feature/src/main-rail.tsx
@@ -9716,11 +10557,83 @@ index 51fcf34..95fd03a 100644
              ) : null}
          </div>
      );
+diff --git a/libs/tv/feature/src/navigation.ts b/libs/tv/feature/src/navigation.ts
+index 1950b53..cbfe60c 100644
+--- a/libs/tv/feature/src/navigation.ts
++++ b/libs/tv/feature/src/navigation.ts
+@@ -7,7 +7,6 @@ export type View =
+     | 'favorites'
+     | 'history'
+     | 'search'
+-    | 'sources'
+     | 'settings'
+     | 'person'
+     | 'detail';
+@@ -19,7 +18,6 @@ export const mainNavigation: [View, string][] = [
+     ['favorites', 'Favorites'],
+     ['history', 'History'],
+     ['search', 'Search'],
+-    ['sources', 'Sources'],
+     ['settings', 'Settings'],
+ ];
+ export const isCollectionView = (view?: View) =>
+diff --git a/libs/tv/feature/src/other-source.ts b/libs/tv/feature/src/other-source.ts
+new file mode 100644
+index 0000000..4af7e7c
+--- /dev/null
++++ b/libs/tv/feature/src/other-source.ts
+@@ -0,0 +1,11 @@
++import type { UserData } from '@iptvnator/tv/util';
++
++/** The subscription's name, only on a title that is not from the one in use. */
++export const otherSource = (
++    data: Pick<UserData, 'sources' | 'activeId'>,
++    item?: { sourceId: string }
++) =>
++    !item || item.sourceId === data.activeId
++        ? undefined
++        : (data.sources.find(({ id }) => id === item.sourceId)?.name ??
++          'Source unavailable');
 diff --git a/libs/tv/feature/src/page-header.tsx b/libs/tv/feature/src/page-header.tsx
-index c724288..9396f29 100644
+index c724288..1fb5ed1 100644
 --- a/libs/tv/feature/src/page-header.tsx
 +++ b/libs/tv/feature/src/page-header.tsx
-@@ -36,7 +36,7 @@ export function PageHeader({
+@@ -1,8 +1,6 @@
+ import type { ComponentChildren } from 'preact';
+-import { TvSelect } from '@iptvnator/tv/ui';
+ import { TvModel } from './use-tv';
+ import { FavoriteSources, favoritesFor } from './favorites';
+-import { useCatalogSync } from './use-catalog-sync';
+ export function PageHeader({
+     tv,
+     cancelOpening,
+@@ -10,16 +8,10 @@ export function PageHeader({
+ }: {
+     tv: TvModel;
+     cancelOpening: () => void;
+-    /** Page actions, placed between the title and the source picker. */
++    /** Page actions, placed after the title. */
+     children?: ComponentChildren;
+ }) {
+     const view = tv.route.view;
+-    const sync = useCatalogSync(
+-        tv.guideClient,
+-        view,
+-        tv.route.kind,
+-        tv.reloadCatalog
+-    );
+     const title = {
+         movies: 'Movies',
+         series: 'Series',
+@@ -27,7 +19,6 @@ export function PageHeader({
+         history: 'History',
+         search: 'Find your next story.',
+         live: 'Live television',
+-        sources: 'Sources',
+         settings: 'Settings',
+         home: '',
+         detail: '',
+@@ -36,13 +27,13 @@ export function PageHeader({
      const count =
          view === 'favorites'
              ? favoritesFor(tv, tv.route.kind).length
@@ -9729,6 +10642,111 @@ index c724288..9396f29 100644
                ? tv.catalog.total
                : undefined;
      // Settings renders its own header, with its phone setup as `children`.
+     if (view === 'settings' && !children) return null;
+     return (
+-        <header class={`page-header${sync ? ' has-sync' : ''}`}>
++        <header class="page-header">
+             {view === 'detail' || view === 'person' ? (
+                 <button
+                     data-focus={
+@@ -64,42 +55,10 @@ export function PageHeader({
+                     ) : null}
+                 </div>
+             )}
+-            {sync ? (
+-                <div class={`catalog-sync${sync.failed ? ' failed' : ''}`}>
+-                    <div class="catalog-sync-text" role="status">
+-                        <span>{sync.updated}</span>
+-                        <span class="catalog-sync-state">{sync.status}</span>
+-                    </div>
+-                    <button
+-                        data-focus="catalog-update"
+-                        aria-disabled={sync.busy ? 'true' : undefined}
+-                        aria-busy={sync.busy ? 'true' : undefined}
+-                        onClick={sync.update}
+-                    >
+-                        Update now
+-                    </button>
+-                </div>
+-            ) : null}
+             {children}
+-            {view === 'home' || view === 'history' ? (
+-                <span class="home-scope">All sources</span>
+-            ) : view === 'favorites' ? (
++            {view === 'favorites' ? (
+                 <FavoriteSources tv={tv} cancel={cancelOpening} />
+-            ) : (
+-                <TvSelect
+-                    label="Active source"
+-                    focusKey="source-picker"
+-                    value={tv.data.activeId}
+-                    placeholder="No source connected"
+-                    options={tv.data.sources.map((s) => ({
+-                        value: s.id,
+-                        label: `${s.name} · ${s.provider.toUpperCase()}`,
+-                    }))}
+-                    onChange={(value) => {
+-                        void tv.switchSource(value);
+-                    }}
+-                />
+-            )}
++            ) : null}
+         </header>
+     );
+ }
+diff --git a/libs/tv/feature/src/phone-setup.tsx b/libs/tv/feature/src/phone-setup.tsx
+index 590b0c0..afc025b 100644
+--- a/libs/tv/feature/src/phone-setup.tsx
++++ b/libs/tv/feature/src/phone-setup.tsx
+@@ -34,6 +34,8 @@ export function PhoneSetup({
+     onStartKeyDown?: JSX.KeyboardEventHandler<HTMLButtonElement>;
+ }) {
+     const settings = purpose === 'settings';
++    // Both can be on the Settings page.
++    const startKey = settings ? 'phone-start' : 'playlist:phone';
+     const [session, setSession] = useState<PairingSession>();
+     const [state, setState] = useState<PairingState>();
+     const [qr, setQr] = useState('');
+@@ -207,7 +209,7 @@ export function PhoneSetup({
+             setState(undefined);
+             if (outcome === 'saved')
+                 tv.navigate(settings ? 'settings' : 'home');
+-            else restoreFocus('phone-start');
++            else restoreFocus(startKey);
+         } catch {
+             if (!abort.signal.aborted)
+                 setError(
+@@ -241,7 +243,7 @@ export function PhoneSetup({
+                     ref={startButtonRef}
+                     type="button"
+                     class="primary"
+-                    data-focus="phone-start"
++                    data-focus={startKey}
+                     disabled={!tv.backend.connected || busy}
+                     onClick={() => void start()}
+                     onKeyDown={onStartKeyDown}
+@@ -277,7 +279,7 @@ export function PhoneSetup({
+                                 setQr('');
+                                 setState(undefined);
+                                 setError('');
+-                                restoreFocus('phone-start');
++                                restoreFocus(startKey);
+                             } else void finish('cancelled');
+                         }}
+                     >
+diff --git a/libs/tv/feature/src/player-controls.ts b/libs/tv/feature/src/player-controls.ts
+index 2f07328..0f3cf1c 100644
+--- a/libs/tv/feature/src/player-controls.ts
++++ b/libs/tv/feature/src/player-controls.ts
+@@ -77,7 +77,7 @@ export function usePlayerControls(
+                 return;
+             }
+             const dormant =
+-                event.key === 'Enter'
++                event.key === 'Enter' || event.keyCode === 13
+                     ? document.querySelector(
+                           '.native-player.fullscreen .player-controls.dormant:not([hidden])'
+                       )
 diff --git a/libs/tv/feature/src/player-parts.tsx b/libs/tv/feature/src/player-parts.tsx
 new file mode 100644
 index 0000000..776a753
@@ -9830,6 +10848,241 @@ index 0000000..776a753
 +        if (key) return key;
 +    }
 +    return undefined;
++}
+diff --git a/libs/tv/feature/src/playlists.tsx b/libs/tv/feature/src/playlists.tsx
+new file mode 100644
+index 0000000..f262896
+--- /dev/null
++++ b/libs/tv/feature/src/playlists.tsx
+@@ -0,0 +1,229 @@
++import { restoreFocus, TvDialog } from '@iptvnator/tv/ui';
++import {
++    DEMO_SOURCE,
++    isBackKey,
++    lastUpdatedLabel,
++    type Source,
++} from '@iptvnator/tv/util';
++import { backspaceEdits } from '@iptvnator/tv/ui';
++import { useState } from 'preact/hooks';
++import { SourceForm } from './forms';
++import { updatable, usePlaylistUpdate } from './use-playlist-update';
++import type { TvModel } from './use-tv';
++
++type Open =
++    | { view: 'form'; source?: Source }
++    | { view: 'actions' | 'delete'; id: string }
++    | undefined;
++
++const row = (id: string) => `playlist:${id}`;
++/** Where the section is entered without any subscription. */
++export const FIRST_CHOICE = 'playlist:type-xtream';
++
++/** Every subscription in one place: use, update, edit, remove and add. */
++export function Playlists({ tv }: { tv: TvModel }) {
++    const [open, setOpen] = useState<Open>();
++    const updates = usePlaylistUpdate(tv);
++    const { sources, activeId } = tv.data;
++    const source =
++        open && open.view !== 'form'
++            ? sources.find(({ id }) => id === open.id)
++            : undefined;
++    const close = (focus: string) => {
++        setOpen(undefined);
++        restoreFocus(focus, 'playlist:add');
++    };
++    if (!sources.length || open?.view === 'form') {
++        const editing = open?.view === 'form' ? open.source : undefined;
++        const leave = sources.length
++            ? () => close(editing ? row(editing.id) : 'playlist:add')
++            : undefined;
++        return (
++            <section
++                class="playlists"
++                onKeyDown={(event) => {
++                    if (!leave || !isBackKey(event) || backspaceEdits(event))
++                        return;
++                    event.preventDefault();
++                    event.stopPropagation();
++                    leave();
++                }}
++            >
++                <h2>{editing ? 'Edit playlist' : 'Add a playlist'}</h2>
++                {editing ? null : (
++                    <p class="muted">
++                        Easier from a computer: open Web gateway, just below.
++                    </p>
++                )}
++                {!sources.length ? (
++                    <div class="demo-offer">
++                        <p class="muted">
++                            No playlist yet? Try the app with free films.
++                        </p>
++                        <button
++                            type="button"
++                            data-focus="playlist:demo"
++                            onClick={() => void tv.saveSource(DEMO_SOURCE, '')}
++                        >
++                            Try the demonstration
++                        </button>
++                    </div>
++                ) : null}
++                <SourceForm
++                    key={editing?.id ?? 'new'}
++                    tv={tv}
++                    editing={editing}
++                    cancel={leave}
++                    saved={(id) => close(row(id))}
++                />
++            </section>
++        );
++    }
++    const remove = (id: string) => {
++        const at = sources.findIndex((s) => s.id === id);
++        const next = sources[at + 1] ?? sources[at - 1];
++        setOpen(undefined);
++        tv.removeSource(id)
++            .then(() => restoreFocus(next ? row(next.id) : FIRST_CHOICE))
++            .catch(() => {
++                tv.setError('Playlist was not removed.');
++                restoreFocus(row(id));
++            });
++    };
++    return (
++        <section class="playlists">
++            <h2>Playlists</h2>
++            <p class="muted">OK on a playlist: use, update, edit or remove.</p>
++            <div class="playlist-list">
++                {sources.map((s) => (
++                    <button
++                        key={s.id}
++                        type="button"
++                        class="playlist-row"
++                        data-focus={row(s.id)}
++                        aria-current={s.id === activeId ? 'true' : undefined}
++                        aria-haspopup="dialog"
++                        onClick={() => setOpen({ view: 'actions', id: s.id })}
++                    >
++                        <span class="playlist-name">
++                            <strong>{s.name}</strong>
++                            <small>
++                                {updates.status(s) ||
++                                    (updatable(s)
++                                        ? lastUpdatedLabel(updates.date(s))
++                                        : s.provider.toUpperCase())}
++                            </small>
++                        </span>
++                        {s.id === activeId ? (
++                            <span class="playlist-current">In use</span>
++                        ) : null}
++                    </button>
++                ))}
++            </div>
++            <button
++                type="button"
++                class="primary"
++                data-focus="playlist:add"
++                onClick={() => {
++                    setOpen({ view: 'form' });
++                    restoreFocus(FIRST_CHOICE);
++                }}
++            >
++                Add a playlist
++            </button>
++            {source && open?.view === 'actions' ? (
++                <TvDialog
++                    key="actions"
++                    title={source.name}
++                    close={() => close(row(source.id))}
++                    className="tv-card-menu"
++                >
++                    <div class="tv-card-options">
++                        {source.id === activeId ? null : (
++                            <button
++                                data-dialog-initial
++                                onClick={() => {
++                                    close(row(source.id));
++                                    void tv.switchSource(source.id);
++                                }}
++                            >
++                                Use this playlist
++                            </button>
++                        )}
++                        {updatable(source) ? (
++                            <button
++                                data-dialog-initial
++                                onClick={() => {
++                                    close(row(source.id));
++                                    updates.start(source);
++                                }}
++                            >
++                                {source.id === activeId
++                                    ? 'Update now'
++                                    : 'Use and update now'}
++                                <small>
++                                    {lastUpdatedLabel(updates.date(source))}
++                                </small>
++                            </button>
++                        ) : null}
++                        {source.libraryId || source.m3uItems ? null : (
++                            <button
++                                data-dialog-initial
++                                onClick={() => {
++                                    setOpen({ view: 'form', source });
++                                    restoreFocus('playlist:name');
++                                }}
++                            >
++                                Edit
++                            </button>
++                        )}
++                        {source.libraryId ? (
++                            <p class="muted">
++                                Managed by your server library: edit or remove
++                                it there.
++                            </p>
++                        ) : (
++                            <button
++                                data-dialog-initial
++                                onClick={() =>
++                                    setOpen({ view: 'delete', id: source.id })
++                                }
++                            >
++                                Remove
++                            </button>
++                        )}
++                    </div>
++                </TvDialog>
++            ) : source && open?.view === 'delete' ? (
++                <TvDialog
++                    key="delete"
++                    title={`Remove “${source.name}”?`}
++                    close={() => close(row(source.id))}
++                    className="tv-card-menu"
++                >
++                    <p>
++                        Its login, favorites, history and viewing positions are
++                        erased from this TV. This cannot be undone.
++                    </p>
++                    {tv.companion.link && source.provider !== 'stalker' ? (
++                        <p>It is removed from the web gateway as well.</p>
++                    ) : null}
++                    <p class="muted">
++                        Your subscription with the provider does not change.
++                    </p>
++                    <div class="tv-card-options">
++                        <button
++                            data-dialog-initial
++                            onClick={() => close(row(source.id))}
++                        >
++                            Cancel
++                        </button>
++                        <button onClick={() => remove(source.id)}>
++                            Remove this playlist
++                        </button>
++                    </div>
++                </TvDialog>
++            ) : null}
++        </section>
++    );
 +}
 diff --git a/libs/tv/feature/src/programme-guide.tsx b/libs/tv/feature/src/programme-guide.tsx
 index 953fa7a..4fdaa49 100644
@@ -9948,11 +11201,35 @@ index 953fa7a..4fdaa49 100644
                                          ) : null}
                                      </button>
                                  );
+diff --git a/libs/tv/feature/src/recent-channels.tsx b/libs/tv/feature/src/recent-channels.tsx
+index ad9a8d6..049ad23 100644
+--- a/libs/tv/feature/src/recent-channels.tsx
++++ b/libs/tv/feature/src/recent-channels.tsx
+@@ -1,3 +1,4 @@
++import { otherSource } from './other-source';
+ import { ChannelCard, HorizontalRail } from '@iptvnator/tv/ui';
+ import { recentChannels, type Media, type UserData } from '@iptvnator/tv/util';
+ 
+@@ -25,11 +26,7 @@ export function RecentChannels({
+                                 'recent-channels',
+                                 item.id,
+                             ])}
+-                            sourceName={
+-                                data.sources.find(
+-                                    (source) => source.id === item.sourceId
+-                                )?.name
+-                            }
++                            sourceName={otherSource(data, item)}
+                         />
+                     ))}
+                 </div>
 diff --git a/libs/tv/feature/src/screens.tsx b/libs/tv/feature/src/screens.tsx
-index cd4cee5..cfc3171 100644
+index cd4cee5..6dd1bdc 100644
 --- a/libs/tv/feature/src/screens.tsx
 +++ b/libs/tv/feature/src/screens.tsx
-@@ -2,6 +2,7 @@ import { RecentChannels } from './recent-channels';
+@@ -1,7 +1,9 @@
++import { otherSource } from './other-source';
+ import { RecentChannels } from './recent-channels';
  import type { HomeFeature } from './use-home-feature';
  import { storedMediaPoster } from '@iptvnator/tv/data-access';
  import { CatalogOrder, CatalogSortNotice } from './catalog-order';
@@ -9960,16 +11237,125 @@ index cd4cee5..cfc3171 100644
  import {
      Empty,
      HorizontalRail,
-@@ -195,6 +196,8 @@ export function Home({
+@@ -10,15 +12,13 @@ import {
+     VirtualCollection,
+     Poster,
+ } from '@iptvnator/tv/ui';
++import { useRef } from 'preact/hooks';
+ import { mediaTitle, Media } from '@iptvnator/tv/util';
+ import { TvModel } from './use-tv';
+ import { ViewingCard } from './viewing-card';
+ import { useHomeFocus } from './use-home-focus';
+ /** Home rails after Continue watching and Recent channels, in order. */
+ function homeRails(tv: TvModel): [string, string, Media[]][] {
+-    const catalogSource =
+-        tv.data.sources.find((s) => s.id === tv.data.activeId)?.name ??
+-        'Selected source';
+     return [
+         [
+             'favorite-channels',
+@@ -46,19 +46,15 @@ function homeRails(tv: TvModel): [string, string, Media[]][] {
+                 .slice(-12)
+                 .reverse(),
+         ],
+-        [
+-            'catalog-movies',
+-            `Films · ${catalogSource}`,
+-            tv.home.filter((m) => m.kind === 'movie'),
+-        ],
++        ['catalog-movies', 'Movies', tv.home.filter((m) => m.kind === 'movie')],
+         [
+             'catalog-series',
+-            `Series · ${catalogSource}`,
++            'Series',
+             tv.home.filter((m) => m.kind === 'series'),
+         ],
+         [
+             'catalog-live',
+-            `On television · ${catalogSource}`,
++            'On television',
+             tv.home.filter((m) => m.kind === 'live'),
+         ],
+     ];
+@@ -78,9 +74,6 @@ export function Home({
+     };
+     detailsBusy: boolean;
+ }) {
+-    const sourceName = (item: Media) =>
+-        tv.data.sources.find((s) => s.id === item.sourceId)?.name ??
+-        'Source unavailable';
+     const history = feature.history;
+     const rows = useHomeFocus({
+         id: feature.id,
+@@ -95,7 +88,6 @@ export function Home({
+                 progress={feature.progress}
+                 play={actions.play}
+                 open={actions.open}
+-                sourceName={feature.item ? sourceName(feature.item) : undefined}
+                 detailsBusy={detailsBusy}
+                 compact={tv.data.layout === 'shelf'}
+             />
+@@ -150,7 +142,9 @@ export function Home({
+                                                 ),
+                                             }}
+                                             open={() => actions.open(item)}
+-                                            sourceName={sourceName(item)}
++                                            sourceName={
++                                                otherSource(tv.data, item) ?? ''
++                                            }
+                                         />
+                                     ))}
+                                 </div>
+@@ -180,7 +174,7 @@ export function Home({
+                                 <h2>Your screen, your sources.</h2>
+                                 <button
+                                     class="primary"
+-                                    onClick={() => tv.navigate('sources')}
++                                    onClick={() => tv.openPlaylists()}
+                                 >
+                                     Add your first source
+                                 </button>
+@@ -195,9 +189,38 @@ export function Home({
  export function CatalogScreen({ tv }: { tv: TvModel }) {
      const r = tv.route;
      const list = tv.catalog.items;
 +    // Films and series keep their categories in view beside the posters.
 +    const beside = r.view === 'movies' || r.view === 'series';
++    /** The title last in focus, for as long as its list is shown. */
++    const left = useRef({ list: '', title: '' });
++    const leftTitle = () =>
++        left.current.list === tv.catalogKey ? left.current.title : '';
      return (
          <>
-             <div class="catalog-filters">
-@@ -214,74 +217,70 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
+-            <div class="catalog-filters">
++            <div
++                class="catalog-filters"
++                onKeyDown={(event) => {
++                    // Down leaves the filters for the titles, not the categories.
++                    if (
++                        !beside ||
++                        (event.key !== 'ArrowDown' && event.keyCode !== 40)
++                    )
++                        return;
++                    const titles = Array.from(
++                        document.querySelectorAll<HTMLElement>(
++                            '.catalog-results [data-virtual-index]'
++                        )
++                    );
++                    const target =
++                        titles.find((e) => e.dataset.focus === leftTitle()) ??
++                        titles[0];
++                    if (!target) return;
++                    event.preventDefault();
++                    event.stopPropagation();
++                    target.focus();
++                    target.scrollIntoView({ block: 'nearest' });
++                }}
++            >
+                 <label class="catalog-search">
+                     <span class="filter-label">Search this source</span>
+                     <input
+@@ -214,74 +237,82 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                          }
                      />
                  </label>
@@ -10051,6 +11437,7 @@ index cd4cee5..cfc3171 100644
 +                        loaded={!!list.length}
 +                        categories={tv.catalog.categories}
 +                        active={r.category}
++                        left={leftTitle}
 +                        choose={(category) =>
 +                            tv.setRoute({ ...r, category, page: 0 })
 +                        }
@@ -10063,7 +11450,18 @@ index cd4cee5..cfc3171 100644
 -                </Empty>
 -            ) : null}
 +                ) : null}
-+                <div class={beside ? 'catalog-results' : undefined}>
++                <div
++                    class={beside ? 'catalog-results' : undefined}
++                    data-tv-column={beside ? '' : undefined}
++                    onFocusCapture={(event) => {
++                        const { dataset } = event.target as HTMLElement;
++                        if (dataset.virtualIndex !== undefined)
++                            left.current = {
++                                list: tv.catalogKey,
++                                title: dataset.focus ?? '',
++                            };
++                    }}
++                >
 +                    <VirtualCollection
 +                        key={tv.catalogKey}
 +                        layout={r.kind === 'live' ? 'stations' : 'posters'}
@@ -10243,17 +11641,37 @@ index 0000000..fde69ad
 +    );
 +}
 diff --git a/libs/tv/feature/src/settings-navigation.ts b/libs/tv/feature/src/settings-navigation.ts
-index 67e81db..7fb3e3b 100644
+index 67e81db..ec69b69 100644
 --- a/libs/tv/feature/src/settings-navigation.ts
 +++ b/libs/tv/feature/src/settings-navigation.ts
-@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
  import type { JSX } from 'preact';
  
  export const settingsCategories = [
-+    ['companion', 'Web gateway', 'Playlists & categories'],
++    ['playlists', 'Playlists', 'Subscriptions'],
++    ['companion', 'Web gateway', 'From a computer or a phone'],
      ['connection', 'Connection', 'Home server & diagnostics'],
      ['library', 'Library & sync', 'Shared sources'],
      ['appearance', 'Appearance', 'Home composition'],
+@@ -85,6 +87,9 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+                 (element) =>
+                     element.dataset.focus === memory.controls[memory.category]
+             ) ??
++            candidates.find((element) =>
++                element.matches('[aria-current="true"]')
++            ) ??
+             candidates[0] ??
+             panel()
+         )?.focus();
+@@ -93,6 +98,8 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+         if (panel()) panel()!.scrollTop = memory.scroll[category] ?? 0;
+     }, [category, memory]);
+     useEffect(() => {
++        // Another page may ask for a section while Settings is open.
++        setCategory(memory.category);
+         const frame = requestAnimationFrame(() => {
+             const target = Array.from(
+                 root.current?.querySelectorAll<HTMLElement>('[data-focus]') ??
 diff --git a/libs/tv/feature/src/settings-preferences.tsx b/libs/tv/feature/src/settings-preferences.tsx
 index 1c3f377..ee0f583 100644
 --- a/libs/tv/feature/src/settings-preferences.tsx
@@ -10392,28 +11810,116 @@ index 1c3f377..ee0f583 100644
              >
                  {saving ? 'Saving…' : 'Save settings'}
 diff --git a/libs/tv/feature/src/settings.tsx b/libs/tv/feature/src/settings.tsx
-index 809ad67..c1789bf 100644
+index 809ad67..da59246 100644
 --- a/libs/tv/feature/src/settings.tsx
 +++ b/libs/tv/feature/src/settings.tsx
-@@ -3,6 +3,7 @@ import { LibrarySettings } from './library-settings';
+@@ -3,7 +3,9 @@ import { LibrarySettings } from './library-settings';
  import { PageHeader } from './page-header';
  import { PhoneSetup } from './phone-setup';
  import { BackendConnection } from './backend-connection';
 +import { CompanionSettings } from './companion-settings';
  import { DirectAccessProbe } from './direct-probe';
++import { Playlists } from './playlists';
  import { TmdbSettings } from './tmdb-settings';
  import { SettingsPreferences } from './settings-preferences';
-@@ -82,7 +83,9 @@ export function Settings({
+ import {
+@@ -82,7 +84,11 @@ export function Settings({
                              memory.scroll[id] = event.currentTarget.scrollTop;
                          }}
                      >
 -                        {id === 'connection' ? (
-+                        {id === 'companion' ? (
++                        {id === 'playlists' ? (
++                            <Playlists tv={tv} />
++                        ) : id === 'companion' ? (
 +                            <CompanionSettings tv={tv} />
 +                        ) : id === 'connection' ? (
                              <>
                                  <BackendConnection
                                      tv={tv}
+@@ -136,8 +142,9 @@ export function Settings({
+                                 </p>
+                                 <p class="muted">
+                                     Live: first OK starts preview; OK again
+-                                    opens fullscreen. Playback: Play / Pause,
+-                                    Rewind and Fast Forward are supported.
++                                    opens fullscreen. Player: OK shows the
++                                    controls. The Play / Pause key pauses, or OK
++                                    on the pause button.
+                                 </p>
+                                 <p class="muted">
+                                     Favorites can stay on this TV or sync with
+diff --git a/libs/tv/feature/src/source-editor.ts b/libs/tv/feature/src/source-editor.ts
+new file mode 100644
+index 0000000..3dc2ef6
+--- /dev/null
++++ b/libs/tv/feature/src/source-editor.ts
+@@ -0,0 +1,66 @@
++import { removeSourceData } from '@iptvnator/tv/util';
++import type { Source, UserData } from '@iptvnator/tv/util';
++
++/** Saves and removes subscriptions, leaving the one in use alone if it can. */
++export function createSourceEditor(tv: {
++    data: UserData;
++    backend: {
++        connect: (address: string) => Promise<boolean>;
++        forget: () => Promise<boolean>;
++    };
++    update: (change: (data: UserData) => UserData) => Promise<unknown>;
++    stop: () => void;
++    clearError: (label: string) => void;
++    setError: (text: string, retry?: () => void, label?: string) => void;
++    reconnect: () => void;
++    /** The very first subscription was added. */
++    started: () => void;
++}) {
++    const { data } = tv;
++    /** Saves a new source and uses it, or changes one where it is. */
++    async function saveSource(
++        source: Source,
++        address: string
++    ): Promise<boolean> {
++        const first = !data.sources.length;
++        const known = data.sources.some((s) => s.id === source.id);
++        try {
++            // An empty server address saves the source for this TV's own connection.
++            const connected = await (address
++                ? tv.backend.connect(address)
++                : tv.backend.forget());
++            if (!connected) return false;
++            await tv.update((d) => ({
++                ...d,
++                sources: d.sources.some((s) => s.id === source.id)
++                    ? d.sources.map((s) => (s.id === source.id ? source : s))
++                    : [...d.sources, source],
++                activeId: known && d.activeId ? d.activeId : source.id,
++            }));
++            // Changing another one does not interrupt the one in use.
++            if (!known || source.id === data.activeId) tv.reconnect();
++            tv.clearError('Retry saving source');
++            if (first) tv.started();
++            return true;
++        } catch {
++            tv.setError(
++                'Source was not saved. Free TV storage and retry.',
++                () => void saveSource(source, address),
++                'Retry saving source'
++            );
++            return false;
++        }
++    }
++    /** The next source takes over from the one in use. */
++    async function removeSource(id: string) {
++        if (data.activeId === id) tv.stop();
++        await tv.update((d) => {
++            const next = removeSourceData(d, id);
++            if (d.activeId !== id) return next;
++            const at = d.sources.findIndex((s) => s.id === id);
++            const neighbour = next.sources[at] ?? next.sources[at - 1];
++            return { ...next, activeId: neighbour?.id ?? '' };
++        });
++    }
++    return { saveSource, removeSource };
++}
 diff --git a/libs/tv/feature/src/subtitles.tsx b/libs/tv/feature/src/subtitles.tsx
 new file mode 100644
 index 0000000..4c7104c
@@ -10517,7 +12023,7 @@ index 0000000..4c7104c
 +    );
 +}
 diff --git a/libs/tv/feature/src/use-catalog.ts b/libs/tv/feature/src/use-catalog.ts
-index 8e92aa0..3aab4e0 100644
+index 8e92aa0..a747599 100644
 --- a/libs/tv/feature/src/use-catalog.ts
 +++ b/libs/tv/feature/src/use-catalog.ts
 @@ -27,7 +27,7 @@ export function useCatalog(
@@ -10529,7 +12035,64 @@ index 8e92aa0..3aab4e0 100644
      const key = JSON.stringify([
          source,
          route.kind,
-@@ -170,6 +170,51 @@ export function useCatalog(
+@@ -73,7 +73,8 @@ export function useCatalog(
+     /** Changes when the whole list behind the shown kind was replaced. */
+     const listRevision = (current: typeof latest.current) =>
+         current.provider.current?.revision?.(current.route.kind) ?? 0;
+-    async function load(append: boolean) {
++    /** `keep`: how many pages a replaced list shows again, so nobody loses their row. */
++    async function load(append: boolean, keep = 0) {
+         const current = latest.current;
+         if (
+             !current.active ||
+@@ -121,12 +122,27 @@ export function useCatalog(
+             if (used && shown !== used) {
+                 // Replaced while this page loaded: show the new list from its start.
+                 request.current = false;
+-                void load(false);
++                void load(false, keep);
+                 return;
+             }
++            let last = result;
++            const more: Catalog['items'] = [];
++            const size = result.pageSize || 60;
++            for (let n = 1; !page && n <= keep && n * size < last.total; n++) {
++                last = await current.provider.current.catalog(
++                    current.route.kind,
++                    current.route.category,
++                    n,
++                    current.route.query,
++                    job.signal,
++                    current.sort
++                );
++                if (!owned()) return;
++                more.push(...last.items);
++            }
+             const items = page ? [...previous.catalog.items] : [];
+             const seen = new Set(items.map((x) => x.id));
+-            result.items.forEach((item) => {
++            [...result.items, ...more].forEach((item) => {
+                 if (!seen.has(item.id)) {
+                     seen.add(item.id);
+                     items.push(item);
+@@ -136,13 +152,13 @@ export function useCatalog(
+                 page === 0 || items.length > previous.catalog.items.length;
+             const next = {
+                 key: current.key,
+-                catalog: { ...result, items },
++                catalog: { ...last, items },
+                 busy: false,
+                 error: '',
+                 more:
+                     progressed &&
+-                    result.items.length > 0 &&
+-                    (page + 1) * (result.pageSize || 60) < result.total,
++                    last.items.length > 0 &&
++                    (last.page + 1) * size < last.total,
+                 // The list these rows came from; appends never change it.
+                 revision: used || shown,
+             };
+@@ -170,6 +186,51 @@ export function useCatalog(
              if (lane.current.owns(job)) request.current = false;
          }
      }
@@ -10581,23 +12144,60 @@ index 8e92aa0..3aab4e0 100644
      useEffect(() => {
          lane.current.cancel();
          request.current = false;
-@@ -219,6 +264,7 @@ export function useCatalog(
+@@ -184,6 +245,9 @@ export function useCatalog(
+             finishFocus();
+             return;
+         }
++        // The same titles from a newer list: as many as were shown.
++        const keep =
++            snapshot.current.key === key ? snapshot.current.catalog.page : 0;
+         const initial = {
+             key,
+             catalog: empty(),
+@@ -194,7 +258,10 @@ export function useCatalog(
+         };
+         snapshot.current = initial;
+         setState(initial);
+-        const timer = setTimeout(() => void load(false), route.query ? 180 : 0);
++        const timer = setTimeout(
++            () => void load(false, keep),
++            route.query ? 180 : 0
++        );
+         return () => {
+             clearTimeout(timer);
+             lane.current.cancel();
+@@ -219,9 +286,10 @@ export function useCatalog(
              }
              void load(append);
          },
 +        refilterCatalog: () => void refilter(),
          /**
-          * Shows the first page of the newest list in place, keeping the shown
-          * titles until it arrives. A grid whose own list was not replaced,
+-         * Shows the first page of the newest list in place, keeping the shown
+-         * titles until it arrives. A grid whose own list was not replaced,
++         * Shows the newest list in place, as far as it was open, keeping the
++         * shown titles until it arrives. A grid whose own list was not replaced,
+          * such as Series after Update now on Movies, keeps its pages.
+          */
+         reloadCatalog: () => {
+@@ -234,7 +302,7 @@ export function useCatalog(
+                 return;
+             lane.current.cancel();
+             request.current = false;
+-            void load(false);
++            void load(false, snapshot.current.catalog.page);
+         },
+         catalogKey: key,
+     };
 diff --git a/libs/tv/feature/src/use-companion.ts b/libs/tv/feature/src/use-companion.ts
 new file mode 100644
-index 0000000..92e67b7
+index 0000000..c03f1f4
 --- /dev/null
 +++ b/libs/tv/feature/src/use-companion.ts
-@@ -0,0 +1,211 @@
+@@ -0,0 +1,285 @@
 +import {
 +    askPairing,
 +    CompanionRefused,
++    type CompanionPage,
 +    companionUrl,
 +    findCompanion,
 +    isCompanion,
@@ -10619,6 +12219,10 @@ index 0000000..92e67b7
 +const EVERY_MS = 10_000;
 +/** The gateway may be off for days: ask less often then. */
 +const AWAY_MS = 60_000;
++/** Failures in a row before the gateway is looked for at another address. */
++const MOVED_AFTER = 2;
++/** Then once more after this many: the search asks every address at home. */
++const MOVED_EVERY = 10;
 +
 +/** What the running stream depends on. */
 +const connection = ({
@@ -10657,6 +12261,11 @@ index 0000000..92e67b7
 +    const latest = useRef({ data, update, playing });
 +    latest.current = { data, update, playing };
 +    const running = useRef(false);
++    const failures = useRef(0);
++    /** The code to open the page, and until when; or why there is none. */
++    const [page, setPage] = useState<
++        CompanionPage | 'asking' | 'old' | 'failed'
++    >();
 +    const link = data.companion;
 +
 +    /** False when the gateway did not answer. */
@@ -10709,6 +12318,7 @@ index 0000000..92e67b7
 +                        },
 +                    };
 +                });
++            failures.current = 0;
 +            setStatus('synced');
 +            return true;
 +        } catch (error) {
@@ -10724,9 +12334,70 @@ index 0000000..92e67b7
 +            running.current = false;
 +        }
 +    }
++    /**
++     * The computer may have another address since. One that answers is only
++     * kept if it is the paired gateway: it alone can read and seal messages.
++     */
++    async function relocate(signal: AbortSignal) {
++        const { companion } = latest.current.data;
++        if (!companion) return false;
++        const url = await findCompanion(signal, companion.url);
++        if (!url || url === companion.url || signal.aborted) return !!url;
++        try {
++            await syncCompanion(
++                { ...companion, url },
++                { revision: companion.revision },
++                signal
++            );
++        } catch {
++            // Another home's gateway: this pairing stays as it is.
++            return false;
++        }
++        await latest.current.update((d) =>
++            d.companion?.key === companion.key
++                ? { ...d, companion: { ...d.companion, url } }
++                : d
++        );
++        tvLog().info('settings', 'Web gateway found at another address');
++        return true;
++    }
++    /** Synchronises; a gateway that stopped answering is looked for. */
++    async function reach(signal: AbortSignal, search = false) {
++        if (await sync(signal)) return true;
++        const count = ++failures.current;
++        if (
++            !search &&
++            (latest.current.playing ||
++                (count !== MOVED_AFTER && count % MOVED_EVERY))
++        )
++            return false;
++        return relocate(signal);
++    }
++    async function openPage() {
++        const { companion } = latest.current.data;
++        if (!companion) return;
++        setPage('asking');
++        try {
++            const answer = await syncCompanion(
++                companion,
++                { revision: companion.revision, open: true },
++                new AbortController().signal
++            );
++            setPage(answer.page ?? 'old');
++        } catch {
++            setPage('failed');
++        }
++    }
++    // A code that ran out is not left on the screen.
++    useEffect(() => {
++        if (typeof page !== 'object') return;
++        const timer = setTimeout(() => setPage(undefined), page.lasts);
++        return () => clearTimeout(timer);
++    }, [page]);
 +    async function forget() {
 +        lane.current.cancel();
 +        setStatus('idle');
++        setPage(undefined);
 +        await latest.current.update((d) => ({ ...d, companion: undefined }));
 +    }
 +    async function pair(typed = '') {
@@ -10782,7 +12453,7 @@ index 0000000..92e67b7
 +        const abort = new AbortController();
 +        let timer: ReturnType<typeof setTimeout>;
 +        const run = async () => {
-+            const reached = document.hidden || (await sync(abort.signal));
++            const reached = document.hidden || (await reach(abort.signal));
 +            if (!abort.signal.aborted)
 +                timer = setTimeout(run, reached ? EVERY_MS : AWAY_MS);
 +        };
@@ -10803,7 +12474,9 @@ index 0000000..92e67b7
 +            lane.current.cancel();
 +            setStatus('idle');
 +        },
-+        syncNow: () => void sync(new AbortController().signal),
++        page,
++        openPage: () => void openPage(),
++        syncNow: () => void reach(new AbortController().signal, true),
 +    };
 +}
 diff --git a/libs/tv/feature/src/use-grid-guide.ts b/libs/tv/feature/src/use-grid-guide.ts
@@ -11157,6 +12830,20 @@ index 8c933d7..9e18a5c 100644
  /**
   * Home rows scroll under a fixed hero. A focused card brings its row to the
   * top of the rows and, once focus rests on it, becomes the featured title.
+diff --git a/libs/tv/feature/src/use-live-browse.ts b/libs/tv/feature/src/use-live-browse.ts
+index 579e1ab..827fef9 100644
+--- a/libs/tv/feature/src/use-live-browse.ts
++++ b/libs/tv/feature/src/use-live-browse.ts
+@@ -99,8 +99,7 @@ export function useLiveBrowse(tv: TvModel) {
+             returning.current = false;
+             if (changed && tv.route.view === 'live') {
+                 tv.setRoute({ ...tv.route, category: '', query: '', page: 0 });
+-                if (focusKey() !== 'source-picker')
+-                    restoreFocus(categoryKey(''));
++                restoreFocus(categoryKey(''));
+             }
+         }
+     }, [tv.data.activeId, tv.route.view]);
 diff --git a/libs/tv/feature/src/use-native-closed.ts b/libs/tv/feature/src/use-native-closed.ts
 new file mode 100644
 index 0000000..30c2d02
@@ -11179,6 +12866,164 @@ index 0000000..30c2d02
 +        element?.addEventListener(NATIVE_CLOSED, closed);
 +        return () => element?.removeEventListener(NATIVE_CLOSED, closed);
 +    }, []);
++}
+diff --git a/libs/tv/feature/src/use-open-settings.ts b/libs/tv/feature/src/use-open-settings.ts
+new file mode 100644
+index 0000000..afbb3b4
+--- /dev/null
++++ b/libs/tv/feature/src/use-open-settings.ts
+@@ -0,0 +1,34 @@
++import type { UserData } from '@iptvnator/tv/util';
++import { useState } from 'preact/hooks';
++import type { SettingsCategory, SettingsMemory } from './settings-navigation';
++
++/** Where Settings was left, and how other pages open one section of it. */
++export function useOpenSettings(data: UserData, show: () => void) {
++    const [settingsMemory, setMemory] = useState<SettingsMemory>(() => ({
++        category: 'playlists',
++        controls: {},
++        scroll: {},
++    }));
++    /** Settings, on one control of one section. */
++    function openSettings(category: SettingsCategory, focus: string) {
++        setMemory({
++            category,
++            focus,
++            controls: { [category]: focus },
++            scroll: {},
++        });
++        show();
++    }
++    return {
++        settingsMemory,
++        openSettings,
++        /** The subscription in use, or adding a first one. */
++        openPlaylists: () =>
++            openSettings(
++                'playlists',
++                data.sources.length
++                    ? `playlist:${data.activeId}`
++                    : 'playlist:type-xtream'
++            ),
++    };
++}
+diff --git a/libs/tv/feature/src/use-playlist-update.ts b/libs/tv/feature/src/use-playlist-update.ts
+new file mode 100644
+index 0000000..5fc2aee
+--- /dev/null
++++ b/libs/tv/feature/src/use-playlist-update.ts
+@@ -0,0 +1,112 @@
++import { storedCatalogDate } from '@iptvnator/tv/data-access';
++import {
++    syncStatusLabel,
++    type Kind,
++    type ProviderClient,
++    type Source,
++} from '@iptvnator/tv/util';
++import { useEffect, useRef, useState } from 'preact/hooks';
++import type { TvModel } from './use-tv';
++
++/** Whole lists are kept for these; the others are asked page by page. */
++export const updatable = (source: Source) =>
++    source.provider !== 'stalker' && !source.m3uItems;
++
++/**
++ * Downloads every list of a source again, one at a time: a TV has little
++ * memory. Returns why one of them failed, or nothing.
++ */
++export async function updateLists(client: ProviderClient) {
++    // An M3U playlist is one list for everything.
++    const kinds: Kind[] = client.capabilities.series
++        ? ['live', 'movie', 'series']
++        : ['live'];
++    let failure = '';
++    for (const kind of kinds) {
++        const started = Date.now();
++        await client.update?.(kind);
++        const read = client.sync?.(kind);
++        // The first call may only have read the copy stored on the TV.
++        if (read && read.state !== 'failed' && read.savedAt < started)
++            await client.update?.(kind);
++        const sync = client.sync?.(kind);
++        if (sync?.state === 'failed') failure = syncStatusLabel(sync);
++    }
++    return failure;
++}
++
++/** Update now for any subscription, and when each was last downloaded. */
++export function usePlaylistUpdate(tv: TvModel) {
++    const { guideClient: client, providerFailed } = tv;
++    const { sources, activeId } = tv.data;
++    const [stored, setStored] = useState<Record<string, number>>({});
++    const [shown, setShown] = useState({ id: '', text: '' });
++    /** Asked for, but its connection is still to be made. */
++    const [waiting, setWaiting] = useState('');
++    const [, changed] = useState(0);
++    const mounted = useRef(true);
++    const running = useRef<ProviderClient>();
++    useEffect(() => {
++        mounted.current = true;
++        return () => {
++            mounted.current = false;
++        };
++    }, []);
++    useEffect(
++        () => client?.watch?.(() => changed((value) => value + 1)),
++        [client]
++    );
++    const list = sources.map(({ id }) => id).join('\n');
++    useEffect(() => {
++        let current = true;
++        void Promise.all(
++            sources.map(async (source) => [
++                source.id,
++                await storedCatalogDate(source),
++            ])
++        ).then((dates) => {
++            if (current) setStored(Object.fromEntries(dates));
++        });
++        return () => {
++            current = false;
++        };
++    }, [list, activeId, shown.text]);
++    useEffect(() => {
++        if (!waiting) return;
++        if (waiting !== activeId || providerFailed) {
++            setWaiting('');
++            setShown({ id: waiting, text: '' });
++            return;
++        }
++        if (!client || running.current === client) return;
++        setWaiting('');
++        running.current = client;
++        const id = waiting;
++        void updateLists(client)
++            .catch(() => 'Update failed')
++            .then((failure) => {
++                if (running.current === client) running.current = undefined;
++                if (mounted.current) setShown({ id, text: failure });
++            });
++    }, [waiting, activeId, client, providerFailed]);
++    return {
++        date: ({ id }: Source) => {
++            const dates =
++                id === activeId && client
++                    ? (['live', 'movie', 'series'] as Kind[]).map(
++                          (kind) => client.sync?.(kind)?.savedAt ?? 0
++                      )
++                    : [];
++            return Math.max(stored[id] ?? 0, ...dates);
++        },
++        status: ({ id }: Source) => (shown.id === id ? shown.text : ''),
++        start: async (source: Source) => {
++            setShown({ id: source.id, text: 'Updating…' });
++            if (source.id !== activeId) {
++                if (!(await tv.switchSource(source.id)))
++                    return setShown({ id: source.id, text: '' });
++            } else if (!client) tv.retryConnection();
++            setWaiting(source.id);
++        },
++    };
 +}
 diff --git a/libs/tv/feature/src/use-poster-lookup.ts b/libs/tv/feature/src/use-poster-lookup.ts
 new file mode 100644
@@ -11206,7 +13051,7 @@ index 0000000..6270027
 +    );
 +}
 diff --git a/libs/tv/feature/src/use-provider.ts b/libs/tv/feature/src/use-provider.ts
-index 15043e3..f1961e0 100644
+index 15043e3..9e7db85 100644
 --- a/libs/tv/feature/src/use-provider.ts
 +++ b/libs/tv/feature/src/use-provider.ts
 @@ -8,6 +8,7 @@ import {
@@ -11217,6 +13062,15 @@ index 15043e3..f1961e0 100644
      ProviderUnavailableError,
      tvLog,
      XtreamAccountError,
+@@ -21,7 +22,7 @@ const ACCOUNT_ADVICE: Record<XtreamAccountError['reason'], string> = {
+     disabled:
+         'Your provider has disabled this Xtream account. Contact them to reactivate it, then retry.',
+     rejected:
+-        'The provider did not accept this username and password. Check them in Sources, or ask your provider whether the account is active.',
++        'The provider did not accept this username and password. Check them in Settings, Playlists, or ask your provider whether the account is active.',
+ };
+ const PROVIDER_NAMES = { xtream: 'Xtream', stalker: 'Stalker', m3u: 'M3U' };
+ const GATEWAY_NAMES = {
 @@ -30,8 +31,18 @@ const GATEWAY_NAMES = {
      direct: 'this TV',
  };
@@ -11261,6 +13115,19 @@ index 15043e3..f1961e0 100644
                              !(
                                  error instanceof ProviderUnavailableError &&
                                  !error.retryable
+diff --git a/libs/tv/feature/src/use-source-actions.ts b/libs/tv/feature/src/use-source-actions.ts
+index 4e8619a..e603684 100644
+--- a/libs/tv/feature/src/use-source-actions.ts
++++ b/libs/tv/feature/src/use-source-actions.ts
+@@ -183,7 +183,7 @@ export function useSourceActions(
+         const source = current.data.sources.find((s) => s.id === item.sourceId);
+         if (!source) {
+             current.setError(
+-                'This title belongs to a source that is no longer available. Restore the source in Sources to watch it.'
++                'This title belongs to a source that is no longer available. Add it again in Settings, Playlists, to watch it.'
+             );
+             return;
+         }
 diff --git a/libs/tv/feature/src/use-tv-remote.ts b/libs/tv/feature/src/use-tv-remote.ts
 index b935f9b..b733d50 100644
 --- a/libs/tv/feature/src/use-tv-remote.ts
@@ -11327,12 +13194,13 @@ index b935f9b..b733d50 100644
          return () => {
              removeImeGuard();
 diff --git a/libs/tv/feature/src/use-tv.ts b/libs/tv/feature/src/use-tv.ts
-index c43f507..c6c14c1 100644
+index c43f507..f6f5467 100644
 --- a/libs/tv/feature/src/use-tv.ts
 +++ b/libs/tv/feature/src/use-tv.ts
-@@ -1,9 +1,13 @@
+@@ -1,9 +1,15 @@
 +import { homeToStart } from './use-home-focus';
 +import { useNativeClosed } from './use-native-closed';
++import { createSourceEditor } from './source-editor';
  import { createSourceSwitcher } from './source-selection';
  import { useNotice, connectionNotice } from './use-notice';
  import { useReconnect } from './use-reconnect';
@@ -11341,10 +13209,11 @@ index c43f507..c6c14c1 100644
  import { useBackend } from './use-backend';
 +import { useCompanion } from './use-companion';
 +import { useHidden } from './use-hidden';
++import { useOpenSettings } from './use-open-settings';
  import { catalogKind, firstRoute, isSavedView, type View } from './navigation';
  import { useRouteHistory, type NavigationOrigin } from './use-route-history';
  import { usePlaybackOrigin, type FailedPlayback } from './use-playback-origin';
-@@ -12,17 +16,13 @@ import { useContent } from './use-content';
+@@ -12,17 +18,13 @@ import { useContent } from './use-content';
  import { useEffect, useRef, useState } from 'preact/hooks';
  import { cancelConnectionOnBack, useProvider } from './use-provider';
  import { useSourceNavigation } from './use-source-navigation';
@@ -11355,7 +13224,7 @@ index c43f507..c6c14c1 100644
 -    resumeSeconds,
 -} from '@iptvnator/tv/util';
 +import { LatestRequest, resumeSeconds } from '@iptvnator/tv/util';
-+import type { Media, Source } from '@iptvnator/tv/util';
++import type { Media } from '@iptvnator/tv/util';
  import { focusKey, platformBack, restoreFocus } from '@iptvnator/tv/ui';
  export function useTv(video: { current: HTMLVideoElement | null }) {
      const [route, setRoute] = useState(firstRoute);
@@ -11366,7 +13235,7 @@ index c43f507..c6c14c1 100644
      const [connectionFailed, setConnectionFailed] = useState(false);
      const reportConnection = connectionNotice(
          { setError, clearError },
-@@ -33,6 +33,8 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -33,6 +35,8 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
      const [selected, setSelected] = useState<Media>();
      const [playing, setPlaying] = useState<Media>();
      const [fullscreen, setFullscreen] = useState(false);
@@ -11375,7 +13244,7 @@ index c43f507..c6c14c1 100644
      const [replayRequest, setReplayRequest] = useState<AbortSignal>();
      const [, tick] = useState(0);
      const playback = useRef(new LatestRequest());
-@@ -57,6 +59,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -57,6 +61,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
      const library = useLibrary(data, storageReady, !!playing, update);
      const favoritesSync = useFavoritesSync(user, !!playing);
      const backend = useBackend(data, storageReady, update);
@@ -11383,7 +13252,7 @@ index c43f507..c6c14c1 100644
      const connection = useProvider(data, storageReady, retry, {
          update,
          report: reportConnection,
-@@ -81,6 +84,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -81,16 +86,19 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          pendingScroll,
          data.catalogSort
      );
@@ -11391,7 +13260,23 @@ index c43f507..c6c14c1 100644
      function retryConnection() {
          recovery.resetReconnect();
          setRetry((n) => n + 1);
-@@ -300,8 +304,9 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+     }
++    const { settingsMemory, openSettings, openPlaylists } = useOpenSettings(
++        data,
++        () => navigate('settings')
++    );
+     useEffect(() => {
+         if (!storageReady) return;
+-        if (!data.sources.length) {
+-            setRoute({ ...firstRoute(), view: 'sources' });
+-            restoreFocus('nav:sources');
+-        } else restoreFocus('nav:home');
++        if (!data.sources.length) openPlaylists();
++        else restoreFocus('nav:home');
+     }, [storageReady]);
+     const recovery = useReconnect({
+         key: connectionKey,
+@@ -300,51 +308,33 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
              setSelected(previous.route.item);
              setRoute(previous.route);
          } else if (route.view !== 'home') navigate('home');
@@ -11402,7 +13287,61 @@ index c43f507..c6c14c1 100644
      const switchSource = createSourceSwitcher({
          stop,
          update,
-@@ -358,17 +363,15 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+         selected: () => {
+-            if (route.view === 'sources') navigate('home');
+-            else if (route.view === 'detail' || route.view === 'person') {
++            if (route.view === 'detail' || route.view === 'person')
+                 navigate(
+                     (route.item?.kind ?? route.kind) === 'movie'
+                         ? 'movies'
+                         : 'series'
+                 );
+-                restoreFocus('source-picker');
+-            }
+         },
+         clearError,
+         setError,
+     });
+-    async function saveSource(source: Source, address: string) {
+-        try {
+-            // An empty server address saves the source for this TV's own connection.
+-            if (
+-                !(await (address ? backend.connect(address) : backend.forget()))
+-            )
+-                return;
+-            await update((d) => ({
+-                ...d,
+-                sources: [
+-                    ...d.sources.filter((s) => s.id !== source.id),
+-                    source,
+-                ],
+-                activeId: source.id,
+-            }));
+-            setRetry((n) => n + 1);
+-            clearError('Retry saving source');
+-            navigate('home');
+-        } catch {
+-            setError(
+-                'Source was not saved. Free TV storage and retry.',
+-                () => void saveSource(source, address),
+-                'Retry saving source'
+-            );
+-        }
+-    }
++    const { saveSource, removeSource } = createSourceEditor({
++        data,
++        backend,
++        update,
++        stop,
++        clearError,
++        setError,
++        reconnect: () => setRetry((n) => n + 1),
++        started: () => navigate('home'),
++    });
+     return {
+         ...user,
+         library,
+@@ -358,17 +348,15 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          restoreKey: pendingFocus.current,
          restoreScroll: pendingScroll.current,
          backend,
@@ -11423,7 +13362,7 @@ index c43f507..c6c14c1 100644
          busy: busy || content.busy,
          connecting: busy,
          connectionEnabled: enabled,
-@@ -379,6 +382,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -379,6 +367,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          fullscreen,
          setFullscreen,
          navigate,
@@ -11431,6 +13370,17 @@ index c43f507..c6c14c1 100644
          open,
          openPerson,
          play,
+@@ -387,6 +376,10 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+         back,
+         stop,
+         saveSource,
++        removeSource,
++        openPlaylists,
++        openSettings,
++        settingsMemory,
+         switchSource,
+         playbackRequest: playback.current.signal,
+     };
 diff --git a/libs/tv/feature/src/user-data.ts b/libs/tv/feature/src/user-data.ts
 index fea5a72..ff61d6f 100644
 --- a/libs/tv/feature/src/user-data.ts
@@ -11453,12 +13403,30 @@ index fea5a72..ff61d6f 100644
                      d.sources.some((source) => source.id === p.item.sourceId)
                          ? recordProgress(d, p)
                          : d
+diff --git a/libs/tv/feature/src/viewing-card.tsx b/libs/tv/feature/src/viewing-card.tsx
+index edb7abd..01877d2 100644
+--- a/libs/tv/feature/src/viewing-card.tsx
++++ b/libs/tv/feature/src/viewing-card.tsx
+@@ -1,3 +1,4 @@
++import { otherSource } from './other-source';
+ import { useRef, useState } from 'preact/hooks';
+ import { storedMediaPoster } from '@iptvnator/tv/data-access';
+ import { ResumeCard, TvDialog, restoreFocus } from '@iptvnator/tv/ui';
+@@ -52,7 +53,7 @@ export function ViewingCard({
+                 date={date}
+                 next={next}
+                 focusKey={focusKey}
+-                sourceName={source?.name ?? 'Source unavailable'}
++                sourceName={otherSource(tv.data, item)}
+                 poster={storedMediaPoster(item, source, [
+                     ...tv.home,
+                     ...tv.favoriteItems(),
 diff --git a/libs/tv/feature/src/vod-controls.tsx b/libs/tv/feature/src/vod-controls.tsx
 new file mode 100644
-index 0000000..bb686fd
+index 0000000..43ee88d
 --- /dev/null
 +++ b/libs/tv/feature/src/vod-controls.tsx
-@@ -0,0 +1,411 @@
+@@ -0,0 +1,416 @@
 +import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 +import { FilmOptions } from './film-options';
 +import {
@@ -11489,6 +13457,14 @@ index 0000000..bb686fd
 +const SAME_JUMP_MS = 700;
 +/** The film jumps once the viewer has stopped choosing. */
 +const COMMIT_MS = 600;
++
++/** The one button that pauses with OK. */
++const focusPause = () =>
++    document
++        .querySelector<HTMLElement>(
++            '.native-player [data-focus="player-pause"]'
++        )
++        ?.focus();
 +
 +/** Player controls for films and episodes; live channels keep their own. */
 +export function VodControls({
@@ -11577,7 +13553,6 @@ index 0000000..bb686fd
 +        attention,
 +        nudge,
 +        commit,
-+        toggle,
 +        reveal: controls.reveal,
 +    });
 +    latest.current = {
@@ -11585,11 +13560,10 @@ index 0000000..bb686fd
 +        attention,
 +        nudge,
 +        commit,
-+        toggle,
 +        reveal: controls.reveal,
 +    };
 +    // Before the controls' own listener: with nothing on screen the arrows move
-+    // in the film and OK pauses it, as on any film service.
++    // in the film, and OK only shows the controls, on the pause button.
 +    useEffect(() => {
 +        const key = (event: KeyboardEvent) => {
 +            if (document.querySelector('[data-tv-modal]')) return;
@@ -11630,8 +13604,7 @@ index 0000000..bb686fd
 +                event.stopImmediatePropagation();
 +                if (event.repeat) return;
 +                state.reveal();
-+                bar.current?.focus();
-+                state.toggle();
++                focusPause();
 +            }
 +        };
 +        window.addEventListener('keydown', key, true);
@@ -11808,7 +13781,7 @@ index 0000000..bb686fd
 +                                    );
 +                                } else if (jump.current.target !== undefined)
 +                                    commit();
-+                                else toggle();
++                                else focusPause();
 +                            }}
 +                        >
 +                            <span class="vod-track">
@@ -12194,6 +14167,210 @@ index 0000000..c1c0d60
 +    assert.notEqual(honest.key, fooled.key);
 +    assert.notEqual(honest.code, fooled.code);
 +});
+diff --git a/libs/tv/testing/connection-alerts.test.ts b/libs/tv/testing/connection-alerts.test.ts
+index 8a81650..2bc43ad 100644
+--- a/libs/tv/testing/connection-alerts.test.ts
++++ b/libs/tv/testing/connection-alerts.test.ts
+@@ -25,12 +25,12 @@ test('a foreground recovery action stays visible with the backend alert', async
+                     backendError:
+                         "Can't reach the IPTVnator server at http://tv-backend.test:3333",
+                     retryBackend: () => backendRetries++,
+-                    openBackendSources: () => undefined,
++                    openBackendSettings: () => undefined,
+                     error: 'This source could not be opened. Check its connection and retry.',
+                     retryError: () => foregroundRetries++,
+                     retryErrorLabel: 'Retry Home title',
+                     dismissError: () => undefined,
+-                    editSources: () => undefined,
++                    editPlaylist: () => undefined,
+                 }),
+                 root
+             );
+diff --git a/libs/tv/testing/grid-navigation.test.ts b/libs/tv/testing/grid-navigation.test.ts
+new file mode 100644
+index 0000000..734b57b
+--- /dev/null
++++ b/libs/tv/testing/grid-navigation.test.ts
+@@ -0,0 +1,179 @@
++import assert from 'node:assert/strict';
++import test, { type TestContext } from 'node:test';
++import { h, render } from 'preact';
++import { act } from 'preact/test-utils';
++import { installRemote, VirtualCollection } from '@iptvnator/tv/ui';
++import { browser } from './dom';
++
++const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
++const titles = (count: number) =>
++    Array.from({ length: count }, (_, n) => ({ id: `t${n}` }));
++
++/**
++ * The films page as it is laid out: filters on top, categories on the left,
++ * six posters a row. The last row is higher on the screen than the last
++ * categories, which is how Down used to change category.
++ */
++function films(t: TestContext) {
++    // Registered first, so that it runs while the page still exists.
++    let leave: () => unknown = () => undefined;
++    t.after(() => leave());
++    const dom = browser(t);
++    const { document } = dom.window;
++    document.body.innerHTML = `
++        <aside><button data-focus="nav:movies" aria-current="page"></button></aside>
++        <main>
++            <header class="page-header"><button data-focus="header"></button></header>
++            <div class="catalog-filters"><button data-focus="sort"></button></div>
++            <nav data-tv-current-first data-tv-column>
++                <button data-focus="category:0"></button>
++                <button data-focus="category:1" aria-current="true"></button>
++                <button data-focus="category:9"></button>
++            </nav>
++            <div class="catalog-results" data-tv-column></div>
++        </main>`;
++    const fixed: Record<string, number[]> = {
++        'nav:movies': [0, 300],
++        header: [1700, 0],
++        sort: [1200, 60],
++        'category:0': [120, 200],
++        'category:1': [120, 260],
++        'category:9': [120, 900],
++    };
++    const proto = dom.window.HTMLElement.prototype;
++    for (const name of ['offsetWidth', 'offsetHeight', 'clientHeight'])
++        Object.defineProperty(proto, name, { get: () => 60 });
++    proto.scrollIntoView = () => undefined;
++    proto.getBoundingClientRect = function (this: HTMLElement) {
++        const n = Number(this.dataset.virtualIndex);
++        const [x, y] =
++            this.dataset.virtualIndex === undefined
++                ? (fixed[this.dataset.focus ?? ''] ?? [0, 0])
++                : [500 + (n % 6) * 200, 200 + Math.floor(n / 6) * 100];
++        return new dom.window.DOMRect(x, y, 60, 60);
++    };
++    Object.assign(globalThis, {
++        innerWidth: 1920,
++        getComputedStyle: (element: Element) => ({
++            display: 'grid',
++            visibility: 'visible',
++            overflowX: 'visible',
++            overflowY: 'visible',
++            // jsdom lays nothing out: the six tracks a TV resolves.
++            gridTemplateColumns: Array(6).fill('60px').join(' '),
++            rowGap: '40px',
++            element,
++        }),
++        requestAnimationFrame: (run: () => void) => setTimeout(run, 0),
++        cancelAnimationFrame: clearTimeout,
++    });
++    const uninstall = installRemote(
++        () => undefined,
++        () => false,
++        () => undefined
++    );
++    const root = document.querySelector('.catalog-results') as HTMLElement;
++    const draw = (count: number, more: Record<string, unknown> = {}) =>
++        act(() =>
++            render(
++                h(VirtualCollection<{ id: string }>, {
++                    items: titles(count),
++                    render: (item) => h('button', { 'data-focus': item.id }),
++                    ...more,
++                }),
++                root
++            )
++        );
++    leave = async () => {
++        uninstall();
++        await act(() => render(null, root));
++    };
++    const active = () =>
++        (document.activeElement as HTMLElement).dataset.focus ?? '';
++    const focus = (key: string) =>
++        document.querySelector<HTMLElement>(`[data-focus="${key}"]`)!.focus();
++    const press = async (key: string, repeat = false, pause = 320) => {
++        await wait(pause);
++        await act(() => {
++            document.activeElement!.dispatchEvent(
++                new dom.window.KeyboardEvent('keydown', {
++                    key,
++                    repeat,
++                    bubbles: true,
++                    cancelable: true,
++                })
++            );
++        });
++        return active();
++    };
++    return { draw, press, focus, active, document };
++}
++
++test('the edges of the grid keep the viewer in it', async (t) => {
++    const { draw, press, focus } = films(t);
++    await draw(15);
++    focus('t5');
++    assert.equal(await press('ArrowRight'), 't5', 'end of a row');
++    focus('t14');
++    assert.equal(await press('ArrowRight'), 't14', 'last title');
++    assert.equal(await press('ArrowDown'), 't14', 'last row');
++    focus('t10');
++    assert.equal(await press('ArrowDown'), 't14', 'shorter last row');
++});
++
++test('Left goes to the open category, only with a press of its own', async (t) => {
++    const { draw, press, focus } = films(t);
++    await draw(15);
++    focus('t13');
++    assert.equal(await press('ArrowLeft'), 't12');
++    assert.equal(await press('ArrowLeft', true, 80), 't12', 'held');
++    assert.equal(await press('ArrowLeft', false, 80), 't12', 'hurried');
++    assert.equal(await press('ArrowLeft'), 'category:1');
++});
++
++test('a held Up stops at the first row; a new press reaches the filters', async (t) => {
++    const { draw, press, focus } = films(t);
++    await draw(15);
++    focus('t9');
++    assert.equal(await press('ArrowUp'), 't3');
++    assert.equal(await press('ArrowUp', true, 80), 't3');
++    assert.equal(await press('ArrowUp'), 'sort');
++});
++
++test('Up and Down in the categories never land on a poster', async (t) => {
++    const { draw, press, focus } = films(t);
++    await draw(15);
++    focus('category:1');
++    assert.equal(await press('ArrowDown'), 'category:9');
++    assert.equal(await press('ArrowDown'), 'category:9');
++});
++
++test('Down while the last page loads ends on the last title', async (t) => {
++    const { draw, press, focus, active } = films(t);
++    let asked = 0;
++    const loadMore = () => void asked++;
++    await draw(12, { more: true, loadMore });
++    focus('t10');
++    await press('ArrowDown');
++    assert.ok(asked);
++    await draw(12, { more: true, busy: true, loadMore });
++    assert.equal(active(), 't10');
++    await draw(14, { more: false, loadMore });
++    assert.equal(active(), 't13');
++});
++
++test('a title that leaves the list hands focus to its neighbour', async (t) => {
++    const { draw, focus, active } = films(t);
++    await draw(8);
++    focus('t7');
++    await draw(7);
++    assert.equal(active(), 't6');
++});
++
++test('an arrow finds the last control again when focus was lost', async (t) => {
++    const { draw, press, focus, document } = films(t);
++    await draw(15);
++    focus('category:9');
++    (document.activeElement as HTMLElement).blur();
++    assert.equal(await press('ArrowDown'), 'category:9');
++});
 diff --git a/libs/tv/testing/held-key.test.ts b/libs/tv/testing/held-key.test.ts
 new file mode 100644
 index 0000000..ad0bf54
@@ -12264,6 +14441,308 @@ index 0000000..ad0bf54
 +    const send = remote();
 +    send('keydown', 1000, 27, false);
 +    assert.equal(send('keydown', 1100, 27, false).repeat, false);
++});
+diff --git a/libs/tv/testing/playlists.test.ts b/libs/tv/testing/playlists.test.ts
+new file mode 100644
+index 0000000..a3a8ec4
+--- /dev/null
++++ b/libs/tv/testing/playlists.test.ts
+@@ -0,0 +1,296 @@
++import assert from 'node:assert/strict';
++import test, { type TestContext } from 'node:test';
++import { h, render } from 'preact';
++import { useReducer } from 'preact/hooks';
++import { act } from 'preact/test-utils';
++import {
++    createSourceEditor,
++    Playlists,
++    updateLists,
++    type TvModel,
++} from '@iptvnator/tv/feature';
++import type { ProviderClient, Source, UserData } from '@iptvnator/tv/util';
++import { browser } from './dom';
++
++const source = (id: string, more: Partial<Source> = {}): Source => ({
++    id,
++    name: `Playlist ${id}`,
++    provider: 'xtream',
++    url: `http://${id}.example:80`,
++    username: 'demo',
++    password: `secret-${id}`,
++    hidden: { live: ['7'] } as Source['hidden'],
++    ...more,
++});
++
++function page(t: TestContext, sources: Source[]) {
++    const dom = browser(t);
++    const { document } = dom.window;
++    const proto = dom.window.HTMLElement.prototype;
++    for (const name of ['offsetWidth', 'offsetHeight'])
++        Object.defineProperty(proto, name, { get: () => 60 });
++    Object.assign(globalThis, {
++        requestAnimationFrame: (run: () => void) => setTimeout(run, 0),
++        FormData: dom.window.FormData,
++    });
++    const calls: string[] = [];
++    let redraw: (value: unknown) => void = () => undefined;
++    const data = { sources, activeId: sources[0]?.id ?? '' };
++    const tv = {
++        data,
++        companion: { link: undefined },
++        backend: { url: '', withoutServer: 'direct' },
++        providerFailed: false,
++        guideClient: undefined as ProviderClient | undefined,
++        switchSource: async (id: string) => {
++            calls.push(`use ${id}`);
++            data.activeId = id;
++            redraw(0);
++            return true;
++        },
++        saveSource: async (next: Source) => {
++            calls.push(`save ${next.id}`);
++            const known = data.sources.some(({ id }) => id === next.id);
++            data.sources = known
++                ? data.sources.map((s) => (s.id === next.id ? next : s))
++                : [...data.sources, next];
++            redraw(0);
++            return true;
++        },
++        removeSource: async (id: string) => {
++            calls.push(`remove ${id}`);
++            data.sources = data.sources.filter((s) => s.id !== id);
++            if (data.activeId === id) data.activeId = data.sources[0]?.id ?? '';
++            redraw(0);
++        },
++        setError: (text: string) => calls.push(text),
++        retryConnection: () => undefined,
++    };
++    function App() {
++        [, redraw] = useReducer<number, unknown>((n) => n + 1, 0);
++        return h(Playlists, { tv: tv as unknown as TvModel });
++    }
++    const root = document.createElement('div');
++    document.body.append(root);
++    const settle = () => act(() => new Promise((done) => setTimeout(done, 20)));
++    t.after(() => act(() => render(null, root)));
++    const button = (text: string) => {
++        const found = Array.from(
++            (
++                document.querySelector('[data-tv-modal]') ?? document
++            ).querySelectorAll('button')
++        ).find((b) => b.textContent?.startsWith(text));
++        assert.ok(found, `no button ${text}`);
++        return found;
++    };
++    return {
++        tv,
++        calls,
++        document,
++        settle,
++        start: async () => {
++            await act(() => render(h(App, {}), root));
++            await settle();
++        },
++        click: async (text: string) => {
++            await act(() => button(text).click());
++            await settle();
++        },
++        field: (name: string) =>
++            document.querySelector<HTMLInputElement>(`[name="${name}"]`)!,
++        submit: async () => {
++            await act(() => {
++                document.querySelector('form')!.dispatchEvent(
++                    new dom.window.Event('submit', {
++                        bubbles: true,
++                        cancelable: true,
++                    })
++                );
++            });
++            await settle();
++        },
++        focus: () =>
++            (document.activeElement as HTMLElement).dataset.focus ??
++            document.activeElement?.textContent,
++    };
++}
++
++test('the list marks the one in use; using another keeps the place', async (t) => {
++    const p = page(t, [source('a'), source('b')]);
++    await p.start();
++    const current = () =>
++        p.document
++            .querySelector('.playlist-row[aria-current="true"]')
++            ?.getAttribute('data-focus');
++    assert.equal(current(), 'playlist:a');
++    await p.click('Playlist b');
++    await p.click('Use this playlist');
++    assert.deepEqual(p.calls, ['use b']);
++    assert.equal(current(), 'playlist:b');
++    assert.equal(p.focus(), 'playlist:b');
++});
++
++test('editing never shows the password, and an empty one keeps it', async (t) => {
++    const p = page(t, [source('a'), source('b')]);
++    await p.start();
++    await p.click('Playlist b');
++    await p.click('Edit');
++    assert.equal(p.focus(), 'playlist:name');
++    assert.equal(p.field('password').value, '');
++    assert.ok(!p.document.body.innerHTML.includes('secret-b'));
++    p.field('name').value = 'Salon';
++    await p.submit();
++    const [, saved] = p.tv.data.sources;
++    assert.equal(saved.name, 'Salon');
++    assert.equal(saved.password, 'secret-b');
++    assert.deepEqual(saved.hidden, { live: ['7'] });
++    assert.equal(p.tv.data.activeId, 'a', 'the one in use stays');
++    assert.equal(p.focus(), 'playlist:b');
++
++    await p.click('Salon');
++    await p.click('Edit');
++    p.field('password').value = 'new';
++    await p.submit();
++    assert.equal(p.tv.data.sources[1].password, 'new');
++});
++
++test('an M3U address with a login in it is not shown again', async (t) => {
++    const url = 'http://m3u.example/get.php?username=u&password=hidden-one';
++    const p = page(t, [source('a', { provider: 'm3u', url })]);
++    await p.start();
++    await p.click('Playlist a');
++    await p.click('Edit');
++    assert.ok(!p.document.body.innerHTML.includes('hidden-one'));
++    await p.submit();
++    assert.equal(p.tv.data.sources[0].url, url);
++});
++
++test('removing asks first, on Cancel, and goes on to the next one', async (t) => {
++    const p = page(t, [source('a'), source('b')]);
++    await p.start();
++    await p.click('Playlist a');
++    await p.click('Remove');
++    const dialog = p.document.querySelector('[data-tv-modal]')!;
++    assert.match(dialog.getAttribute('aria-label')!, /Playlist a/);
++    assert.equal(p.focus(), 'Cancel');
++    await p.click('Cancel');
++    assert.deepEqual(p.calls, []);
++    assert.equal(p.focus(), 'playlist:a');
++    await p.click('Playlist a');
++    await p.click('Remove');
++    await p.click('Remove this playlist');
++    assert.deepEqual(p.calls, ['remove a']);
++    assert.equal(p.focus(), 'playlist:b');
++    await p.click('Playlist b');
++    await p.click('Remove');
++    await p.click('Remove this playlist');
++    assert.equal(p.focus(), 'playlist:type-xtream', 'nothing left: add one');
++});
++
++test('adding opens the form and ends on the new playlist', async (t) => {
++    const p = page(t, [source('a')]);
++    await p.start();
++    await p.click('Add a playlist');
++    assert.equal(p.focus(), 'playlist:type-xtream');
++    p.field('name').value = 'Neuve';
++    p.field('url').value = 'http://new.example';
++    p.field('username').value = 'demo';
++    p.field('password').value = 'demo';
++    await p.submit();
++    const added = p.tv.data.sources[1];
++    assert.equal(added.name, 'Neuve');
++    assert.equal(p.focus(), `playlist:${added.id}`);
++});
++
++test('without a subscription the form is there at once', async (t) => {
++    const p = page(t, []);
++    await p.start();
++    assert.ok(p.field('url'));
++    assert.ok(p.document.querySelector('[data-focus="playlist:demo"]'));
++});
++
++test('Update now downloads every list again, also one only read from the TV', async () => {
++    const saved: Record<string, number> = {};
++    const calls: string[] = [];
++    const client = {
++        capabilities: { series: true },
++        sync: (kind: string) =>
++            saved[kind]
++                ? { savedAt: saved[kind], state: 'current' }
++                : undefined,
++        update: async (kind: string) => {
++            calls.push(kind);
++            // The movies were stored: the first call only reads them.
++            const read = kind === 'movie' && !saved.movie;
++            saved[kind] = read ? 1 : Date.now() + 1;
++            return true;
++        },
++    } as unknown as ProviderClient;
++    assert.equal(await updateLists(client), '');
++    assert.deepEqual(calls, ['live', 'movie', 'movie', 'series']);
++});
++
++/** The editor on data of its own, noting what it does to the rest of the app. */
++function editor(sources: Source[], activeId: string) {
++    let data = {
++        sources,
++        activeId,
++        favorites: [],
++        history: [],
++        positions: {},
++    } as unknown as UserData;
++    const calls: string[] = [];
++    const note = (name: string) => () => void calls.push(name);
++    return {
++        calls,
++        data: () => data,
++        tools: () =>
++            createSourceEditor({
++                data,
++                backend: {
++                    connect: async () => true,
++                    forget: async () => true,
++                },
++                update: async (change) => {
++                    data = change(data);
++                },
++                stop: note('stop'),
++                clearError: () => undefined,
++                setError: note('error'),
++                reconnect: note('reconnect'),
++                started: note('started'),
++            }),
++    };
++}
++
++test('a removed playlist in use hands over to its neighbour', async () => {
++    const e = editor([source('a'), source('b'), source('c')], 'b');
++    await e.tools().removeSource('a');
++    assert.equal(e.data().activeId, 'b');
++    assert.deepEqual(e.calls, []);
++    await e.tools().removeSource('b');
++    assert.equal(e.data().activeId, 'c');
++    assert.deepEqual(e.calls, ['stop']);
++    await e.tools().removeSource('c');
++    assert.equal(e.data().activeId, '');
++});
++
++test('a changed playlist keeps its place and the one in use', async () => {
++    const e = editor([source('a'), source('b')], 'b');
++    await e.tools().saveSource(source('a', { name: 'Salon' }), '');
++    assert.deepEqual(
++        e.data().sources.map(({ name }) => name),
++        ['Salon', 'Playlist b']
++    );
++    assert.equal(e.data().activeId, 'b');
++    assert.deepEqual(e.calls, [], 'the one in use is not interrupted');
++    await e.tools().saveSource(source('new'), '');
++    assert.equal(e.data().activeId, 'new');
++    assert.deepEqual(e.calls, ['reconnect']);
++});
++
++test('the very first playlist leads home', async () => {
++    const e = editor([], '');
++    await e.tools().saveSource(source('a'), '');
++    assert.deepEqual(e.calls, ['reconnect', 'started']);
 +});
 diff --git a/libs/tv/testing/poster-lookup.test.ts b/libs/tv/testing/poster-lookup.test.ts
 new file mode 100644
@@ -12797,7 +15276,7 @@ index 470c333..580a56a 100644
                          alt=""
                          onError={(e) => {
 diff --git a/libs/tv/ui/src/focus.ts b/libs/tv/ui/src/focus.ts
-index a31b876..3b1e364 100644
+index a31b876..4c661bd 100644
 --- a/libs/tv/ui/src/focus.ts
 +++ b/libs/tv/ui/src/focus.ts
 @@ -19,6 +19,12 @@ export function editingText(target: Element | null): boolean {
@@ -12813,7 +15292,7 @@ index a31b876..3b1e364 100644
  /** The element is a textarea accepting input right now (not read-only). */
  export function editingTextarea(target: Element | null): boolean {
      return (
-@@ -94,12 +100,66 @@ export function restoreFocus(
+@@ -94,13 +100,82 @@ export function restoreFocus(
          }
      });
  }
@@ -12837,6 +15316,14 @@ index a31b876..3b1e364 100644
 +export function restRail(rest: boolean) {
 +    document.documentElement.classList.toggle('tv-rail-rest', rest);
 +}
++
++/** Columns side by side: Up and Down never go from one to the other. */
++const column = (element: Element) => element.closest('[data-tv-column]');
++/** What a held or hurried arrow does not leave. */
++const zone = (element: Element) =>
++    element.closest('[data-tv-column],.virtual-collection');
++/** Two presses closer than this are one movement, not a decision to leave. */
++const HURRIED_MS = 300;
 +
  export function installRemote(
      back: () => void,
@@ -12878,9 +15365,17 @@ index a31b876..3b1e364 100644
 +        }, 80);
 +    };
      let lastMove = 0;
++    let arrow = { key: '', at: 0, hurried: false };
++    /** The last control used, in case the one in focus goes away. */
++    let known = '';
++    const remember = (event: FocusEvent) => {
++        const { dataset } = event.target as HTMLElement;
++        if (dataset?.focus) known = dataset.focus;
++    };
      let spaceHandled = false;
      const handler = (event: KeyboardEvent) => {
-@@ -115,6 +175,7 @@ export function installRemote(
+         const code = event.keyCode;
+@@ -115,6 +190,7 @@ export function installRemote(
              )[code] ?? event.key;
          if (isBackKey(event) && !backspaceEdits(event)) {
              event.preventDefault();
@@ -12888,7 +15383,7 @@ index a31b876..3b1e364 100644
              back();
              return;
          }
-@@ -141,7 +202,9 @@ export function installRemote(
+@@ -141,7 +217,9 @@ export function installRemote(
          // Selects own vertical choice changes and leave horizontally.
          if (
              editingTextarea(from) ||
@@ -12899,7 +15394,7 @@ index a31b876..3b1e364 100644
              (!horizontal && from?.matches('select'))
          )
              return;
-@@ -157,28 +220,67 @@ export function installRemote(
+@@ -157,30 +235,82 @@ export function installRemote(
              const target = items[index + (direction === 'ArrowRight' ? 1 : -1)];
              target?.focus();
              target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -12934,10 +15429,15 @@ index a31b876..3b1e364 100644
          if (!from || from === document.body || !from.offsetWidth) {
 -            candidates[0]?.focus();
 +            // A control that went away leaves focus nowhere: stay in the page.
-+            (direction === 'ArrowLeft'
-+                ? candidates[0]
-+                : (inPage[0] ?? candidates[0])
-+            )?.focus();
++            const target =
++                candidates.find((e) => known && e.dataset.focus === known) ??
++                (direction === 'ArrowLeft'
++                    ? candidates[0]
++                    : (firstInPage(inPage, true) ??
++                      inPage[0] ??
++                      candidates[0]));
++            target?.focus();
++            target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 +            return;
 +        }
 +        if (rail && direction === 'ArrowLeft') return;
@@ -12973,17 +15473,31 @@ index a31b876..3b1e364 100644
 +                : undefined;
          const sign = /Left|Up/.test(direction) ? -1 : 1;
 +        const leaving = direction === 'ArrowLeft' && !!from.closest('main');
++        // Right goes on along the line; the header is reached with Up.
++        const along =
++            direction === 'ArrowRight' &&
++            !!from.closest('main') &&
++            !from.closest('.page-header');
++        const own = column(from);
          let score = Infinity;
          let target: HTMLElement | undefined;
++        let inLine = Infinity;
++        let ahead: HTMLElement | undefined;
          for (const element of candidates) {
-@@ -188,12 +290,44 @@ export function installRemote(
+             const r = element.getBoundingClientRect();
+             const x = r.left + r.width / 2 - rect.left - rect.width / 2;
+@@ -188,11 +318,68 @@ export function installRemote(
              const primary = horizontal ? x : y;
              const secondary = horizontal ? y : x;
              if (primary * sign <= 3) continue;
+-            const distance = Math.abs(primary) + Math.abs(secondary) * 3;
 +            // Right leaves a list for what it lists, not for the page's header.
 +            if (beside && !beside.contains(element)) continue;
 +            // Up and Down stay in the rail, or in the page.
 +            if (!horizontal && element.closest('aside') !== rail) continue;
++            const other = own && !horizontal ? column(element) : null;
++            if (other && other !== own) continue;
++            if (along && element.closest('.page-header')) continue;
 +            // Left keeps to its line or goes to the list beside, then to the
 +            // rail: never to another row of the page.
 +            if (
@@ -12992,12 +15506,34 @@ index a31b876..3b1e364 100644
 +                (r.bottom <= rect.top || r.top >= rect.bottom)
 +            )
 +                continue;
-             const distance = Math.abs(primary) + Math.abs(secondary) * 3;
++            // The rail comes last, even when its entry is closer than the list.
++            const distance =
++                Math.abs(primary) +
++                Math.abs(secondary) * 3 +
++                (leaving && element.closest('aside') ? 1e6 : 0);
              if (distance < score) {
                  score = distance;
                  target = element;
              }
-         }
++            if (
++                along &&
++                distance < inLine &&
++                r.bottom > rect.top &&
++                r.top < rect.bottom
++            ) {
++                inLine = distance;
++                ahead = element;
++            }
++        }
++        target = ahead ?? target;
++        // Leaving a list takes a press of its own, not a held or hurried one.
++        if (
++            target &&
++            (event.repeat || arrow.hurried) &&
++            zone(from) &&
++            zone(target) !== zone(from)
++        )
++            return;
 +        const list = target?.closest('[data-tv-current-first]');
 +        // Come back to the chosen entry, not to the one at the same height.
 +        if (list && !list.contains(from))
@@ -13017,11 +15553,10 @@ index a31b876..3b1e364 100644
 +                    ) ?? target;
 +            }
 +            restRail(false);
-+        }
+         }
          target?.focus();
          target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-     };
-@@ -206,6 +340,7 @@ export function installRemote(
+@@ -206,6 +393,7 @@ export function installRemote(
      // Capture phase: grids, rails and the guide stop arrow keys they handle,
      // and pointer mode must end for those too.
      const captureRemote = (event: KeyboardEvent) => {
@@ -13029,14 +15564,35 @@ index a31b876..3b1e364 100644
          // A held Back must not cascade into the next screen or dismiss the
          // next overlay. Directional holds and editing Backspace remain native.
          if (event.repeat && isBackKey(event) && !backspaceEdits(event)) {
-@@ -221,6 +356,7 @@ export function installRemote(
+@@ -214,16 +402,27 @@ export function installRemote(
+             return;
+         }
+         const code = event.keyCode;
+-        if ((code >= 37 && code <= 40) || event.key.startsWith('Arrow'))
++        if ((code >= 37 && code <= 40) || event.key.startsWith('Arrow')) {
+             setPointerMode(false);
++            const key = code >= 37 && code <= 40 ? String(code) : event.key;
++            const at = Date.now();
++            arrow = {
++                key,
++                at,
++                hurried: arrow.key === key && at - arrow.at < HURRIED_MS,
++            };
++        }
+     };
+     document.addEventListener('keydown', captureRemote, true);
      document.addEventListener('keydown', handler);
      document.addEventListener('keyup', keyup);
++    document.addEventListener('focusin', remember);
      return () => {
 +        clearInterval(entering);
          document.removeEventListener('keydown', captureRemote, true);
          document.removeEventListener('keydown', handler);
          document.removeEventListener('keyup', keyup);
++        document.removeEventListener('focusin', remember);
+     };
+ }
+ 
 diff --git a/libs/tv/ui/src/hero.tsx b/libs/tv/ui/src/hero.tsx
 index 331add2..75938a2 100644
 --- a/libs/tv/ui/src/hero.tsx
@@ -13173,6 +15729,100 @@ index 0000000..c86a828
 +        }
 +    };
 +}
+diff --git a/libs/tv/ui/src/virtual-collection.tsx b/libs/tv/ui/src/virtual-collection.tsx
+index ccacae9..064a630 100644
+--- a/libs/tv/ui/src/virtual-collection.tsx
++++ b/libs/tv/ui/src/virtual-collection.tsx
+@@ -57,7 +57,11 @@ export function VirtualCollection<T extends { id: string }>({
+     const reflowScroll = useRef<{ root: HTMLElement; top: number }>();
+     const latest = useRef({ items, more, busy, error, loadMore, windowed });
+     latest.current = { items, more, busy, error, loadMore, windowed };
++    /** The item in focus here, to stay near it if it leaves the list. */
++    const held = useRef<{ id: string; index: number }>();
+     const rows = layout === 'channels' ? 20 : 10;
++    /** A plain grid: its edges stop the arrows that would leave sideways or down. */
++    const bounded = layout === 'posters' || layout === 'stations';
+     // A shorter list, such as the first page of a replaced one, still renders
+     // rows: measuring the window needs a rendered item.
+     const row = Math.min(
+@@ -151,6 +155,11 @@ export function VirtualCollection<T extends { id: string }>({
+         };
+         update.current = schedule;
+         const cancelPendingFocus = (event: FocusEvent) => {
++            const target = event.target as HTMLElement;
++            const at = element.contains(target) ? itemIndex(target) : undefined;
++            const item =
++                at === undefined ? undefined : latest.current.items[Number(at)];
++            held.current = item && { id: item.id, index: Number(at) };
+             if (pending.current && event.target !== pending.current.origin)
+                 pending.current = undefined;
+         };
+@@ -181,6 +190,31 @@ export function VirtualCollection<T extends { id: string }>({
+                 row: windowRow(move.index, w.columns),
+             }));
+             pending.current = undefined;
++        } else if (move && error) pending.current = undefined;
++        else if (move && !busy && more) loadMore();
++        else if (move && !busy) {
++            // The list ended before that row: its last title is the nearest.
++            pending.current = undefined;
++            const last = items.length - 1;
++            if (last > Number(itemIndex(move.origin)))
++                focusAfterRender.current = last;
++        }
++        const lost = held.current;
++        if (
++            lost &&
++            items.length &&
++            focusAfterRender.current === undefined &&
++            document.activeElement === document.body &&
++            outer.current?.offsetWidth
++        ) {
++            // The title in focus was removed: the same one elsewhere, or its
++            // neighbour, but never nowhere.
++            const same = items.findIndex((item) => item.id === lost.id);
++            const next =
++                same >= 0 ? same : Math.min(lost.index, items.length - 1);
++            focusAfterRender.current = next;
++            if (next < start || next >= end)
++                setWindow((w) => ({ ...w, row: windowRow(next, w.columns) }));
+         }
+         const index = focusAfterRender.current;
+         const target =
+@@ -225,6 +259,10 @@ export function VirtualCollection<T extends { id: string }>({
+                         event.stopPropagation();
+                         destination.focus();
+                         destination.scrollIntoView({ block: 'nearest' });
++                    } else if (right && bounded) {
++                        // The end of the row is the end: no other row, no header.
++                        event.preventDefault();
++                        event.stopPropagation();
+                     }
+                 }
+                 if ((down || up) && entryIndex) {
+@@ -253,6 +291,22 @@ export function VirtualCollection<T extends { id: string }>({
+                         event.stopPropagation();
+                         pending.current = { index: next, origin: target };
+                         if (!busy) loadMore();
++                    } else if (down && bounded && !error) {
++                        // A shorter last row: its last title, then stay.
++                        event.preventDefault();
++                        event.stopPropagation();
++                        const last = items.length - 1;
++                        const { columns } = windowed;
++                        if (
++                            Math.floor(Number(entryIndex) / columns) <
++                            Math.floor(last / columns)
++                        ) {
++                            focusAfterRender.current = last;
++                            setWindow((w) => ({
++                                ...w,
++                                row: windowRow(last, w.columns),
++                            }));
++                        }
+                     }
+                 }
+             }}
 diff --git a/libs/tv/util/src/back-presses.ts b/libs/tv/util/src/back-presses.ts
 new file mode 100644
 index 0000000..39b430c

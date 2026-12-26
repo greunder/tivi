@@ -50,7 +50,7 @@ input[type=checkbox].pick:indeterminate::after{display:block;top:7px;left:3px;wi
 .all{display:flex;align-items:center;gap:12px;cursor:pointer}.all span{margin:0;color:var(--text)}
 .bar strong{flex:1;min-width:150px;font-weight:600}
 .notice{min-height:24px;margin:10px 0 0}.notice.bad{color:var(--bad)}.notice.good{color:var(--good)}
-.pair{border-color:var(--accent)}.code{font-size:40px;font-weight:700;letter-spacing:.2em}
+.pair{border-color:var(--accent)}input.code{width:min(100%,8em);text-align:center}.code{font-size:40px;font-weight:700;letter-spacing:.2em}
 [hidden]{display:none!important}
 @media(max-width:600px){.bar{position:static}.titles{padding-left:0}}
 </style>
@@ -67,8 +67,9 @@ input[type=checkbox].pick:indeterminate::after{display:block;top:7px;left:3px;wi
 <script>
 'use strict';
 const stored = () => { try { return sessionStorage.getItem('key') || ''; } catch { return ''; } };
-const key = location.hash.slice(1) || stored();
-try { sessionStorage.setItem('key', key); } catch {}
+let key = location.hash.slice(1) || stored();
+const keep = () => { try { sessionStorage.setItem('key', key); } catch {} };
+keep();
 history.replaceState(null, '', location.pathname);
 
 /** Text is only ever set as text: names come from providers. */
@@ -88,8 +89,41 @@ async function api(name, sent = {}) {
     reply = await fetch(`/api/${name}`, {method: 'POST', headers: {'x-key': key, 'content-type': 'application/json'}, body: JSON.stringify(sent)});
   } catch { throw new Error('La passerelle ne répond plus. Est-elle encore ouverte sur l’ordinateur ?'); }
   const value = await reply.json();
+  if (reply.status === 401) askCode();
   if (!reply.ok) throw new Error(value.error);
   return value;
+}
+/** Opened by its address alone: a code shown on the paired TV lets it in. */
+let asking = false;
+function askCode() {
+  if (asking) return;
+  asking = true;
+  key = ''; keep();
+  const said = notice();
+  const code = el('input', {type: 'text', inputMode: 'numeric', autocomplete: 'one-time-code', maxLength: 7, required: true, className: 'code', 'aria-label': 'Code affiché sur la télé'});
+  const send = el('button', {className: 'main', type: 'submit'}, 'Ouvrir');
+  const form = el('form', {className: 'row', onsubmit: event => {
+    event.preventDefault();
+    act(send, said, async () => {
+      let reply;
+      try { reply = await fetch('/open', {method: 'POST', headers: {'x-code': code.value.replace(/\D/g, '')}}); }
+      catch { throw new Error('La passerelle ne répond plus. Est-elle encore ouverte sur l’ordinateur ?'); }
+      const value = await reply.json();
+      if (!reply.ok) { code.select(); throw new Error(value.error); }
+      key = value.key; keep(); asking = false;
+      // The field in use would keep the page from being drawn.
+      state = undefined; code.blur();
+      document.getElementById('tabs').hidden = false;
+      refresh();
+    });
+  }}, code, send);
+  document.getElementById('link').textContent = '';
+  document.getElementById('tabs').hidden = true;
+  document.getElementById('pairing').replaceChildren();
+  view.replaceChildren(el('section', {}, el('h2', {}, 'Entrez le code affiché sur la télé'),
+    el('p', {className: 'soft'}, 'Dans tivi, ouvrez Réglages, Passerelle web, puis « Afficher le code ».'), form, said,
+    el('p', {className: 'soft small'}, 'Pas encore de télé associée ? Ouvrez cette page depuis l’ordinateur, avec « Passerelle tivi ».')));
+  code.focus();
 }
 const TABS = {sources: 'Playlists', categories: 'Chaînes et catégories', tmdb: 'TMDB', preferences: 'Réglages de la télé', tvs: 'Télés'};
 let tab = 'sources';
@@ -400,6 +434,8 @@ views.tvs = () => {
 };
 
 async function refresh() {
+  if (!key) askCode();
+  if (asking) return;
   try {
     const next = await api('state');
     const changed = !state || (next.revision !== state.revision) || next.tvs.length !== state.tvs.length;
@@ -408,6 +444,7 @@ async function refresh() {
     const busy = !!view.querySelector('.pick:checked') || view.contains(document.activeElement) && document.activeElement !== document.body;
     if (changed && !busy) show(); else showTop();
   } catch (error) {
+    if (asking) return;
     const link = document.getElementById('link'); link.textContent = error.message; link.style.color = 'var(--bad)';
   }
   setTimeout(refresh, 3000);

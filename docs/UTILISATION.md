@@ -8,18 +8,33 @@ Deux façons :
 
 - **Depuis la passerelle**, conseillé : vous collez le message de votre fournisseur au lieu de tout taper à la
   télécommande. Voyez [plus bas](#la-passerelle-web).
-- **Sur la télé** : dans le menu de gauche, choisissez **+**, puis le type (Xtream, Stalker ou M3U). Remplissez les
+- **Sur la télé** : ouvrez **Réglages > Playlists > Ajouter une playlist**, puis choisissez le type (Xtream, Stalker ou M3U). Remplissez les
   champs et validez par **Enregistrer et se connecter**.
+
+Au premier lancement, tivi ouvre directement cette rubrique.
+
+## Gérer vos playlists
+
+Tout se passe dans **Réglages > Playlists**. La playlist en cours est marquée. OK sur une playlist propose :
+
+- **Utiliser cette playlist** ;
+- **Mettre à jour maintenant**, avec la date de la dernière mise à jour ;
+- **Modifier** : le mot de passe n'est pas affiché. Laissez le champ vide pour garder l'ancien ;
+- **Supprimer** : une confirmation est demandée. Les identifiants, favoris, historique et positions de lecture de cette
+  playlist sont effacés de la télé, et la playlist est aussi retirée de la passerelle associée.
 
 ## Le menu
 
-De haut en bas : accueil, TV en direct, films, séries, favoris, historique, recherche, puis sources et réglages.
+De haut en bas : accueil, TV en direct, films, séries, favoris, historique, recherche, puis réglages.
 La recherche porte à la fois sur les chaînes, les films et les séries.
 
 Haut et bas parcourent le menu, **droite** ouvre la rubrique et y entre, **gauche** revient au menu. Sur l'accueil,
 **Retour** remonte au début de la page.
 
-Pas encore de playlist ? Dans **Sources**, **Essayer la démonstration** ajoute quelques films libres de droits.
+Dans les films et les séries, les flèches restent dans la grille. **Gauche**, depuis le premier titre d'une rangée, va aux
+catégories ; **droite** revient au titre quitté. Une touche maintenue s'arrête au bord.
+
+Pas encore de playlist ? Dans **Réglages > Playlists**, **Essayer la démonstration** ajoute quelques films libres de droits.
 
 ## La télécommande
 
@@ -27,13 +42,16 @@ Pas encore de playlist ? Dans **Sources**, **Essayer la démonstration** ajoute 
 |---|---|---|
 | Liste des chaînes | OK | regarder |
 | Liste des chaînes | **OK maintenu** | favoris, programmes et replay, retirer de la liste |
+| Liste des chaînes | Droite | bouton **Guide TV** ; gauche ramène à la même chaîne |
 | Liste des catégories | **OK maintenu** | retirer la catégorie |
 | Menus, une chaîne en fond | **Retour deux fois, vite** | revenir au plein écran |
 | Guide TV | Gauche | remonter dans les programmes passés |
 | Guide TV, programme marqué ↺ | OK | le revoir |
 | Film ou épisode | Gauche / Droite | reculer ou avancer |
-| Film ou épisode | OK | pause et lecture |
-| Film ou épisode | Haut | rejoindre les boutons |
+| Lecteur | Lecture / Pause | pause et lecture |
+| Lecteur, commandes cachées | OK | afficher les commandes, sans pause |
+| Lecteur, bouton pause choisi | OK | pause et lecture |
+| Film ou épisode | Haut / Bas | rejoindre les boutons |
 
 ## Pendant un film ou un épisode
 
@@ -74,6 +92,16 @@ Laissez la fenêtre du terminal ouverte tant que vous l'utilisez.
 Ce qui est déjà sur la télé arrive dans la page, puis chaque changement passe dans les deux sens. Si la télé ne trouve
 pas la passerelle, saisissez l'adresse de l'ordinateur : elle est affichée dans la fenêtre du terminal.
 
+### L'ouvrir depuis un téléphone ou un autre ordinateur
+
+1. Sur la télé, ouvrez **Réglages > Passerelle web**. L'adresse à ouvrir y est écrite en grand.
+2. Ouvrez-la dans le navigateur du téléphone, sur le même Wi-Fi.
+3. Sur la télé, choisissez **Afficher le code** et tapez ce code sur la page. Il marche dix minutes ; après cinq
+   erreurs, demandez-en un nouveau.
+
+Si l'ordinateur change d'adresse, la télé le retrouve seule au bout de quelques minutes, ou tout de suite avec
+**Synchroniser maintenant**.
+
 ### Les onglets
 
 - **Playlists** : collez le message de votre fournisseur, les champs se remplissent seuls. **Tester**, puis
@@ -92,7 +120,8 @@ elle garde les derniers réglages reçus.
 
 Vos identifiants restent sur la télé et sur votre ordinateur, dans `~/.tivi/passerelle.json`. La télé
 et la passerelle chiffrent leurs échanges. La page ouverte depuis un téléphone, elle, n'est pas chiffrée : ne l'utilisez
-pas sur un Wi-Fi public. L'adresse complète de la page contient une clé d'accès, ne la partagez pas. Voyez aussi la
+pas sur un Wi-Fi public. L'adresse affichée dans le terminal contient une clé d'accès, ne la partagez pas ; celle affichée sur la télé n'en contient
+pas et ne suffit pas pour entrer. Voyez aussi la
 [politique de confidentialité](../CONFIDENTIALITE.md).
 
 ## Bon à savoir

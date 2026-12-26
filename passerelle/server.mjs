@@ -1,6 +1,11 @@
 // Passerelle web de tivi : node passerelle/server.mjs
 import {spawn} from 'node:child_process';
-import {createHash, randomBytes, timingSafeEqual} from 'node:crypto';
+import {
+  createHash,
+  randomBytes,
+  randomInt,
+  timingSafeEqual,
+} from 'node:crypto';
 import {
   chmodSync,
   mkdirSync,
@@ -28,6 +33,9 @@ const FILE =
   process.env.TIVI_DATA || join(homedir(), '.tivi', 'passerelle.json');
 const PAGE = readFileSync(new URL('page.html', import.meta.url));
 const PAIRING_MS = 5 * 60 * 1000;
+/** A code shown on a paired TV opens the page this long. */
+const OPENING_MS = 10 * 60 * 1000;
+const OPENING_TRIES = 5;
 
 const secret = () => randomBytes(24).toString('base64url');
 const hash = (value) =>
@@ -81,11 +89,50 @@ const seen = new Map();
 const session = secret();
 const counted = new Map();
 
-const lan = () =>
-  Object.values(networkInterfaces())
+/** The address at home, before those of a VPN or of virtual machines. */
+const lan = () => {
+  const addresses = Object.values(networkInterfaces())
     .flat()
-    .find((entry) => entry.family === 'IPv4' && !entry.internal)?.address ??
-  '127.0.0.1';
+    .filter((entry) => entry.family === 'IPv4' && !entry.internal)
+    .map(({address}) => address);
+  return (
+    addresses.find((address) => address.startsWith('192.168.')) ??
+    addresses.find((address) =>
+      /^(10|172\.(1[6-9]|2\d|3[01]))\./.test(address),
+    ) ??
+    addresses[0] ??
+    '127.0.0.1'
+  );
+};
+
+/** The one code that opens the page now; kept in memory only. */
+let opening;
+/** Only a paired TV gets one, in a sealed answer. */
+function openingCode() {
+  opening = {
+    code: String(randomInt(1e6)).padStart(6, '0'),
+    until: Date.now() + OPENING_MS,
+    tries: OPENING_TRIES,
+  };
+  return {code: opening.code, lasts: OPENING_MS};
+}
+/** The page's key for the right code. A few wrong ones end the code. */
+function openWith(code) {
+  if (!opening || Date.now() > opening.until) {
+    opening = undefined;
+    throw new Refusal(
+      403,
+      'Ce code n’est plus valable. Affichez-en un nouveau sur la télé.',
+    );
+  }
+  if (!equal(String(code).replace(/\s/g, ''), opening.code)) {
+    if (--opening.tries <= 0) {
+      opening = undefined;
+    }
+    throw new Refusal(403, 'Ce n’est pas le code affiché sur la télé.');
+  }
+  return {key: state.key};
+}
 
 class Refusal extends Error {
   constructor(status, message) {
@@ -182,7 +229,13 @@ async function forTv(path, request) {
     if (next.revision !== state.revision) {
       save(next);
     }
-    return {session, ...seal(tv.key, `gateway ${about}`, answer)};
+    return {
+      session,
+      ...seal(tv.key, `gateway ${about}`, {
+        ...answer,
+        ...(message.open ? {page: openingCode()} : {}),
+      }),
+    };
   }
   throw new Refusal(404, 'Introuvable.');
 }
@@ -349,6 +402,9 @@ const server = http.createServer(async (request, response) => {
             "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         })
         .end(PAGE);
+    } else if (path === '/open' && request.method === 'POST') {
+      // Other websites cannot send this header.
+      send(200, openWith(request.headers['x-code'] ?? ''));
     } else if (path.startsWith('/api/') && request.method === 'POST') {
       // Other websites cannot send this header, nor know the key.
       if (!equal(request.headers['x-key'] ?? '', state.key)) {

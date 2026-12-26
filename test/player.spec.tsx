@@ -65,6 +65,32 @@ test('answers the remote once per press', async () => {
   expect(last().paused).toBe(true);
 });
 
+test('OK shows hidden controls without pausing, then presses the button', async () => {
+  jest.useFakeTimers({doNotFake: ['Date']});
+  try {
+    render(<App />);
+    await play(1);
+    act(() => last().emit('playing'));
+    await act(async () => jest.advanceTimersByTime(4100));
+    expect(screen.queryByTestId('player-button')).toBeNull();
+    await key(1, 13);
+    // The same press, delivered twice.
+    now += 200;
+    fireEvent.press(screen.getByTestId('player-surface'));
+    expect(last().paused).toBe(false);
+    expect(screen.getByTestId('player-button')).toBeTruthy();
+    now += 1000;
+    await key(1, 13);
+    expect(last().paused).toBe(true);
+    // The remote's own key works whatever the screen shows.
+    now += 1000;
+    await key(1, 179);
+    expect(last().paused).toBe(false);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test('Back leaves the player and releases it', async () => {
   render(<App />);
   await play(1);
