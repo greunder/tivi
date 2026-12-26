@@ -55,6 +55,8 @@ Relancez-la pour mettre à jour.
 
 Vos identifiants restent sur la télé et, si vous utilisez la passerelle, sur votre ordinateur. tivi n'a ni compte,
 ni serveur, ni statistiques. L'app ne contacte que vos sources, TMDB si vous donnez une clé, et votre passerelle.
+La passerelle cherche les nouvelles versions de tivi sur GitHub.
+Voyez la [politique de confidentialité](CONFIDENTIALITE.md).
 
 ## Fonctionnement du code
 
@@ -143,7 +145,8 @@ Les fichiers de `build/publication/` vont dans une version GitHub : `install.sh`
 - Les images 4K gardent leur format : la Fire TV ne sait ni les zoomer ni les étirer sans saccades.
 - Les sous-titres image (PGS, VobSub) et ceux des MP4 ne sont pas affichés.
 - Le replay dépend du fournisseur. Il n'existe que pour les comptes Xtream et les chaînes archivées.
-- La passerelle et la télé doivent être sur le même réseau local ; leurs échanges n'y sont pas chiffrés.
+- La passerelle et la télé doivent être sur le même réseau local. Leurs échanges sont chiffrés, mais la page de la
+  passerelle ouverte depuis un téléphone ne l'est pas : ne l'utilisez pas sur un Wi-Fi public.
 - Le HTTP non chiffré est autorisé, car la plupart des serveurs IPTV n'offrent rien d'autre.
 
 ## Signaler un problème

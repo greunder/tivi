@@ -30,7 +30,7 @@ erreur() {
 }
 
 # Les réponses viennent du clavier : l'entrée standard peut être le script lui-même.
-a_un_clavier() { { : </dev/tty; } 2>/dev/null; }
+a_un_clavier() { [ -z "${TIVI_SANS_QUESTION:-}" ] && { : </dev/tty; } 2>/dev/null; }
 demander() {
   local reponse=''
   a_un_clavier || erreur "Une réponse est nécessaire : lancez la commande dans un terminal."
@@ -62,6 +62,10 @@ outils() {
     *) erreur "Les outils d'Amazon n'existent que pour macOS et Linux." ;;
   esac
   local majeure
+  # Lancé par la passerelle : personne ne peut répondre, donc rien de nouveau n'est installé.
+  if ! a_un_clavier && ! PATH="$HOME/vega/bin:$PATH" command -v vega >/dev/null; then
+    erreur "Les outils Vega d'Amazon manquent sur cet ordinateur." "Lancez une fois l'installation dans un terminal."
+  fi
   majeure="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null </dev/null || echo 0)"
   if [ "$majeure" -lt 20 ]; then
     if command -v brew >/dev/null && accepter "Node.js 20 ou plus est nécessaire. L'installer avec Homebrew ?"; then
@@ -160,6 +164,7 @@ trouver() {
 
 premiere_fois() {
   local code essai
+  a_un_clavier || erreur "Aucune Fire TV prête n'a été trouvée."
   info "Aucune Fire TV prête n'a été trouvée. Faisons-le ensemble, une seule fois."
   info ""
   info "Sur la télé :"

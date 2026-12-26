@@ -8,13 +8,45 @@ Deux façons :
 
 - **Depuis la passerelle**, conseillé : vous collez le message de votre fournisseur au lieu de tout taper à la
   télécommande. Voyez [plus bas](#la-passerelle-web).
-- **Sur la télé** : dans le menu de gauche, choisissez **+**, puis le type (Xtream, Stalker ou M3U). Remplissez les
+- **Sur la télé** : ouvrez **Réglages > Playlists > Ajouter une playlist**, puis choisissez le type (Xtream, Stalker ou M3U). Remplissez les
   champs et validez par **Enregistrer et se connecter**.
+
+Au premier lancement, tivi ouvre directement cette rubrique.
+
+## Gérer vos playlists
+
+Tout se passe dans **Réglages > Playlists**. La playlist en cours est marquée. OK sur une playlist propose :
+
+- **Utiliser cette playlist** ;
+- **Mettre à jour maintenant**, avec la date de la dernière mise à jour ;
+- **Modifier** : le mot de passe n'est pas affiché. Laissez le champ vide pour garder l'ancien ;
+- **Supprimer** : une confirmation est demandée. Les identifiants, favoris, historique et positions de lecture de cette
+  playlist sont effacés de la télé, et la playlist est aussi retirée de la passerelle associée.
+
+## L'accueil
+
+L'accueil affiche **Reprendre**, puis **Chaînes récentes**. Tant que vous n'avez rien regardé, il propose d'aller au
+direct, aux films ou aux séries.
+
+Pour en voir plus : **Réglages > Écran d'accueil**. OK allume ou éteint la grande bannière, les favoris et les rangées de
+films, de séries et de chaînes. Le choix est enregistré tout de suite, pour cette télé.
 
 ## Le menu
 
-De haut en bas : accueil, TV en direct, films, séries, favoris, historique, recherche, puis sources et réglages.
+De haut en bas : accueil, TV en direct, films, séries, favoris, historique, recherche, puis réglages.
 La recherche porte à la fois sur les chaînes, les films et les séries.
+
+Haut et bas parcourent le menu, et seul **OK** ouvre une rubrique. **Droite** ramène à la page ouverte, là où vous étiez,
+même si une autre icône est sélectionnée. **Gauche** revient au menu. Sur l'accueil, **Retour** remonte au début de la
+page.
+
+Dans les films et les séries, les flèches restent dans la grille. **Gauche**, depuis le premier titre d'une rangée, va aux
+catégories ; **droite** revient au titre quitté. Une touche maintenue s'arrête au bord.
+
+Partout, les flèches déplacent seulement la sélection : **OK** seul ouvre une catégorie ou change un réglage. Une catégorie
+qui s'ouvre commence toujours par son premier titre.
+
+Pas encore de playlist ? Dans **Réglages > Playlists**, **Essayer la démonstration** ajoute quelques films libres de droits.
 
 ## La télécommande
 
@@ -22,13 +54,19 @@ La recherche porte à la fois sur les chaînes, les films et les séries.
 |---|---|---|
 | Liste des chaînes | OK | regarder |
 | Liste des chaînes | **OK maintenu** | favoris, programmes et replay, retirer de la liste |
+| Liste des chaînes | Droite | bouton **Guide TV** ; gauche ramène à la même chaîne |
+| Liste des catégories | OK | ouvrir la catégorie |
 | Liste des catégories | **OK maintenu** | retirer la catégorie |
+| Historique | Droite, puis OK | supprimer le titre choisi |
+| Historique | Haut depuis le premier titre, puis OK | vider l'historique, après confirmation |
 | Menus, une chaîne en fond | **Retour deux fois, vite** | revenir au plein écran |
 | Guide TV | Gauche | remonter dans les programmes passés |
 | Guide TV, programme marqué ↺ | OK | le revoir |
-| Film ou épisode | Gauche / Droite | reculer ou avancer |
-| Film ou épisode | OK | pause et lecture |
-| Film ou épisode | Haut | rejoindre les boutons |
+| Film ou épisode, commandes affichées | Gauche / Droite sur la barre, puis OK | choisir le moment, puis y aller |
+| Lecteur | Lecture / Pause | pause et lecture |
+| Lecteur, commandes cachées | OK | afficher les commandes, sans pause |
+| Lecteur, bouton pause choisi | OK | pause et lecture |
+| Film ou épisode | Haut / Bas | rejoindre les boutons |
 
 ## Pendant un film ou un épisode
 
@@ -37,6 +75,16 @@ reprendre depuis le début ou d'ajouter aux favoris. Votre langue de sous-titres
 La lecture reprend là où vous l'aviez laissée, depuis **Reprendre** sur l'accueil.
 
 La longueur des sauts, le thème et la couleur se changent dans **Réglages**.
+
+## Si l'image s'arrête
+
+Tivi relance la lecture sans rien demander : un petit indicateur tourne pendant ce temps, et vous pouvez changer de chaîne.
+Un film reprend là où il en était. La pause arrête les relances.
+
+## L'historique
+
+Supprimer un titre l'enlève aussi de **Reprendre** et des chaînes récentes, avec sa position de lecture ; pour une série,
+tous ses épisodes sont concernés. Les favoris et les playlists ne changent pas.
 
 ## Le replay
 
@@ -69,6 +117,16 @@ Laissez la fenêtre du terminal ouverte tant que vous l'utilisez.
 Ce qui est déjà sur la télé arrive dans la page, puis chaque changement passe dans les deux sens. Si la télé ne trouve
 pas la passerelle, saisissez l'adresse de l'ordinateur : elle est affichée dans la fenêtre du terminal.
 
+### L'ouvrir depuis un téléphone ou un autre ordinateur
+
+1. Sur la télé, ouvrez **Réglages > Passerelle web**. L'adresse à ouvrir y est écrite en grand.
+2. Ouvrez-la dans le navigateur du téléphone, sur le même Wi-Fi.
+3. Sur la télé, choisissez **Afficher le code** et tapez ce code sur la page. Il marche dix minutes ; après cinq
+   erreurs, demandez-en un nouveau.
+
+Si l'ordinateur change d'adresse, la télé le retrouve seule au bout de quelques minutes, ou tout de suite avec
+**Synchroniser maintenant**.
+
 ### Les onglets
 
 - **Playlists** : collez le message de votre fournisseur, les champs se remplissent seuls. **Tester**, puis
@@ -85,9 +143,11 @@ elle garde les derniers réglages reçus.
 
 ### Vos données
 
-Vos identifiants restent sur la télé et sur votre ordinateur, dans `~/.tivi/passerelle.json`. Sur votre réseau, la
-passerelle et la télé se parlent sans chiffrement : ne l'utilisez pas sur un Wi-Fi public. L'adresse complète de la
-page contient une clé d'accès, ne la partagez pas.
+Vos identifiants restent sur la télé et sur votre ordinateur, dans `~/.tivi/passerelle.json`. La télé
+et la passerelle chiffrent leurs échanges. La page ouverte depuis un téléphone, elle, n'est pas chiffrée : ne l'utilisez
+pas sur un Wi-Fi public. L'adresse affichée dans le terminal contient une clé d'accès, ne la partagez pas ; celle affichée sur la télé n'en contient
+pas et ne suffit pas pour entrer. Voyez aussi la
+[politique de confidentialité](../CONFIDENTIALITE.md).
 
 ## Bon à savoir
 

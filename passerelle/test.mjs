@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import test from 'node:test';
+import {fileURLToPath} from 'node:url';
 import {isHeading, parsePlaylist} from './provider.mjs';
+import {agree, pairingKeys, seal, unseal} from './secret.mjs';
 import {
   changeHidden,
   cleanSettings,
@@ -157,4 +164,121 @@ test('titles among the channels are left out, channels are not', () => {
   assert.equal(isHeading('-•✬● FR | TNT FRANCE | FR ●✬•-'), true);
   assert.equal(isHeading('|KURD| '), true);
   assert.equal(isHeading('AR | AL ARABY FHD |HEVC|'), false);
+});
+
+test('what the TV and the gateway say cannot be read, changed or moved', () => {
+  const tv = pairingKeys();
+  const gateway = pairingKeys();
+  const {key, code} = agree(gateway.own, tv.publicKey);
+  assert.match(code, /^\d{6}$/);
+  assert.notEqual(agree(gateway.own, pairingKeys().publicKey).code, code);
+  assert.throws(() => agree(gateway.own, Buffer.alloc(65, 1)));
+  const sealed = seal(key, 'tv 1', {password: 'secret'});
+  assert.ok(!Buffer.from(sealed.data, 'base64').includes('secret'));
+  assert.deepEqual(unseal(key, 'tv 1', sealed), {password: 'secret'});
+  assert.throws(() => unseal(key, 'tv 2', sealed));
+  assert.throws(() => unseal(key, 'tv 1', {...sealed, data: 'AAAA'}));
+});
+
+/** The real gateway, on data and a port of its own. */
+async function gateway(t, port) {
+  const folder = mkdtempSync(join(tmpdir(), 'tivi-'));
+  const file = join(folder, 'passerelle.json');
+  const tvKey = Buffer.alloc(32, 7).toString('base64');
+  writeFileSync(
+    file,
+    JSON.stringify({
+      key: 'cle-de-la-page',
+      revision: 1,
+      settings: settings(source('a')),
+      tvs: [{id: 'tv1', name: 'Fire TV', key: tvKey}],
+    }),
+  );
+  const child = spawn(
+    process.execPath,
+    [fileURLToPath(new URL('server.mjs', import.meta.url))],
+    {env: {...process.env, PORT: String(port), TIVI_DATA: file, NO_OPEN: '1'}},
+  );
+  t.after(() => {
+    child.kill();
+    rmSync(folder, {recursive: true});
+  });
+  await once(child.stdout, 'data');
+  const url = `http://127.0.0.1:${port}`;
+  const post = async (path, body, headers = {}) => {
+    const reply = await fetch(url + path, {
+      method: 'POST',
+      headers: {'content-type': 'application/json', ...headers},
+      body: JSON.stringify(body),
+    });
+    return {status: reply.status, ...(await reply.json())};
+  };
+  const {session} = await post('/tv/sync', {tv: 'tv1'});
+  let count = 0;
+  const sync = async (message, key = tvKey) => {
+    const about = `tv1 ${session} ${++count}`;
+    const reply = await post('/tv/sync', {
+      tv: 'tv1',
+      session,
+      count,
+      ...seal(key, `tv ${about}`, message),
+    });
+    return reply.iv ? unseal(tvKey, `gateway ${about}`, reply) : reply;
+  };
+  return {url, post, sync, open: (code) => post('/open', {}, {'x-code': code})};
+}
+
+test('the page opens with a code shown on a paired TV, and only then', async (t) => {
+  const {url, post, sync, open} = await gateway(t, 47801);
+  assert.equal((await fetch(url)).status, 200);
+  assert.equal((await post('/api/state', {})).status, 401);
+  assert.equal((await open('000000')).status, 403, 'no code was asked for');
+  assert.equal((await sync({revision: 1})).page, undefined);
+  const stranger = await sync(
+    {revision: 1, open: true},
+    Buffer.alloc(32, 8).toString('base64'),
+  );
+  assert.equal(stranger.status, 400);
+
+  const {page} = await sync({revision: 1, open: true});
+  assert.match(page.code, /^\d{6}$/);
+  const {key} = await open(page.code);
+  assert.equal((await post('/api/state', {}, {'x-key': key})).revision, 1);
+});
+
+test('a few wrong codes end the code', async (t) => {
+  const {sync, open} = await gateway(t, 47802);
+  const {page} = await sync({revision: 1, open: true});
+  const wrong = page.code === '111111' ? '222222' : '111111';
+  for (let n = 0; n < 5; n++) {
+    const answer = await open(wrong);
+    assert.equal(answer.status, 403);
+    assert.equal(answer.key, undefined);
+  }
+  assert.equal((await open(page.code)).status, 403);
+  const next = await sync({revision: 1, open: true});
+  assert.equal((await open(next.page.code)).status, 200);
+});
+
+test('playlists added, changed and removed on the TV reach the gateway', async (t) => {
+  const {post, sync} = await gateway(t, 47803);
+  const names = async () =>
+    (await post('/api/state', {}, {'x-key': 'cle-de-la-page'})).settings.sources
+      .map(({name}) => name);
+  let {revision} = await sync({
+    revision: 1,
+    settings: settings(source('a'), source('b')),
+  });
+  assert.deepEqual(await names(), ['a', 'b']);
+  ({revision} = await sync({
+    revision,
+    settings: settings(source('a', {name: 'Salon'}), source('b')),
+  }));
+  assert.deepEqual(await names(), ['Salon', 'b']);
+  ({revision} = await sync({revision, settings: settings(source('b'))}));
+  assert.deepEqual(await names(), ['b']);
+  // And back: removed on the page, it leaves the TV.
+  await post('/api/source/delete', {id: 'b'}, {'x-key': 'cle-de-la-page'});
+  const answer = await sync({revision});
+  assert.deepEqual(answer.settings.sources, []);
 });

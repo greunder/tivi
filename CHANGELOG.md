@@ -1,5 +1,50 @@
 # Versions
 
+## 1.2.0 — 26 décembre 2026
+
+La mise à jour se fait par-dessus la 1.0.0 : playlists, favoris et réglages sont conservés.
+
+- Accueil simplifié : **Reprendre**, puis **Chaînes récentes**. Le reste (grande bannière, favoris, films, séries, en
+  direct) s'active rangée par rangée dans **Réglages > Écran d'accueil**. Tout y est éteint au départ, même après une mise
+  à jour.
+- Menu de gauche : seul **OK** ouvre une rubrique. Haut et bas la choisissent, droite ramène à la page ouverte, là où
+  l'on était.
+- Seule la touche **OK** valide. Les flèches déplacent la sélection, dans les catégories, les réglages et le lecteur aussi.
+- Une liste dont le contenu change repart tout en haut. En remontant, le haut de la page s'affiche en entier, partout.
+- Fiches des films et des séries, guide d'une chaîne : la page s'ouvre en une seule fois, complète. Si le fournisseur est
+  lent, un petit indicateur tourne sur le titre choisi, une seconde et demie au plus. Retour annule l'ouverture.
+- Lecture coupée : plus de bandeau ni de bouton. Tivi relance seule la chaîne, et un film là où il en était. Au bout d'une
+  minute, un petit texte dit que la chaîne est indisponible ; les relances continuent.
+- **Historique** : une seule liste, le plus récent en premier. Droite puis OK supprime un titre, avec quelques secondes pour
+  annuler ; un bouton en haut vide tout. **Reprendre**, les chaînes récentes et les positions de lecture suivent.
+- Réglages : nouvelle rubrique **Playlists**, la première. On y voit ses abonnements et celui en cours. OK sur l'un
+  d'eux : l'utiliser, le mettre à jour, le modifier ou le supprimer, avec une confirmation.
+- Le nom de l'abonnement, le bouton de mise à jour et l'entrée « Sources » du menu ne sont plus affichés partout.
+- Modifier une playlist ne montre plus le mot de passe enregistré ; laissé vide, il est gardé.
+- Films et séries : les flèches ne font plus sortir de la grille ni changer de catégorie par accident, même maintenues.
+  Droite depuis la catégorie ouverte ramène au titre quitté.
+- TV en direct : un seul bouton à droite, **Guide TV**, atteint depuis toutes les chaînes. Gauche ou Retour ramène à la
+  même chaîne. Favoris, programmes et replay restent dans le menu d'OK maintenu.
+- Lecteur : OK affiche les commandes sans mettre en pause. La pause se fait avec la touche Lecture / Pause, ou avec OK
+  sur le bouton pause.
+- Passerelle web : la télé affiche l'adresse à ouvrir et, à la demande, un code valable dix minutes pour y entrer depuis
+  un téléphone ou un ordinateur. Si l'ordinateur change d'adresse, la télé le retrouve seule, plus vite qu'avant, ou dès
+  que vous demandez le code. **La passerelle doit être mise à jour et relancée** pour donner ce code.
+- Passerelle web : nouvel onglet **Mise à jour**. Il signale une version plus récente sur GitHub et l'installe sur la
+  Fire TV en un clic, sans ligne de commande. La passerelle se met à jour en même temps.
+- Passerelle web : l'ouvrir une deuxième fois affiche sa page au lieu de s'arrêter.
+
+## 1.1.0 — non publiée, comprise dans la 1.2.0
+
+- Menu de gauche : gauche y revient depuis toute la page, même en bas.
+- Accueil : Retour remonte au début de la page. Les rangées ne sont plus coupées, les logos de chaînes ne sont plus
+  étirés en fond d'écran, et les boutons ne passent plus sous la rangée suivante.
+- Films et séries : choisir une catégorie mène à son premier titre.
+- Démonstration avec des films libres de droits, pour essayer tivi sans playlist.
+- Les échanges entre la télé et la passerelle sont chiffrés. **Les télés déjà associées doivent l'être à nouveau.**
+- Le code d'association a six chiffres.
+- [Politique de confidentialité](CONFIDENTIALITE.md).
+
 ## 1.0.0 — 24 décembre 2026
 
 Première version publique.

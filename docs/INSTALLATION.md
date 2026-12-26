@@ -60,7 +60,12 @@ tivi s'ouvre sur cet écran. Ajoutez votre playlist ici, ou plus confortablement
 
 ## Mettre à jour
 
-Relancez la même commande. Vos playlists, favoris et réglages sont conservés.
+Dans la passerelle web, ouvrez l'onglet **Mise à jour** puis cliquez sur « Mettre à jour ». L'ordinateur et la Fire TV
+doivent être allumés, sur le même réseau. Tivi se ferme un instant, puis se rouvre.
+
+Sans la passerelle, ou depuis une version qui n'a pas cet onglet, comme la 1.0.0, relancez la même commande.
+
+Dans les deux cas, l'app est remplacée sans être désinstallée : playlists, favoris et réglages sont conservés.
 
 ## Options
 
