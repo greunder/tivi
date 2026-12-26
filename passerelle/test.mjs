@@ -5,6 +5,7 @@ import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
+import {fileURLToPath} from 'node:url';
 import {isHeading, parsePlaylist} from './provider.mjs';
 import {agree, pairingKeys, seal, unseal} from './secret.mjs';
 import {
@@ -195,7 +196,7 @@ async function gateway(t, port) {
   );
   const child = spawn(
     process.execPath,
-    [new URL('server.mjs', import.meta.url).pathname],
+    [fileURLToPath(new URL('server.mjs', import.meta.url))],
     {env: {...process.env, PORT: String(port), TIVI_DATA: file, NO_OPEN: '1'}},
   );
   t.after(() => {
