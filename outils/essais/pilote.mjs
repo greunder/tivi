@@ -1,7 +1,7 @@
 import {spawn} from 'node:child_process'; import {mkdtempSync, writeFileSync} from 'node:fs'; import {tmpdir} from 'node:os';
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 export async function pilote(port, url, view = [1920, 1080]) {
-  const c = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(tmpdir()+'/essai-')}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--no-first-run', '--lang=fr', `--window-size=${view}`, 'about:blank'], {stdio: 'ignore'});
+  const c = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(tmpdir()+'/essai-')}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--no-first-run', '--lang=fr', `--window-size=${view}`, 'about:blank'], {stdio: 'ignore'}); process.on('exit', () => c.kill());
   let t; for (let i = 0; i < 60 && !t; i++) { await wait(200); try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); } catch {} }
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
   let n = 0; const w = new Map(), errors = [], oreilles = {}; ws.onmessage = ({data}) => { const m = JSON.parse(data); if (m.method) oreilles[m.method]?.(m.params); if (m.id) { w.get(m.id)?.(m); w.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text); };
