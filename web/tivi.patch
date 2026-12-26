@@ -16980,7 +16980,7 @@ index b935f9b..bb68c82 100644
          return () => {
              removeImeGuard();
 diff --git a/libs/tv/feature/src/use-tv.ts b/libs/tv/feature/src/use-tv.ts
-index c43f507..95afd25 100644
+index c43f507..5ba7ebb 100644
 --- a/libs/tv/feature/src/use-tv.ts
 +++ b/libs/tv/feature/src/use-tv.ts
 @@ -1,28 +1,51 @@
@@ -17384,7 +17384,7 @@ index c43f507..95afd25 100644
 +        clearError,
 +        setError,
 +        reconnect: () => setRetry((n) => n + 1),
-+        started: () => navigate('home'),
++        started: () => enter('home'),
 +    });
      return {
          ...user,
@@ -19289,10 +19289,10 @@ index 0000000..0a1d671
 +});
 diff --git a/libs/tv/testing/page-start.test.ts b/libs/tv/testing/page-start.test.ts
 new file mode 100644
-index 0000000..f9ce331
+index 0000000..faea778
 --- /dev/null
 +++ b/libs/tv/testing/page-start.test.ts
-@@ -0,0 +1,104 @@
+@@ -0,0 +1,103 @@
 +import assert from 'node:assert/strict';
 +import { test, type TestContext } from 'node:test';
 +import { h, render } from 'preact';
@@ -19305,7 +19305,6 @@ index 0000000..f9ce331
 +
 +function page(t: TestContext) {
 +    // Before the page itself goes away.
-+    let root: HTMLElement;
 +    t.after(() => act(() => render(null, root)));
 +    const { window } = browser(t);
 +    const { document } = window;
@@ -19315,7 +19314,7 @@ index 0000000..f9ce331
 +    proto.scrollIntoView = () => undefined;
 +    document.body.innerHTML =
 +        '<aside><button data-focus="nav:movies"></button><button data-focus="nav:history"></button></aside><main></main><div id="root"></div>';
-+    root = document.getElementById('root')!;
++    const root = document.getElementById('root')!;
 +    const main = document.querySelector('main')!;
 +    let start!: (view: View) => void;
 +    const View = (props: { view: View; loaded: boolean }) => {
