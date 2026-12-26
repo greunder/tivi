@@ -1,5 +1,10 @@
 # Versions
 
+## 1.2.2 — en préparation
+
+- Films et épisodes : quand le bouton de la piste sonore est sélectionné, **VF** et **VOSTFR** apparaissent au-dessus. Haut,
+  puis OK sur l'un des deux. Une version que le fichier ne contient pas est grisée.
+
 ## 1.2.1 — non publiée
 
 - Une fiche s'ouvre toujours avec la sélection sur **Regarder** ou **Reprendre**, depuis la recherche comme depuis les

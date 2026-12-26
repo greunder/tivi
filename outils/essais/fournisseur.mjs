@@ -46,7 +46,7 @@ http.createServer(async (q, r) => {
   }
   const m = u.pathname.match(/^\/p\/(\d+)\.svg/);
   if (m) { const n = +m[1], h = n * 47 % 360; r.writeHead(200, {'content-type': 'image/svg+xml'}); return r.end(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="hsl(${h} 55% 42%)"/><stop offset="1" stop-color="hsl(${(h+60)%360} 60% 16%)"/></linearGradient></defs><rect width="200" height="300" fill="url(#g)"/><circle cx="${50+n*37%100}" cy="${90+n*23%80}" r="${28+n%5*8}" fill="hsl(${(h+180)%360} 60% 70%)" opacity=".75"/><path d="M0 230Q${n*31%200} ${180+n%40} 200 235V300H0Z" fill="#0008"/></svg>`); }
-  let f = /m3u8$/.test(u.pathname) ? 'hls/live.m3u8' : /\.ts$/.test(u.pathname) ? 'hls/' + u.pathname.split('/').pop() : film;
+  let f = /m3u8$/.test(u.pathname) ? 'hls/live.m3u8' : /\.ts$/.test(u.pathname) ? 'hls/' + u.pathname.split('/').pop() : /^\/movie\/versions\//.test(u.pathname) ? 'versions.mkv' : film;
   if (!existsSync(D+f)) { r.writeHead(404); return r.end(); }
   const size = statSync(D+f).size, type = f.endsWith('m3u8') ? 'application/vnd.apple.mpegurl' : f.endsWith('.ts') ? 'video/mp2t' : 'video/mp4';
   const g = q.headers.range?.match(/bytes=(\d+)-(\d*)/), s = g ? +g[1] : 0, e = g && g[2] ? Math.min(+g[2], size-1) : size-1;

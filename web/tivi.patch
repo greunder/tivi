@@ -5200,10 +5200,10 @@ index 0000000..283e5b4
 +}
 diff --git a/apps/tv/src/vod.css b/apps/tv/src/vod.css
 new file mode 100644
-index 0000000..bb0e840
+index 0000000..30fd4e8
 --- /dev/null
 +++ b/apps/tv/src/vod.css
-@@ -0,0 +1,607 @@
+@@ -0,0 +1,637 @@
 +/* Categories beside the posters of films and series. */
 +.catalog-body {
 +    display: flex;
@@ -5510,6 +5510,36 @@ index 0000000..bb0e840
 +.live-controls .player-plot {
 +    -webkit-line-clamp: 2;
 +}
++/* The versions of a film, over its sound button */
++.player-versions {
++    position: relative;
++}
++.player-versions > div {
++    position: absolute;
++    bottom: 104px;
++    left: 50%;
++    display: flex;
++    padding: 8px;
++    border-radius: 48px;
++    background: rgba(30, 33, 41, 0.94);
++    transform: translateX(-50%);
++}
++.player-versions > div button {
++    min-width: 0;
++    min-height: 72px;
++    margin: 0;
++    padding: 0 32px;
++    border-radius: 36px;
++    background: transparent;
++    white-space: nowrap;
++}
++.player-versions > div button:disabled {
++    opacity: 0.4;
++}
++.player-controls .player-versions > div button:focus {
++    background: var(--tv-accent);
++    color: var(--tv-on-accent);
++}
 +/* Room below the discs for the name of the focused one. */
 +.player-icons {
 +    display: flex;
@@ -5564,7 +5594,7 @@ index 0000000..bb0e840
 +    opacity: 1;
 +}
 +/* The last names would leave the screen: they end at their button. */
-+.player-icons .player-icon:nth-last-child(-n + 2) small {
++.player-icons > .player-icon:nth-last-child(-n + 2) small {
 +    right: 0;
 +    left: auto;
 +    transform: none;
@@ -6386,8 +6416,78 @@ index 0ba1722..1e67459 100644
  
  async function download(
      url: string,
+diff --git a/libs/tv/data-access/src/film-versions.ts b/libs/tv/data-access/src/film-versions.ts
+new file mode 100644
+index 0000000..00865ca
+--- /dev/null
++++ b/libs/tv/data-access/src/film-versions.ts
+@@ -0,0 +1,64 @@
++interface Track {
++    id: number;
++    language: string;
++    name: string;
++}
++export type VersionId = 'vf' | 'vostfr';
++export interface Version {
++    id: VersionId;
++    label: string;
++    active: boolean;
++    /** Missing when the file does not hold what this version needs. */
++    select?: () => void;
++}
++
++const FRENCH = ['fra', 'fre', 'fr'];
++const isFrench = (track: Track) =>
++    FRENCH.includes(track.language) ||
++    (track.language === 'und' &&
++        /\b(VF[FQI2]?|TRUEFRENCH|FRENCH|FRAN[CÇ]AIS)\b/i.test(track.name));
++const isSpare = (track: Track) =>
++    /comment|audio.?desc|\bAD\b/i.test(track.name);
++const isForced = (track: Track & { forced: boolean }) =>
++    track.forced || /forc/i.test(track.name);
++
++/**
++ * What each version plays, -1 for no subtitles. French sound keeps only the
++ * lines the film wants shown; the original one needs complete French subtitles.
++ */
++export function filmVersions(
++    audio: readonly Track[],
++    subtitles: readonly (Track & { forced: boolean })[],
++    playing: number
++): Partial<Record<VersionId, { audio: number; subtitle: number }>> {
++    const sound = audio.filter((track) => !isSpare(track));
++    // The track being heard stays when it already fits.
++    const pick = (tracks: Track[]) =>
++        tracks.find(({ id }) => id === playing) ?? tracks[0];
++    const french = pick(sound.filter(isFrench));
++    const foreign = sound.filter(
++        (track) =>
++            !isFrench(track) &&
++            (track.language !== 'und' || /\bVO/i.test(track.name))
++    );
++    const named = foreign.filter((track) => /\bVO/i.test(track.name));
++    const original = pick(named.length ? named : foreign);
++    const written = subtitles.filter(isFrench);
++    const complete = written.filter((track) => !isForced(track));
++    const full =
++        complete.find((track) => !/SDH|sourd|malentend/i.test(track.name)) ??
++        complete[0];
++    return {
++        ...(french
++            ? {
++                  vf: {
++                      audio: french.id,
++                      subtitle: written.find(isForced)?.id ?? -1,
++                  },
++              }
++            : {}),
++        ...(original && full
++            ? { vostfr: { audio: original.id, subtitle: full.id } }
++            : {}),
++    };
++}
 diff --git a/libs/tv/data-access/src/index.ts b/libs/tv/data-access/src/index.ts
-index 65bc827..d4018a1 100644
+index 65bc827..86eea47 100644
 --- a/libs/tv/data-access/src/index.ts
 +++ b/libs/tv/data-access/src/index.ts
 @@ -8,6 +8,7 @@ import { StalkerProvider } from './stalker';
@@ -6411,7 +6511,7 @@ index 65bc827..d4018a1 100644
  export { describeError, exceedsSizeLimit, failureOf } from './failure-reason';
  export {
      startTvLog,
-@@ -90,3 +95,16 @@ export * from './favorites-server';
+@@ -90,3 +95,17 @@ export * from './favorites-server';
  export * from './favorites-import';
  
  export { hydrateStalkerFavorite } from './favorites-stalker';
@@ -6428,6 +6528,7 @@ index 65bc827..d4018a1 100644
 +} from './vega-remux';
 +export { XtreamProvider } from './xtream';
 +export type { SubtitleLine, Subtitles } from './vega-stream';
++export { filmVersions, type Version } from './film-versions';
 diff --git a/libs/tv/data-access/src/m3u.ts b/libs/tv/data-access/src/m3u.ts
 index 60dfda0..52b7bd2 100644
 --- a/libs/tv/data-access/src/m3u.ts
@@ -6664,7 +6765,7 @@ index 0000000..1892f8d
 +    video.appendChild(source);
 +}
 diff --git a/libs/tv/data-access/src/player.ts b/libs/tv/data-access/src/player.ts
-index abf0b4c..7c5b574 100644
+index abf0b4c..0be2b6e 100644
 --- a/libs/tv/data-access/src/player.ts
 +++ b/libs/tv/data-access/src/player.ts
 @@ -1,18 +1,27 @@
@@ -6707,7 +6808,7 @@ index abf0b4c..7c5b574 100644
  /** Owns the only native video element. History begins at `playing`, never at intent. */
  export class NativePlayer {
      item?: Media;
-@@ -23,10 +32,55 @@ export class NativePlayer {
+@@ -23,10 +32,58 @@ export class NativePlayer {
      get hasConfirmedPlayback() {
          return this.confirmed && !this.video.paused && !this.video.ended;
      }
@@ -6721,6 +6822,9 @@ index abf0b4c..7c5b574 100644
 +    }
 +    get subtitles() {
 +        return this.stream?.subtitles;
++    }
++    get versions() {
++        return this.stream?.versions;
 +    }
      get restoringPosition() {
          return !!this.restore && !this.restore.failed;
@@ -6763,7 +6867,7 @@ index abf0b4c..7c5b574 100644
      private completed = false;
      /** When the current item was opened, until it plays. */
      private opened = 0;
-@@ -41,6 +95,37 @@ export class NativePlayer {
+@@ -41,6 +98,37 @@ export class NativePlayer {
      };
      private restoreTimer?: ReturnType<typeof setInterval>;
      private generation = 0;
@@ -6801,7 +6905,7 @@ index abf0b4c..7c5b574 100644
      private handlers: Record<string, () => void>;
      constructor(
          readonly video: HTMLVideoElement,
-@@ -56,9 +141,11 @@ export class NativePlayer {
+@@ -56,9 +144,11 @@ export class NativePlayer {
      ) {
          this.handlers = {
              playing: () => {
@@ -6816,7 +6920,7 @@ index abf0b4c..7c5b574 100644
                  if (
                      !this.item ||
                      !source ||
-@@ -69,6 +156,17 @@ export class NativePlayer {
+@@ -69,6 +159,17 @@ export class NativePlayer {
                  )
                      return;
                  this.confirmed = true;
@@ -6834,7 +6938,7 @@ index abf0b4c..7c5b574 100644
                  if (this.opened) {
                      tvLog().info(
                          'player',
-@@ -91,10 +189,13 @@ export class NativePlayer {
+@@ -91,10 +192,13 @@ export class NativePlayer {
                  this.changed();
              },
              pause: () => {
@@ -6848,7 +6952,7 @@ index abf0b4c..7c5b574 100644
                  if (this.confirmed && this.item?.kind !== 'live') {
                      this.completed = true;
                      this.cancelRestore();
-@@ -104,6 +205,7 @@ export class NativePlayer {
+@@ -104,6 +208,7 @@ export class NativePlayer {
              },
              error: () => {
                  if (!this.item) return;
@@ -6856,7 +6960,7 @@ index abf0b4c..7c5b574 100644
                  const media = this.video.error;
                  tvLog().error(
                      'player',
-@@ -111,7 +213,7 @@ export class NativePlayer {
+@@ -111,7 +216,7 @@ export class NativePlayer {
                          media?.message ? `: ${media.message}` : ''
                      }`
                  );
@@ -6865,7 +6969,7 @@ index abf0b4c..7c5b574 100644
                      'This stream could not be played. Check codec, network and provider media headers. The API backend does not relay video.'
                  );
              },
-@@ -125,18 +227,73 @@ export class NativePlayer {
+@@ -125,18 +230,73 @@ export class NativePlayer {
          );
          document.addEventListener('visibilitychange', this.visibility);
          window.addEventListener('pagehide', this.visibility);
@@ -6941,7 +7045,7 @@ index abf0b4c..7c5b574 100644
          this.lastPlayback = { sourceId: item.sourceId, url: playback.url };
          this.opened = Date.now();
          tvLog().info(
-@@ -146,43 +303,235 @@ export class NativePlayer {
+@@ -146,43 +306,235 @@ export class NativePlayer {
          if (item.kind !== 'live' && Number.isFinite(resume) && resume > 0)
              this.startRestore(resume);
          this.confirmed = false;
@@ -7197,7 +7301,7 @@ index abf0b4c..7c5b574 100644
      }
      persist() {
          const item = this.item;
-@@ -212,11 +561,16 @@ export class NativePlayer {
+@@ -212,11 +564,16 @@ export class NativePlayer {
      }
      stop() {
          this.persist();
@@ -7218,7 +7322,7 @@ index abf0b4c..7c5b574 100644
          this.video.removeAttribute('src');
          this.video
              .querySelectorAll('source')
-@@ -224,20 +578,32 @@ export class NativePlayer {
+@@ -224,20 +581,32 @@ export class NativePlayer {
          this.video.load();
      }
      resume() {
@@ -7257,7 +7361,7 @@ index abf0b4c..7c5b574 100644
      }
      seekTo(seconds: number) {
          if (
-@@ -246,6 +612,16 @@ export class NativePlayer {
+@@ -246,6 +615,16 @@ export class NativePlayer {
              !Number.isFinite(seconds)
          )
              return;
@@ -7274,7 +7378,7 @@ index abf0b4c..7c5b574 100644
          const target = Math.max(
              0,
              Number.isFinite(this.video.duration) && this.video.duration > 0
-@@ -302,12 +678,18 @@ export class NativePlayer {
+@@ -302,12 +681,18 @@ export class NativePlayer {
              Math.abs(v.currentTime - target) <= Math.min(2, target / 4)
          ) {
              this.completed = false;
@@ -7293,7 +7397,7 @@ index abf0b4c..7c5b574 100644
              v.pause();
              this.failure(
                  'Could not restore the saved position. It is preserved. Retry playback or choose a position on the timeline.'
-@@ -346,6 +728,8 @@ export class NativePlayer {
+@@ -346,6 +731,8 @@ export class NativePlayer {
      dispose() {
          this.stop();
          clearInterval(this.timer);
@@ -7540,10 +7644,11 @@ index 0000000..e223686
 +}
 diff --git a/libs/tv/data-access/src/vega-remux.ts b/libs/tv/data-access/src/vega-remux.ts
 new file mode 100644
-index 0000000..ba6e49d
+index 0000000..4c49cf7
 --- /dev/null
 +++ b/libs/tv/data-access/src/vega-remux.ts
-@@ -0,0 +1,292 @@
+@@ -0,0 +1,330 @@
++import { filmVersions, type Version, type VersionId } from './film-versions';
 +import { tvLog } from './tv-log';
 +import { hasNativePlayer } from './vega-native';
 +import type {
@@ -7603,8 +7708,7 @@ index 0000000..ba6e49d
 +        destroy(): void;
 +    };
 +}
-+const remux = () =>
-+    (window as unknown as { tiviRemux?: Remux }).tiviRemux;
++const remux = () => (window as unknown as { tiviRemux?: Remux }).tiviRemux;
 +
 +const LANGUAGE_KEY = 'tivi:audio-language';
 +/** A language, or "off". */
@@ -7619,6 +7723,13 @@ index 0000000..ba6e49d
 +const remember = (key: string, value: string) => {
 +    try {
 +        localStorage.setItem(key, value);
++    } catch {
++        // The choice still holds for this title.
++    }
++};
++const forget = (key: string) => {
++    try {
++        localStorage.removeItem(key);
 +    } catch {
 +        // The choice still holds for this title.
 +    }
@@ -7747,6 +7858,32 @@ index 0000000..ba6e49d
 +    let audio: AudioTracks | undefined;
 +    let pictures: AudioTracks | undefined;
 +    let subtitles: Subtitles | undefined;
++    let sounds: AudioChoice[] = [];
++    let texts: SubtitleChoice[] = [];
++    const versions = (): Version[] | undefined => {
++        const known = filmVersions(sounds, texts, audio?.active ?? -1);
++        if (!audio || (!known.vf && !known.vostfr)) return undefined;
++        const version = (id: VersionId, label: string): Version => {
++            const plan = known[id];
++            return {
++                id,
++                label,
++                active:
++                    plan?.audio === audio?.active &&
++                    plan?.subtitle === (subtitles?.active ?? -1),
++                select:
++                    plan &&
++                    (() => {
++                        if (plan.audio !== audio?.active)
++                            audio?.select(plan.audio);
++                        subtitles?.select(plan.subtitle);
++                        // The next film shows only what it wants with French sound.
++                        if (id === 'vf') forget(SUBTITLE_KEY);
++                    }),
++            };
++        };
++        return [version('vf', 'VF'), version('vostfr', 'VOSTFR')];
++    };
 +    const failed = (reason: string) => {
 +        if (closed) return;
 +        tvLog().warn('player', `Film conversion stopped: ${reason}`);
@@ -7762,6 +7899,7 @@ index 0000000..ba6e49d
 +                onLog: (text) => tvLog().info('player', text),
 +                onFail: failed,
 +                onSubtitles: (tracks, active, unreadable) => {
++                    texts = tracks;
 +                    const labels = subtitleLabels(tracks);
 +                    const shown: Subtitles = {
 +                        active,
@@ -7795,6 +7933,7 @@ index 0000000..ba6e49d
 +                    changed();
 +                },
 +                onTracks: (tracks, active) => {
++                    sounds = tracks;
 +                    audio = {
 +                        active,
 +                        tracks: tracks.map((track, index) => ({
@@ -7830,6 +7969,9 @@ index 0000000..ba6e49d
 +        get subtitles() {
 +            return subtitles;
 +        },
++        get versions() {
++            return versions();
++        },
 +        destroy() {
 +            closed = true;
 +            handle?.destroy();
@@ -7838,10 +7980,11 @@ index 0000000..ba6e49d
 +}
 diff --git a/libs/tv/data-access/src/vega-stream.ts b/libs/tv/data-access/src/vega-stream.ts
 new file mode 100644
-index 0000000..4c316a4
+index 0000000..3dd49d6
 --- /dev/null
 +++ b/libs/tv/data-access/src/vega-stream.ts
-@@ -0,0 +1,446 @@
+@@ -0,0 +1,449 @@
++import type { Version } from './film-versions';
 +import Hls, {
 +    type HlsConfig,
 +    type Loader,
@@ -7879,6 +8022,8 @@ index 0000000..4c316a4
 +    readonly audio?: AudioTracks;
 +    readonly pictures?: AudioTracks;
 +    readonly subtitles?: Subtitles;
++    /** VF and VOSTFR, when the file holds at least one of them. */
++    readonly versions?: Version[];
 +    /** Set when no address is on the video element itself. */
 +    readonly source?: string;
 +    destroy(): void;
@@ -10151,6 +10296,71 @@ index 0000000..8950cbb
 +                choose={(seekStep) => save({ seekStep })}
 +            />
 +        </TvDialog>
++    );
++}
+diff --git a/libs/tv/feature/src/film-versions.tsx b/libs/tv/feature/src/film-versions.tsx
+new file mode 100644
+index 0000000..32fbc3c
+--- /dev/null
++++ b/libs/tv/feature/src/film-versions.tsx
+@@ -0,0 +1,59 @@
++import type { Version } from '@iptvnator/tv/data-access';
++import type { ComponentChildren } from 'preact';
++import { useState } from 'preact/hooks';
++
++const PREFIX = 'player-version:';
++const choices = () => [
++    ...document.querySelectorAll<HTMLElement>(
++        `.native-player [data-focus^="${PREFIX}"]:not(:disabled)`
++    ),
++];
++export const isVersion = (key: string) => key.startsWith(PREFIX);
++/** The version playing now, else the first that can be chosen. */
++export const versionAbove = () =>
++    choices().find((e) => e.getAttribute('aria-checked') === 'true') ??
++    choices()[0];
++export const versionBeside = (step: 1 | -1) => {
++    const all = choices();
++    return all[all.indexOf(document.activeElement as HTMLElement) + step];
++};
++
++/** VF and VOSTFR over the sound button, while it or one of them is selected. */
++export function FilmVersions({
++    versions,
++    children,
++}: {
++    versions?: Version[];
++    children: ComponentChildren;
++}) {
++    const [near, setNear] = useState(false);
++    return (
++        <div
++            class="player-versions"
++            onFocusIn={() => setNear(true)}
++            onFocusOut={(event) => {
++                if (!event.currentTarget.contains(event.relatedTarget as Node))
++                    setNear(false);
++            }}
++        >
++            {near && versions ? (
++                <div role="radiogroup" aria-label="Version">
++                    {versions.map(({ id, label, active, select }) => (
++                        <button
++                            key={id}
++                            role="radio"
++                            aria-checked={active}
++                            data-focus={PREFIX + id}
++                            disabled={!select}
++                            onClick={select}
++                        >
++                            {active ? '✓ ' : ''}
++                            {label}
++                        </button>
++                    ))}
++                </div>
++            ) : null}
++            {children}
++        </div>
 +    );
 +}
 diff --git a/libs/tv/feature/src/forms.tsx b/libs/tv/feature/src/forms.tsx
@@ -17544,12 +17754,18 @@ index edb7abd..f5dde9b 100644
                                  }
 diff --git a/libs/tv/feature/src/vod-controls.tsx b/libs/tv/feature/src/vod-controls.tsx
 new file mode 100644
-index 0000000..01145f5
+index 0000000..347cd17
 --- /dev/null
 +++ b/libs/tv/feature/src/vod-controls.tsx
-@@ -0,0 +1,410 @@
+@@ -0,0 +1,439 @@
 +import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 +import { FilmOptions } from './film-options';
++import {
++    FilmVersions,
++    isVersion,
++    versionAbove,
++    versionBeside,
++} from './film-versions';
 +import {
 +    canFitPicture,
 +    episodeCode,
@@ -17705,7 +17921,28 @@ index 0000000..01145f5
 +            const down = event.key === 'ArrowDown' || code === 40;
 +            const enter = event.key === 'Enter' || code === 13;
 +            if (focused?.closest('.tv-up-next') && !up && !down) return;
-+            if ((left || right) && state.shown && focused === bar.current) {
++            const at = focused?.dataset.focus ?? '';
++            // Up from the sound button reaches the versions, Down leaves them.
++            const version =
++                isVersion(at) && (left || right)
++                    ? (versionBeside(right ? 1 : -1) ?? focused)
++                    : isVersion(at) && down
++                      ? document.querySelector<HTMLElement>(
++                            '.native-player [data-focus="player-options"]'
++                        )
++                      : at === 'player-options' && up
++                        ? versionAbove()
++                        : undefined;
++            if (state.shown && !state.attention && version) {
++                event.preventDefault();
++                event.stopImmediatePropagation();
++                state.reveal();
++                version.focus();
++            } else if (
++                (left || right) &&
++                state.shown &&
++                focused === bar.current
++            ) {
 +                event.preventDefault();
 +                event.stopImmediatePropagation();
 +                state.reveal();
@@ -17837,17 +18074,19 @@ index 0000000..01145f5
 +                                    }
 +                                />
 +                            ) : null}
-+                            <PlayerIcon
-+                                focus="player-options"
-+                                label={
-+                                    activeAudio
-+                                        ? `Audio · ${activeAudio.label}`
-+                                        : 'Audio and picture'
-+                                }
-+                                icon="sound"
-+                                aria-haspopup="dialog"
-+                                onClick={() => setChoosing('tracks')}
-+                            />
++                            <FilmVersions versions={player?.versions}>
++                                <PlayerIcon
++                                    focus="player-options"
++                                    label={
++                                        activeAudio
++                                            ? `Audio · ${activeAudio.label}`
++                                            : 'Audio and picture'
++                                    }
++                                    icon="sound"
++                                    aria-haspopup="dialog"
++                                    onClick={() => setChoosing('tracks')}
++                                />
++                            </FilmVersions>
 +                            <PlayerIcon
 +                                focus="player-subtitles"
 +                                label={
@@ -18675,6 +18914,68 @@ index 8a81650..2bc43ad 100644
                  }),
                  root
              );
+diff --git a/libs/tv/testing/film-versions.test.ts b/libs/tv/testing/film-versions.test.ts
+new file mode 100644
+index 0000000..5030516
+--- /dev/null
++++ b/libs/tv/testing/film-versions.test.ts
+@@ -0,0 +1,56 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { filmVersions } from '@iptvnator/tv/data-access';
++
++const track = (id: number, language: string, name = '', forced = false) => ({
++    id,
++    language,
++    name,
++    forced,
++});
++
++test('VF plays French sound, VOSTFR the original with French subtitles', () => {
++    const sound = [track(1, 'fra', 'VFF'), track(2, 'eng')];
++    const texts = [
++        track(3, 'fra', 'Forced', true),
++        track(4, 'fra', 'SDH'),
++        track(5, 'fra', 'Full'),
++        track(6, 'eng'),
++    ];
++    assert.deepEqual(filmVersions(sound, texts, 1), {
++        vf: { audio: 1, subtitle: 3 },
++        vostfr: { audio: 2, subtitle: 5 },
++    });
++    assert.equal(filmVersions(sound, [], 1).vf?.subtitle, -1);
++});
++
++test('a version the file does not hold is not offered', () => {
++    const both = [track(1, 'fra'), track(2, 'eng')];
++    assert.equal(filmVersions(both, [track(3, 'eng')], 1).vostfr, undefined);
++    assert.equal(
++        filmVersions(both, [track(3, 'fra', '', true)], 1).vostfr,
++        undefined
++    );
++    assert.deepEqual(filmVersions([track(1, 'eng')], [track(2, 'fra')], 1), {
++        vostfr: { audio: 1, subtitle: 2 },
++    });
++    assert.deepEqual(filmVersions([track(1, 'und')], [], 1), {});
++});
++
++test('names help when languages are missing, spare tracks are left out', () => {
++    const sound = [
++        track(1, 'fra', 'Audiodescription'),
++        track(2, 'und', 'VF'),
++        track(3, 'spa'),
++        track(4, 'jpn', 'VO'),
++    ];
++    assert.deepEqual(filmVersions(sound, [track(5, 'fra')], 2), {
++        vf: { audio: 2, subtitle: -1 },
++        vostfr: { audio: 4, subtitle: 5 },
++    });
++});
++
++test('the track being heard is kept when it fits', () => {
++    const sound = [track(1, 'fra', 'VFF'), track(2, 'fra', 'VFQ')];
++    assert.equal(filmVersions(sound, [], 2).vf?.audio, 2);
++});
 diff --git a/libs/tv/testing/grid-navigation.test.ts b/libs/tv/testing/grid-navigation.test.ts
 new file mode 100644
 index 0000000..734b57b

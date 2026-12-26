@@ -2,7 +2,7 @@
 // Vérifie que chaque vue s'ouvre et remonte tout en haut, et que seule la touche OK valide.
 // Il faut Google Chrome (ou CHROME=chemin) et ffmpeg, qui fabrique les vidéos d'essai.
 import {spawn, spawnSync} from 'node:child_process';
-import {existsSync, mkdirSync} from 'node:fs';
+import {existsSync, mkdirSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 
 const ici = fileURLToPath(new URL('./', import.meta.url));
@@ -12,10 +12,21 @@ mkdirSync(dossier + '/hls', {recursive: true});
 const image = ['-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=25', '-f', 'lavfi', '-i', 'sine=frequency=440'];
 const code = ['-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-g', '50', '-c:a', 'aac'];
 const ffmpeg = (...args) => {
-  if (spawnSync('ffmpeg', ['-v', 'error', '-y', ...image, '-t', '60', ...code, ...args], {stdio: 'inherit'}).status !== 0)
+  if (spawnSync('ffmpeg', ['-v', 'error', '-y', ...image, ...args.filter((a, n) => a === '-i' || args[n - 1] === '-i'), '-t', '60', ...code, ...args.filter((a, n) => a !== '-i' && args[n - 1] !== '-i')], {stdio: 'inherit'}).status !== 0)
     throw new Error('ffmpeg est nécessaire pour fabriquer les vidéos d’essai.');
 };
 if (!existsSync(dossier + '/film.mp4')) ffmpeg('-movflags', '+faststart', dossier + '/film.mp4');
+// Un film avec les sons français et original, et des sous-titres dans les deux langues.
+if (!existsSync(dossier + '/versions.mkv')) {
+  const textes = ['Sous-titre français', 'English subtitle'].map((texte, n) => {
+    const f = `${dossier}/${n}.srt`;
+    writeFileSync(f, `1\n00:00:01,000 --> 00:00:58,000\n${texte}\n`);
+    return ['-i', f];
+  }).flat();
+  const langue = (piste, code) => [`-metadata:s:${piste}`, `language=${code}`];
+  ffmpeg('-i', textes[1], '-i', textes[3], '-map', '0:v', '-map', '1:a', '-map', '1:a', '-map', '2', '-map', '3', '-c:s', 'srt',
+    ...langue('a:0', 'fra'), ...langue('a:1', 'eng'), ...langue('s:0', 'fra'), ...langue('s:1', 'eng'), dossier + '/versions.mkv');
+}
 if (!existsSync(dossier + '/hls/live.m3u8'))
   ffmpeg('-f', 'hls', '-hls_time', '4', '-hls_list_size', '0', '-hls_segment_filename', dossier + '/hls/s%03d.ts', dossier + '/hls/live.m3u8');
 if (spawnSync('node', [racine + 'preview/build.mjs'], {stdio: 'inherit'}).status !== 0) process.exit(1);
@@ -28,9 +39,9 @@ for (const port of [4801, 4711])
     await new Promise(r => setTimeout(r, 100));
   }
 // Chaque groupe a son propre Chrome : ils avancent en même temps.
-const groupes = ['haut', 'fiches', 'rubriques'].includes(process.argv[2]) ? [[process.argv[2] + '.mjs', ...process.argv.slice(3)]] : process.argv.length > 2
+const groupes = ['haut', 'fiches', 'rubriques', 'versions'].includes(process.argv[2]) ? [[process.argv[2] + '.mjs', ...process.argv.slice(3)]] : process.argv.length > 2
   ? [['vues.mjs', ...process.argv.slice(2)]]
-  : [['haut.mjs'], ['rubriques.mjs', 'vides'], ['rubriques.mjs', 'listes'], ['rubriques.mjs', 'retours'], ['fiches.mjs'], ['vues.mjs', 'accueil', 'historique', 'lecteur'], ['vues.mjs', 'direct', 'films', 'series', 'favoris', 'recherche', 'film'],
+  : [['haut.mjs'], ['versions.mjs'], ['rubriques.mjs', 'vides'], ['rubriques.mjs', 'listes'], ['rubriques.mjs', 'retours'], ['fiches.mjs'], ['vues.mjs', 'accueil', 'historique', 'lecteur'], ['vues.mjs', 'direct', 'films', 'series', 'favoris', 'recherche', 'film'],
      ['vues.mjs', 'reglages'], ['vues.mjs', 'menus', 'favoris2']];
 const codes = await Promise.all(groupes.map(async ([essai, ...vues], n) => {
   await new Promise(r => setTimeout(r, n * 1500));
