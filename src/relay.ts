@@ -132,8 +132,9 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
         shell.exit();
       } else if (message.type === 'play') {
         const {id, url, title, live} = message;
+        const language = message.language === 'en' ? 'en' : 'fr';
         if (/^https?:\/\//i.test(url)) {
-          shell.play({id, url, title, live});
+          shell.play({id, url, title, live, language});
         }
       } else if (message.type === 'player') {
         shell.command(message);

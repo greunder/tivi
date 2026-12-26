@@ -76,7 +76,24 @@ Les boutons permettent de choisir la piste audio et vidéo, les sous-titres et l
 reprendre depuis le début ou d'ajouter aux favoris. Votre langue de sous-titres est retenue pour les films suivants.
 La lecture reprend là où vous l'aviez laissée, depuis les rangées **Reprendre** de l'accueil.
 
+### Passer vite de la VF à la VOSTFR
+
+1. Allumez l'option une fois : **Réglages > Lecture**, **VF et VOSTFR au-dessus du bouton de la piste sonore d'un film**,
+   puis **Enregistrer**. Elle est éteinte au départ.
+2. Pendant le film, placez-vous sur le bouton de la piste sonore. **VF** et **VOSTFR** apparaissent au-dessus.
+3. Haut, puis gauche ou droite, puis **OK**. Le film continue au même endroit.
+
+**VF** met le son français sans sous-titres. **VOSTFR** met le son d'origine avec les sous-titres français. Une version que
+le fichier ne contient pas est grisée. Pour tout autre choix, OK sur le bouton ouvre les réglages complets.
+
 La longueur des sauts, le thème et la couleur se changent dans **Réglages**.
+
+## La langue de l'application
+
+**Réglages > Langue** : Français ou English, puis **Enregistrer**. L'interface change aussitôt. Les noms de chaînes, de films et
+de catégories restent ceux de votre fournisseur, et la langue des descriptions TMDB se choisit à part. La page web de la
+passerelle reste en français. En anglais, le lecteur ne propose que **VOSTFR** ; pour revenir au son français, ouvrez les
+réglages complets avec OK.
 
 ## Si l'image s'arrête
 

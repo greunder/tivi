@@ -71,6 +71,182 @@ index e70cbf3..b4affa5 100644
          title: app.title,
          version: app.version,
          releaseVersion,
+diff --git a/apps/tv/french-scan.mjs b/apps/tv/french-scan.mjs
+new file mode 100644
+index 0000000..e6829d4
+--- /dev/null
++++ b/apps/tv/french-scan.mjs
+@@ -0,0 +1,118 @@
++/**
++ * Every text the interface can show, read from its source. Used by the test
++ * that reports the ones without a French translation.
++ */
++import { readdirSync, readFileSync } from 'node:fs';
++import { join } from 'node:path';
++import ts from 'typescript';
++
++const ROOTS = ['feature', 'ui', 'util', 'data-access'].map(
++    (name) => `libs/tv/${name}/src`
++);
++/** Attributes and calls whose strings are never read by a person. */
++const SILENT_ATTRIBUTES =
++    /^(class|className|key|type|role|name|icon|focus|focusKey|focusFallback|id|href|src|d|viewBox|stroke.*|fill|points|transform|autocomplete|inputMode|aria-(live|controls|labelledby|haspopup|orientation|current|hidden)|data-.*|dateTime|purpose|category|kind|loading|decoding)$/;
++const SILENT_CALLS =
++    /(\.|^)(querySelector(All)?|closest|matches|getElementById|addEventListener|removeEventListener|setAttribute|getAttribute|info|warn|error|debug|log|test|exec|replace|split|join|includes|startsWith|endsWith|indexOf|postMessage|createElement|setProperty|getPropertyValue|append|set|get|has|URL|RegExp|say)$/;
++
++const files = (folder) =>
++    readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
++        entry.isDirectory()
++            ? files(join(folder, entry.name))
++            : /\.tsx?$/.test(entry.name)
++              ? [join(folder, entry.name)]
++              : []
++    );
++const decode = (text) =>
++    text.replace(/&amp;/g, '&').replace(/&nbsp;/g, '\u00a0');
++/** In JSX any word is shown; elsewhere, only what reads like a sentence. */
++const reads = (text, shown) =>
++    shown
++        ? /[A-Za-zÀ-ÿ]{2}/.test(text.replace(/\{\}/g, ''))
++        : /^["“(]?[A-ZÀ-Ý][A-Za-zÀ-ÿ’'“”"{}]*[ ·,]/.test(text) ||
++          /^[A-ZÀ-Ý][a-zà-ÿ]{2,}…?$/.test(text);
++
++/** `{}` stands for each value put in a text. */
++export function interfaceTexts() {
++    const found = new Map();
++    for (const file of ROOTS.flatMap(files)) {
++        const source = ts.createSourceFile(
++            file,
++            readFileSync(file, 'utf8'),
++            ts.ScriptTarget.Latest,
++            true
++        );
++        const add = (node, raw, shown) => {
++            const text = decode(raw).trim().replace(/\s+/g, ' ');
++            if (!reads(text, shown) || found.has(text)) return;
++            const { line } = source.getLineAndCharacterOfPosition(
++                node.getStart()
++            );
++            found.set(text, `${file}:${line + 1}`);
++        };
++        const visit = (node, shown) => {
++            if (
++                ts.isImportDeclaration(node) ||
++                ts.isExportDeclaration(node) ||
++                ts.isLiteralTypeNode(node) ||
++                (ts.isCaseClause(node) &&
++                    ts.isStringLiteral(node.expression) &&
++                    !node.statements.length)
++            )
++                return;
++            if (ts.isJsxText(node)) return add(node, node.text, true);
++            if (ts.isJsxAttribute(node)) {
++                if (SILENT_ATTRIBUTES.test(node.name.getText())) return;
++                shown =
++                    !!node.initializer &&
++                    /^(aria-label|label|title|placeholder)$/.test(
++                        node.name.getText()
++                    );
++            } else if (
++                ts.isJsxExpression(node) &&
++                !ts.isJsxAttribute(node.parent)
++            )
++                shown = true;
++            else if (
++                ts.isArrowFunction(node) ||
++                ts.isObjectLiteralExpression(node)
++            )
++                shown = false;
++            else if (ts.isCallExpression(node) || ts.isNewExpression(node)) {
++                if (SILENT_CALLS.test(node.expression.getText())) return;
++                shown = false;
++            } else if (
++                ts.isBinaryExpression(node) &&
++                /^[=!]==?$/.test(node.operatorToken.getText())
++            )
++                return;
++            else if (ts.isElementAccessExpression(node)) return;
++            if (ts.isStringLiteralLike(node))
++                return add(node, node.text, shown);
++            if (ts.isTemplateExpression(node)) {
++                add(
++                    node,
++                    node.head.text +
++                        node.templateSpans
++                            .map(({ literal }) => `{}${literal.text}`)
++                            .join(''),
++                    shown
++                );
++                node.templateSpans.forEach(({ expression }) =>
++                    visit(expression, false)
++                );
++                return;
++            }
++            if (ts.isConditionalExpression(node)) {
++                // Already written in both languages.
++                if (/uiLanguage\(\)/.test(node.condition.getText())) return;
++                visit(node.whenTrue, shown);
++                visit(node.whenFalse, shown);
++                return visit(node.condition, false);
++            }
++            ts.forEachChild(node, (next) => visit(next, shown));
++        };
++        visit(source, false);
++    }
++    return found;
++}
+diff --git a/apps/tv/french.test.mjs b/apps/tv/french.test.mjs
+new file mode 100644
+index 0000000..bbf995f
+--- /dev/null
++++ b/apps/tv/french.test.mjs
+@@ -0,0 +1,46 @@
++import { test } from 'node:test';
++import assert from 'node:assert/strict';
++import { interfaceTexts } from './french-scan.mjs';
++import { hasFrench, toFrench } from './src/french-lookup.ts';
++
++/** The same in every language, or never shown to a person. */
++const SAME = [
++    /^https?:/,
++    /^github\.com/,
++    /^Tivi \{\} \(build \{\}\)$/,
++    /^(Chromium|Bearer|HTTP|TMDB) \{\}$/,
++    /^S\{\} · E\{\}$/,
++    /^Format · \{\}$/,
++    /^Replay · \{\}$/,
++    / \(\d{4}\)$/,
++    /^TMDB \{\} · \{\} · \{\} · EPG /,
++];
++
++test('every text of the interface has its French translation', () => {
++    const missing = [];
++    for (const [text, where] of interfaceTexts())
++        if (
++            !SAME.some((pattern) => pattern.test(text)) &&
++            !hasFrench(text.replace(/\{\}/g, '12'))
++        )
++            missing.push(`${where} ${text}`);
++    assert.deepEqual(missing, []);
++});
++
++test('the interface is written in English, so that English shows no French', () => {
++    const french =
++        /[àâçèêëîïôùûœ]|\b(le|la|les|des|une|vos|votre|cette|avec|pour|sur|n’a)\b/i;
++    const wrong = [...interfaceTexts()].filter(
++        ([text]) => french.test(text) && !/^(Français|Español)/.test(text)
++    );
++    assert.deepEqual(wrong, []);
++});
++
++test('a text is found whatever its spaces, and unknown ones are kept', () => {
++    assert.equal(
++        toFrench(' Settings saved\n on this TV. '),
++        ' Réglages enregistrés. '
++    );
++    assert.equal(toFrench('Ends at 21:05'), 'Fin à 21:05');
++    assert.equal(toFrench('Le Phare du Nord'), 'Le Phare du Nord');
++});
 diff --git a/apps/tv/index.html b/apps/tv/index.html
 index f914609..866f196 100644
 --- a/apps/tv/index.html
@@ -3999,6 +4175,528 @@ index 0000000..4744957
 +The channels, films and series you watch will appear here. = Les chaînes, films et séries que vous regardez apparaîtront ici.
 +Browse series = Parcourir les séries
 +`;
+diff --git a/apps/tv/src/french-lookup.ts b/apps/tv/src/french-lookup.ts
+new file mode 100644
+index 0000000..3659c3a
+--- /dev/null
++++ b/apps/tv/src/french-lookup.ts
+@@ -0,0 +1,129 @@
++import { HOME_TEXTS } from './french-home';
++import { MORE_TEXTS } from './french-more';
++import { TEXTS } from './french-texts';
++
++const french = new Map(
++    [TEXTS, HOME_TEXTS, MORE_TEXTS]
++        .map((texts) => texts.trim())
++        .join('\n')
++        .split('\n')
++        .map((line) => {
++            const at = line.indexOf(' = ');
++            return [line.slice(0, at), line.slice(at + 3)] as const;
++        })
++);
++const patterns: [RegExp, string][] = [
++    [
++        /^HTTP (\d+), login accepted \((\d+) ms\)$/,
++        'Identifiants acceptés (HTTP $1, $2 ms)',
++    ],
++    [
++        /^HTTP (\d+), login refused \((\d+) ms\)$/,
++        'Identifiants refusés (HTTP $1, $2 ms)',
++    ],
++    [
++        /^HTTP (\d+), not an Xtream answer \((\d+) ms\)$/,
++        'Réponse inattendue (HTTP $1, $2 ms)',
++    ],
++    [/^No answer \((\d+) ms\)$/, 'Aucune réponse ($1 ms)'],
++    [/^Blocked or unreachable \((\d+) ms\)$/, 'Bloqué ou injoignable ($1 ms)'],
++    [
++        /^Reconnecting in (\d+) seconds? \((.*)\)…$/,
++        'Nouvelle connexion dans $1 s ($2)…',
++    ],
++    [
++        /^The provider answered with error (\d+)\. .*$/,
++        'Le serveur répond avec l’erreur $1. Vérifiez la source, puis réessayez.',
++    ],
++    [/^Last updated today, /, 'Mis à jour aujourd’hui, '],
++    [/^Last updated yesterday, /, 'Mis à jour hier, '],
++    [/^Last updated /, 'Mis à jour le '],
++    [/^Subtitles · /, 'Sous-titres · '],
++    [/^Synchronised at /, 'Synchronisé à '],
++    [/^Remove “(.+)”\?$/, 'Supprimer «\u00a0$1\u00a0»\u00a0?'],
++    [/^Unchanged · /, 'Inchangée · '],
++    [/^Show removed channels again/, 'Réafficher les chaînes retirées'],
++    [
++        /^Channels · No answer from the provider$/,
++        'Chaînes · Le fournisseur ne répond pas',
++    ],
++    [
++        /^(Movies|Series) · No answer from the provider$/,
++        'Films et séries · Le fournisseur ne répond pas',
++    ],
++    [/^Channels · /, 'Chaînes · '],
++    [/^Category · /, 'Catégorie · '],
++    [/^Start · /, 'Lire · '],
++    [/^Movies · /, 'Films · '],
++    [/^Series · /, 'Séries · '],
++    [/^On television · /, 'En direct · '],
++    [/^Episode options · /, 'Options de l’épisode · '],
++    [/^in (\d+) (s|min)$/, 'dans $1 $2'],
++    [/^(.+) watched · (.+) left$/, 'Vu : $1 · reste $2'],
++    [/^(\d+ h(?: \d+ min)?) left$/, '$1 restantes'],
++    [/^(< )?(\d+) min left$/, '$1$2 min restantes'],
++    [/^1 title$/, '1 titre'],
++    [/^1 channel$/, '1 chaîne'],
++    [/^(\d+) channels$/, '$1 chaînes'],
++    [/^(\d+) titles$/, '$1 titres'],
++    [/^Season (\d+)$/, 'Saison $1'],
++    [/^Resume (?:at |from )/, 'Reprendre à '],
++    [/^Based on IPTVnator /, 'Basé sur IPTVnator '],
++    [/^Ends at /, 'Fin à '],
++    [/^Episode (\d+)/, 'Épisode $1'],
++    [/^Remove from history · /, 'Supprimer de l’historique · '],
++    [/^· (\d+) changes pending$/, '· $1 changements en attente'],
++    [/^· (\d+) conflicts$/, '· $1 conflits'],
++    [/^(.+) & cast$/, '$1 et distribution'],
++    [/^View filmography: /, 'Voir la filmographie : '],
++    [
++        /^Apply these settings\? TMDB key: (.*)\.$/,
++        'Appliquer ces réglages ? Clé TMDB : $1.',
++    ],
++    [
++        /^(.+) · No answer from the provider$/,
++        '$1 · Le fournisseur ne répond pas',
++    ],
++    [/^TMDB key is valid\.\s*/, 'La clé TMDB est valide. '],
++    [
++        /^TMDB settings saved on this TV\. Metadata is enabled\.$/,
++        'Réglages TMDB enregistrés sur cette télé. TMDB est activé.',
++    ],
++    [
++        /^TMDB settings saved on this TV\. Metadata is .*$/,
++        'Réglages TMDB enregistrés sur cette télé. TMDB est désactivé.',
++    ],
++    [/^Up next: /, 'À suivre : '],
++    [/^Synced · (\d+) shared$/, 'Synchronisé · $1 partagés'],
++    [/^Connected · (\d+) server sources$/, 'Connecté · $1 sources du serveur'],
++    [/^Audio · /, 'Langue · '],
++    [/^Scroll (.+): left$/, 'Faire défiler $1 : gauche'],
++    [/^Scroll (.+): right$/, 'Faire défiler $1 : droite'],
++    [/^Scroll (.+): /, 'Faire défiler $1 : '],
++    [/^(.+): viewing progress$/, '$1 : position de lecture'],
++    [/^Filter /, 'Filtrer : '],
++    [
++        /^Can't reach the IPTVnator server at /,
++        'Serveur IPTVnator injoignable : ',
++    ],
++    [/^Update failed: /, 'Échec de la mise à jour : '],
++    [/^Gateway error (\d+)$/, 'Erreur $1 de la passerelle'],
++    [/^Direct catalog refused \((.+)\)\.$/, 'Catalogue direct refusé ($1).'],
++    [
++        /^Direct media headers refused \((.+)\); .*$/,
++        'En-têtes de la vidéo refusés ($1) ; un relais compatible avec le fournisseur peut être nécessaire.',
++    ],
++    [/^Playback did not start.*/, 'La lecture n’a pas démarré. Réessayez.'],
++];
++/** Whether a text is known here, even when French writes it the same way. */
++export const hasFrench = (text: string) =>
++    french.has(text) || patterns.some(([pattern]) => pattern.test(text));
++/** The French of an English text, or the text itself. */
++export const toFrench = (text: string) => {
++    const key = text.trim().replace(/\s+/g, ' ');
++    const found = french.get(key);
++    if (found !== undefined) return text.replace(text.trim(), () => found);
++    for (const [pattern, french] of patterns)
++        if (pattern.test(text)) return text.replace(pattern, french);
++    return text;
++};
+diff --git a/apps/tv/src/french-more.ts b/apps/tv/src/french-more.ts
+new file mode 100644
+index 0000000..796596b
+--- /dev/null
++++ b/apps/tv/src/french-more.ts
+@@ -0,0 +1,381 @@
++/** The rest of the interface, in the format of french-texts.ts. */
++export const MORE_TEXTS = `
++Version = Version
++Not available = Indisponible
++Original project = Projet d’origine
++Revision = Révision
++Built · UTC = Compilé · UTC
++Application ID = Identifiant de l’application
++Platform = Plateforme
++Browser engine = Moteur du navigateur
++Viewport = Taille de l’écran
++System language = Langue du système
++Application = Application
++This device = Cet appareil
++IPTV player for your playlists. Based on the open source project IPTVnator (MIT licence), with no official link to it. = Lecteur IPTV pour vos playlists. Basé sur le projet libre IPTVnator (licence MIT), sans lien officiel avec lui.
++Privacy = Confidentialité
++Your playlists, logins, favorites and viewing positions stay on this TV, and on your computer if you use the gateway. The author receives no data. The app contacts your sources, and TMDB if you give a key. = Vos playlists, identifiants, favoris et positions de lecture restent sur cette télé, et sur votre ordinateur si vous utilisez la passerelle. L’auteur ne reçoit aucune donnée. L’app contacte vos sources, et TMDB si vous donnez une clé.
++Demo = Démonstration
++Big Buck Bunny, Sintel, Tears of Steel and Elephants Dream: © Blender Foundation, CC BY licence. = Big Buck Bunny, Sintel, Tears of Steel et Elephants Dream : © Blender Foundation, licence CC BY.
++Project & source code = Projet et code source
++Saved TV data = Données enregistrées sur la télé
++Retry reading saved data = Relire les données enregistrées
++TMDB is unavailable. Showing provider information. = TMDB est indisponible. Voici les informations du fournisseur.
++Retry metadata = Réessayer TMDB
++IPTVnator backend URL = Adresse du serveur IPTVnator
++Backend connection = Connexion au serveur
++Sources connect through your home server. Find IPTVnator on your home network, or enter your server address below. = Les sources passent par votre serveur domestique. Cherchez IPTVnator sur votre réseau, ou saisissez l’adresse de votre serveur ci-dessous.
++Optional: sources connect from this TV without one. A home server adds phone setup and your server library. = Facultatif : cette télé contacte vos sources sans serveur. Un serveur domestique ajoute la configuration par téléphone et votre bibliothèque partagée.
++Stalker portals need a home server on this TV. = Les portails Stalker demandent un serveur domestique sur cette télé.
++Backend access token (if required) = Jeton d’accès du serveur (si demandé)
++Backend access token = Jeton d’accès du serveur
++Stop using home server = Ne plus utiliser le serveur domestique
++· token required = · jeton demandé
++Use a backend you trust: source login details go to this address. Local search checks standard IPTVnator ports; you can always enter another address. = Utilisez un serveur de confiance : les identifiants de vos sources lui sont envoyés. La recherche locale essaie les ports habituels d’IPTVnator ; vous pouvez toujours saisir une autre adresse.
++Sort order was not saved. Free TV storage and retry. = Le tri n’a pas été enregistré. Libérez de la place sur la télé, puis réessayez.
++Title · A–Z = Titre · A–Z
++No added dates in M3U; playlist order is used. = Pas de date d’ajout en M3U : l’ordre de la playlist est utilisé.
++Settings could not be saved. = Les réglages n’ont pas pu être enregistrés.
++Caught up · Watch again = À jour · Revoir
++This TV’s service = Service de cette télé
++Directly from this TV = Directement depuis cette télé
++Active source = Source utilisée
++None = Aucune
++Network = Réseau
++Saved data = Données enregistrées
++App memory = Mémoire de l’app
++What this TV did recently, newest first. It stays after the app closes, and never records addresses, sign-in details or source names. = Ce que cette télé a fait récemment, le plus récent en premier. Le journal reste après la fermeture de l’app et ne note jamais d’adresse, d’identifiant ni de nom de source.
++Clear log = Vider le journal
++Log entries = Lignes du journal
++No events yet. = Aucun événement pour l’instant.
++Direct access check = Test d’accès direct
++This optional check sends one catalog request directly to your selected provider from this device, including Xtream login details. It checks media HTTP headers separately using the last stream address. It does not change how this TV connects. = Ce test facultatif envoie une demande de catalogue directement à votre fournisseur depuis cet appareil, avec vos identifiants Xtream. Il vérifie à part les en-têtes HTTP de la dernière vidéo ouverte. Il ne change pas la façon dont cette télé se connecte.
++Checking… = Vérification…
++Catalog: = Catalogue :
++Media: = Vidéo :
++Retry favorite filter = Réessayer le filtre des favoris
++Favorite filter was not saved. Free TV storage and retry. = Le filtre des favoris n’a pas été enregistré. Libérez de la place sur la télé, puis réessayez.
++Add your home server address under Home server to save a Stalker portal on this TV. = Ajoutez l’adresse de votre serveur domestique pour enregistrer un portail Stalker sur cette télé.
++(if required) = (si demandé)
++Existing MAG device identity = Identité d’un appareil MAG existant
++Enter identity values supplied for your account. Values are sent exactly as entered; IDs are never generated automatically. = Saisissez les valeurs fournies pour votre compte. Elles sont envoyées telles quelles ; aucun identifiant n’est créé automatiquement.
++Device ID = Identifiant de l’appareil
++Device ID 2 = Identifiant de l’appareil 2
++Signature = Signature
++Signature 2 = Signature 2
++Home server sources = Sources du serveur domestique
++Your home server = Votre serveur domestique
++This server supports playback requests, phone setup and a shared source library. = Ce serveur gère la lecture, la configuration par téléphone et une bibliothèque partagée.
++This server supports phone setup and playback requests. A shared source library is not available at this address. = Ce serveur gère la configuration par téléphone et la lecture. Il n’a pas de bibliothèque partagée à cette adresse.
++Server sources connected = Sources du serveur connectées
++Use this server’s sources = Utiliser les sources de ce serveur
++Sources are shared; favorites and viewing progress stay on this TV. = Les sources sont partagées ; les favoris et les positions de lecture restent sur cette télé.
++Configure a separate library or token in Settings. = Configurez une autre bibliothèque ou un jeton dans les réglages.
++Add a source from your phone, or connect a separate source library in Settings. = Ajoutez une source depuis votre téléphone, ou connectez une autre bibliothèque dans les réglages.
++Retry saving settings = Réessayer d’enregistrer
++Server library = Bibliothèque du serveur
++Share sources with your self-hosted PWA. Viewing progress stays on this TV. = Partagez vos sources avec votre propre serveur. Les positions de lecture restent sur cette télé.
++Library server URL = Adresse de la bibliothèque
++Library access token (if required) = Jeton d’accès de la bibliothèque (si demandé)
++Last synchronized: = Dernière synchronisation :
++. Sources refresh on launch, on return and every minute while not playing. = . Les sources se mettent à jour au démarrage, au retour dans l’app et chaque minute hors lecture.
++Refresh library now = Mettre à jour la bibliothèque
++Disconnect library = Déconnecter la bibliothèque
++Manage server sources in the PWA. Disconnecting keeps downloaded sources on this TV. Removing a server source removes its linked TV entry after refresh; viewing data is retained. = Gérez les sources du serveur dans son application web. La déconnexion garde les sources déjà téléchargées sur cette télé. Supprimer une source du serveur la retire aussi de la télé à la mise à jour suivante ; les données de lecture sont gardées.
++Local source to copy to server = Source de la télé à copier sur le serveur
++Copies connection details to this server. Existing server sources are kept; favorites and history are not uploaded. = Copie les informations de connexion sur ce serveur. Les sources déjà présentes sont gardées ; les favoris et l’historique ne sont pas envoyés.
++Copy source to server = Copier la source sur le serveur
++Shared favorites = Favoris partagés
++Synchronize favorites with the server library, or keep them on this TV only. Switching never deletes favorites on this TV. = Synchronisez les favoris avec la bibliothèque du serveur, ou gardez-les seulement sur cette télé. Changer ne supprime jamais les favoris de cette télé.
++This TV only = Cette télé seulement
++Shared with the server = Partagés avec le serveur
++shared = partagés
++· up to date = · à jour
++Refresh favorites now = Mettre à jour les favoris
++Upload TV favorites = Envoyer les favoris de la télé
++changed on another device. = a changé sur un autre appareil.
++Use server choice = Garder le choix du serveur
++Keep TV choice = Garder le choix de la télé
++Share favorites from this TV? = Partager les favoris de cette télé ?
++favorites on this TV can be shared with the server. Items already on the server are skipped. Nothing is deleted from this TV. = favoris de cette télé peuvent être partagés avec le serveur. Ceux qui y sont déjà sont ignorés. Rien n’est supprimé de cette télé.
++Keep on this TV only = Garder sur cette télé seulement
++Source unavailable = Source indisponible
++Pause = Pause
++Programme = Programme
++tivi = tivi
++TMDB credits = Générique TMDB
++& cast = et distribution
++Enable TMDB metadata in Settings to view filmographies. = Activez TMDB dans les réglages pour voir les filmographies.
++Person filmography = Filmographie
++Loading filmography… = Chargement de la filmographie…
++Filmography is unavailable. = La filmographie est indisponible.
++Retry filmography = Réessayer la filmographie
++Choose a title to find it in this portal = Choisissez un titre pour le chercher chez votre fournisseur
++Searching this portal for “ = Recherche chez votre fournisseur de «
++Could not finish the portal search. Check the connection and retry. = La recherche n’a pas pu se terminer. Vérifiez la connexion, puis réessayez.
++Retry portal search = Relancer la recherche
++” is not available in this portal. = » n’est pas proposé par votre fournisseur.
++Choose a version available in this portal: = Choisissez une version proposée par votre fournisseur :
++Available versions = Versions disponibles
++FILM = FILM
++No filmography is available for this person. = Aucune filmographie pour cette personne.
++RECEIVED FROM YOUR PHONE = REÇU DE VOTRE TÉLÉPHONE
++TV settings = Réglages de la télé
++Add this source to your TV? = Ajouter cette source à votre télé ?
++Retry confirmation = Réessayer la confirmation
++Apply settings = Appliquer les réglages
++Decline = Refuser
++Scan this QR code to set up your TV from your phone = Scannez ce QR code pour configurer la télé depuis votre téléphone
++Open your phone’s camera = Ouvrez l’appareil photo de votre téléphone
++Keep your phone on the same home network. = Laissez le téléphone sur le même réseau que la télé.
++Waiting for your phone · = En attente de votre téléphone ·
++Phone setup could not start. Check the backend connection. = La configuration par téléphone n’a pas pu démarrer. Vérifiez la connexion au serveur.
++This QR code expired. Close it and create a new one. = Ce QR code a expiré. Fermez-le et créez-en un autre.
++Connection interrupted. Retrying until this code expires. = Connexion interrompue. Nouveaux essais jusqu’à l’expiration du code.
++Saved on this TV. Retry to deliver confirmation to your phone. = Enregistré sur cette télé. Réessayez pour envoyer la confirmation à votre téléphone.
++Changes were not saved. Check TV storage, connection and required fields, then retry. = Les changements n’ont pas été enregistrés. Vérifiez la place sur la télé, la connexion et les champs obligatoires, puis réessayez.
++Settings from phone = Réglages depuis un téléphone
++Add from phone = Ajouter depuis un téléphone
++Set up from your phone = Configurer depuis votre téléphone
++Add from your phone = Ajouter depuis votre téléphone
++Paste your TMDB key and adjust TV settings, then confirm here. = Collez votre clé TMDB et ajustez les réglages de la télé, puis confirmez ici.
++Scan, paste your source details, then confirm here. = Scannez, collez les informations de votre source, puis confirmez ici.
++Preparing QR… = Préparation du QR code…
++Close setup = Fermer la configuration
++Connect a backend to enable phone setup. = Connectez un serveur pour utiliser la configuration par téléphone.
++Playlists = Playlists
++Programmes = Programmes
++Retry saving progress = Réessayer d’enregistrer la position
++Français · English = Français · English
++Episodes, jumps, VF and VOSTFR = Épisodes, sauts, VF et VOSTFR
++Language of the app. Names sent by your provider stay as they are, and TMDB has its own language. = Langue de l’application. Les noms envoyés par votre fournisseur ne changent pas, et TMDB a sa propre langue.
++When an episode ends, the next one plays. The Up next card shows it shortly before the end. = À la fin d’un épisode, le suivant démarre. La carte « À suivre » l’annonce un peu avant la fin.
++"Up next" card = Carte « À suivre »
++VF and VOSTFR over the sound button of a film = VF et VOSTFR au-dessus du bouton de la piste sonore d’un film
++Backend URL = Adresse du serveur
++Favorites can stay on this TV or sync with the server library. Viewing progress stays on this TV. Native media compatibility must be checked on your device. = Les favoris peuvent rester sur cette télé ou se synchroniser avec la bibliothèque du serveur. Les positions de lecture restent sur cette télé. La lecture de chaque format dépend de votre appareil.
++Retry saving source = Réessayer d’enregistrer la source
++Source was not saved. Free TV storage and retry. = La source n’a pas été enregistrée. Libérez de la place sur la télé, puis réessayez.
++Retry source selection = Réessayer de choisir la source
++Source selection was not saved. = Le choix de la source n’a pas été enregistré.
++No source = Aucune source
++Metadata is disabled. Enable it and save to use enrichment. = TMDB est désactivé. Activez-le, puis enregistrez.
++Save your changes to use this key and language. = Enregistrez pour utiliser cette clé et cette langue.
++TMDB could not validate this key. Check the key and connection. = TMDB n’a pas pu vérifier cette clé. Vérifiez la clé et la connexion.
++TMDB settings were not saved. Free TV storage and retry. = Les réglages TMDB n’ont pas été enregistrés. Libérez de la place sur la télé, puis réessayez.
++Add movie and series artwork, descriptions, cast and episode information. When enabled, title searches go directly to TMDB. Playback stays with your provider. = Ajoute les affiches, les descriptions, la distribution et les épisodes des films et séries. Une fois activé, les titres sont cherchés directement sur TMDB. La lecture reste chez votre fournisseur.
++Metadata is = TMDB est
++enabled = activé
++disabled = désactivé
++on this TV. = sur cette télé.
++Unsaved changes: choose Save TMDB settings to apply. = Changements non enregistrés : choisissez Enregistrer les réglages TMDB.
++Use TMDB metadata = Utiliser TMDB
++TMDB API key or read access token = Clé d’API ou jeton de lecture TMDB
++Metadata language = Langue des descriptions
++English = English
++Deutsch = Deutsch
++Français = Français
++Español = Español
++Italiano = Italiano
++This product uses the TMDB API but is not endorsed or certified by TMDB. = Ce produit utilise l’API de TMDB, mais n’est ni approuvé ni certifié par TMDB.
++Not using a home server = Sans serveur domestique
++Backend is unavailable. = Le serveur est indisponible.
++Not checked = Non vérifié
++Checking backend… = Vérification du serveur…
++Saving backend settings. = Enregistrement des réglages du serveur.
++Looking for IPTVnator in your local network… = Recherche d’IPTVnator sur votre réseau…
++Choose your backend below. = Choisissez votre serveur ci-dessous.
++No backend found. Enter its address manually, or continue without one. = Aucun serveur trouvé. Saisissez son adresse, ou continuez sans serveur.
++Connection cancelled. Enter an address or search again. = Connexion annulée. Saisissez une adresse ou relancez la recherche.
++The setting was not saved. Free TV storage and retry. = Le réglage n’a pas été enregistré. Libérez de la place sur la télé, puis réessayez.
++Enter this backend’s access token, then connect. = Saisissez le jeton d’accès de ce serveur, puis connectez-vous.
++This list is too large to load. If you use a home server, increase IPTVNATOR_MAX_PROVIDER_RESPONSE_MB on it and restart it, then retry. = Cette liste est trop grande pour être chargée. Avec un serveur domestique, augmentez IPTVNATOR_MAX_PROVIDER_RESPONSE_MB, redémarrez-le, puis réessayez.
++Fire TV = Fire TV
++Catalog unavailable = Catalogue indisponible
++Not reported = Non communiqué
++Reading the TV service’s log… = Lecture du journal du service de la télé…
++The TV service’s log could not be read. Refresh to try again. = Le journal du service de la télé n’a pas pu être lu. Actualisez pour réessayer.
++Cancelled = Annulé
++Stop playback before refreshing shared favorites. = Arrêtez la lecture avant de mettre à jour les favoris partagés.
++Not synchronized = Non synchronisé
++Some shared favorites could not be refreshed. Retry when the source is available. = Certains favoris partagés n’ont pas pu être mis à jour. Réessayez quand la source sera disponible.
++Shared favorites could not be synchronized. = Les favoris partagés n’ont pas pu être synchronisés.
++The shared favorite could not be changed. = Le favori partagé n’a pas pu être modifié.
++TV favorites could not be uploaded. Retry when the library is available. = Les favoris de la télé n’ont pas pu être envoyés. Réessayez quand la bibliothèque sera disponible.
++The conflict choice could not be saved. = Votre choix n’a pas pu être enregistré.
++Favorites stay on this TV. = Les favoris restent sur cette télé.
++Connect the server library before sharing favorites. = Connectez la bibliothèque du serveur avant de partager les favoris.
++Shared favorite settings could not be saved. = Les réglages des favoris partagés n’ont pas pu être enregistrés.
++Provider unavailable. = Fournisseur indisponible.
++Stop playback before refreshing the server library. = Arrêtez la lecture avant de mettre à jour la bibliothèque du serveur.
++Library refresh deferred while playing. Saved sources are unchanged. = Mise à jour de la bibliothèque reportée pendant la lecture. Les sources enregistrées n’ont pas changé.
++Library was not saved. Check TV storage and retry. = La bibliothèque n’a pas été enregistrée. Vérifiez la place sur la télé, puis réessayez.
++Library settings could not be saved. = Les réglages de la bibliothèque n’ont pas pu être enregistrés.
++Another source is connected. = Une autre source est connectée.
++Your provider has disabled this Xtream account. Contact them to reactivate it, then retry. = Votre fournisseur a désactivé ce compte Xtream. Contactez-le pour le réactiver, puis réessayez.
++Xtream = Xtream
++Stalker = Stalker
++TV service = Service de la télé
++Connection cancelled. Retry when ready. = Connexion annulée. Réessayez quand vous voulez.
++Waiting for the TV network. = En attente du réseau de la télé.
++Automatic retries stopped. Check your server or source, then retry. = Les essais automatiques sont arrêtés. Vérifiez votre serveur ou votre source, puis réessayez.
++Could not find the series details. You can still continue this episode. = La fiche de la série est introuvable. Vous pouvez quand même continuer cet épisode.
++Retry series details = Réessayer la fiche de la série
++Parent unavailable = Série introuvable
++This title belongs to a source that is no longer available. Add it again in Settings, Playlists, to watch it. = Ce titre vient d’une source qui n’est plus là. Ajoutez-la de nouveau dans Réglages, Playlists, pour le regarder.
++Retry previous channel = Réessayer la chaîne précédente
++Retry Home title = Réessayer le titre de l’accueil
++Retry History title = Réessayer le titre de l’historique
++Retry favorite = Réessayer le favori
++Retry start over = Réessayer depuis le début
++Viewing status was not saved. Free TV storage and retry. = L’état de lecture n’a pas été enregistré. Libérez de la place sur la télé, puis réessayez.
++Exact parent unavailable = Série exacte introuvable
++Episode unavailable = Épisode indisponible
++Saved TV data could not be read. Your data has not been replaced. Free storage if needed, then retry. = Les données de la télé n’ont pas pu être lues. Rien n’a été remplacé. Libérez de la place si besoin, puis réessayez.
++Retry saving favorite = Réessayer d’enregistrer le favori
++Favorite was not saved. Free TV storage and retry. = Le favori n’a pas été enregistré. Libérez de la place sur la télé, puis réessayez.
++Retry viewing status = Réessayer l’état de lecture
++Film = Film
++Playing the next episode… = Lecture de l’épisode suivant…
++Choose Next episode to continue. = Choisissez Épisode suivant pour continuer.
++Finding the next episode… = Recherche de l’épisode suivant…
++Next episode is unavailable. = L’épisode suivant est indisponible.
++No next episode was supplied. = Aucun épisode suivant n’est proposé.
++Viewing progress = Position de lecture
++EPISODE = ÉPISODE
++Description = Description
++Featured viewing progress = Position de lecture du titre mis en avant
++Finding series… = Recherche de la série…
++Options = Options
++Choose an option = Choisir une option
++Filter options = Filtrer les options
++No matching options. Try another search. = Aucune option trouvée. Essayez une autre recherche.
++TV is offline = La télé est hors ligne
++TV service didn’t start = Le service de la télé n’a pas démarré
++New list ready = Nouvelle liste prête
++Not saved on this TV = Pas enregistré sur cette télé
++Genre = Genre
++TMDB rating = Note TMDB
++Original = Original
++Zoom = Zoom
++Enter an HTTP or HTTPS URL without embedded login credentials. = Saisissez une adresse HTTP ou HTTPS sans identifiants à l’intérieur.
++Samsung Tizen TV = Télé Samsung Tizen
++Fire TV (Vega OS) = Fire TV (Vega OS)
++Web browser = Navigateur web
++Check the TV settings fields. = Vérifiez les champs des réglages.
++Enter a TMDB key on your phone or disable metadata. = Saisissez une clé TMDB sur votre téléphone, ou désactivez TMDB.
++Invalid source field. = Champ de la source incorrect.
++Source field is too long. = Un champ de la source est trop long.
++Choose a source type. = Choisissez un type de source.
++Enter a name (up to 100 characters). = Saisissez un nom (100 caractères au plus).
++Enter a valid MAG MAC address. = Saisissez une adresse MAC MAG correcte.
++Graphite = Graphite
++Catppuccin Mocha = Catppuccin Mocha
++Tokyo Night = Tokyo Night
++Dracula = Dracula
++Nord = Nord
++Gruvbox Dark = Gruvbox Dark
++Rosé Pine = Rosé Pine
++Turquoise = Turquoise
++Orange = Orange
++This address is not a compatible IPTVnator backend. = Cette adresse n’est pas celle d’un serveur IPTVnator compatible.
++Enter the full backend address, starting with http:// or https://. = Saisissez l’adresse complète du serveur, en commençant par http:// ou https://.
++Use a backend address without query or fragment. = Saisissez l’adresse du serveur sans paramètre ni ancre.
++Backend did not respond in time. Check the address and that the server is running. = Le serveur n’a pas répondu à temps. Vérifiez l’adresse et qu’il est bien démarré.
++Backend is unreachable. Check the address and that the server is running. = Le serveur est injoignable. Vérifiez l’adresse et qu’il est bien démarré.
++Enter a valid backend access token. = Saisissez un jeton d’accès correct.
++Backend request failed. = La demande au serveur a échoué.
++Backend API check failed. = La vérification du serveur a échoué.
++The source did not return a valid catalog. = La source n’a pas renvoyé de catalogue correct.
++Stored lists failed. = Les listes enregistrées ont échoué.
++The source changed. = La source a changé.
++Stored lists are open in another window. = Les listes enregistrées sont ouvertes dans une autre fenêtre.
++Too little space for stored lists. = Pas assez de place pour enregistrer les listes.
++The provider closed. = Le fournisseur s’est fermé.
++The request was cancelled. = La demande a été annulée.
++Source = Source
++Stored lists were deleted. = Les listes enregistrées ont été supprimées.
++Pairing refused = Association refusée
++The gateway keeps restarting = La passerelle redémarre sans cesse
++No answer = Aucune réponse
++Blocked or unreachable = Bloqué ou injoignable
++Internet = Internet
++IPTVnator’s service on this TV did not start. Retry, restart the app, or add a home server in Settings. = Le service IPTVnator de cette télé n’a pas démarré. Réessayez, relancez l’app, ou ajoutez un serveur domestique dans les réglages.
++Aborted = Interrompu
++Playlist is directly readable from this browser. = La playlist peut être lue directement depuis cet appareil.
++Direct response is not an M3U playlist. = La réponse directe n’est pas une playlist M3U.
++Portal requires MAG/session headers; direct browser catalog is unavailable. = Le portail demande des en-têtes MAG ou de session : le catalogue direct est indisponible.
++Catalog endpoint is directly readable from this browser. = Le catalogue peut être lu directement depuis cet appareil.
++Direct endpoint returned an unsupported response. = La réponse directe n’est pas reconnue.
++Direct catalog could not be read (CORS, network, TLS or timeout). The connection setting is unchanged. = Le catalogue direct n’a pas pu être lu (CORS, réseau, TLS ou délai). Le réglage de connexion n’a pas changé.
++Direct media HTTP headers are reachable. Native decoding, audio and seeking still need a device playback test. = Les en-têtes de la vidéo sont accessibles directement. L’image, le son et les sauts restent à essayer sur l’appareil.
++Direct media headers could not be read. CORS failure does not establish whether native video playback works. = Les en-têtes de la vidéo n’ont pas pu être lus. Un refus CORS ne dit pas si la lecture fonctionne.
++Start a stream first to check its direct media address. = Lancez d’abord une lecture pour vérifier l’adresse directe de la vidéo.
++Stalker portals need IPTVnator’s home server on this TV. Add its address in Settings, Connection. = Les portails Stalker demandent le serveur domestique IPTVnator. Ajoutez son adresse dans Réglages, Connexion.
++Server access denied. Check the library access token. = Accès au serveur refusé. Vérifiez le jeton d’accès de la bibliothèque.
++The shared favorites request failed. = La demande des favoris partagés a échoué.
++Invalid shared favorite source. = Source de favori partagé incorrecte.
++The source has changed. Refresh the server library first. = La source a changé. Mettez d’abord à jour la bibliothèque du serveur.
++Invalid shared favorite list. = Liste de favoris partagés incorrecte.
++Invalid shared favorite receipt. = Confirmation de favori partagé incorrecte.
++Invalid shared favorite. = Favori partagé incorrect.
++Shared favorite is ambiguous. = Ce favori partagé correspond à plusieurs titres.
++Shared favorite is not available in this source. = Ce favori partagé n’est pas proposé par cette source.
++The server library is not connected. = La bibliothèque du serveur n’est pas connectée.
++Shared favorite source mismatch. = La source du favori partagé ne correspond pas.
++Shared favorite scope mismatch. = La portée du favori partagé ne correspond pas.
++Portal search is incomplete. = La recherche chez le fournisseur est incomplète.
++Provider request failed. Check the source and backend. = La demande au fournisseur a échoué. Vérifiez la source et le serveur.
++Invalid server source. = Source du serveur incorrecte.
++Server playlist has no channels. = La playlist du serveur n’a aucune chaîne.
++Server source has no address. = La source du serveur n’a pas d’adresse.
++Invalid server source field. = Champ de la source du serveur incorrect.
++Invalid MAG identity. = Identité MAG incorrecte.
++Enter a valid HTTP or HTTPS library URL without embedded credentials. = Saisissez une adresse de bibliothèque HTTP ou HTTPS sans identifiants à l’intérieur.
++The server library request failed. Your saved library is unchanged. = La demande à la bibliothèque du serveur a échoué. Votre bibliothèque enregistrée n’a pas changé.
++Server library unavailable. Check its address, network and allowed TV origin. Saved sources remain available. = La bibliothèque du serveur est indisponible. Vérifiez son adresse, le réseau et l’autorisation de la télé. Les sources enregistrées restent disponibles.
++This server does not offer a compatible shared library. = Ce serveur n’a pas de bibliothèque partagée compatible.
++The server library has changed. Connect again to confirm the new library. = La bibliothèque du serveur a changé. Reconnectez-vous pour confirmer la nouvelle.
++Invalid server library response. Saved sources are unchanged. = Réponse incorrecte de la bibliothèque. Les sources enregistrées n’ont pas changé.
++Invalid source identities in the server library. = Identités de sources incorrectes dans la bibliothèque du serveur.
++A server source is incomplete or unsupported. Saved sources are unchanged. = Une source du serveur est incomplète ou non prise en charge. Les sources enregistrées n’ont pas changé.
++A different server source already uses this ID. No source was overwritten. = Une autre source du serveur utilise déjà cet identifiant. Aucune source n’a été remplacée.
++Guide unavailable = Guide indisponible
++DRM streams are outside this prototype. = Les vidéos protégées (DRM) ne sont pas prises en charge.
++Series lookup is incomplete. = La recherche de la série est incomplète.
++The stream ended too early. = La vidéo s’est arrêtée trop tôt.
++No address. = Aucune adresse.
++The picture stopped. = L’image s’est arrêtée.
++The picture froze. = L’image s’est figée.
++Viewing progress could not be saved. Free TV storage and retry. = La position de lecture n’a pas pu être enregistrée. Libérez de la place sur la télé, puis réessayez.
++The position was refused. = La position a été refusée.
++Could not restore the saved position. It is preserved. Retry playback or choose a position on the timeline. = La position enregistrée n’a pas pu être reprise. Elle est gardée. Relancez la lecture ou choisissez un moment sur la barre.
++Reopen this series to refresh its episode. = Rouvrez cette série pour actualiser son épisode.
++Saved episode is no longer supplied by this series. = L’épisode enregistré n’est plus proposé par cette série.
++Invalid series response. Retry this series. = Réponse incorrecte pour cette série. Réessayez.
++Provider did not advance the series page. = Le fournisseur n’a pas envoyé la page suivante de la série.
++Provider supplied unrecognizable seasons. = Le fournisseur a envoyé des saisons illisibles.
++Provider supplied unrecognizable episodes. = Le fournisseur a envoyé des épisodes illisibles.
++Enter a valid MAC address. = Saisissez une adresse MAC correcte.
++No Stalker endpoint answered. Check the portal address and backend access. = Aucun portail Stalker n’a répondu. Vérifiez l’adresse du portail et l’accès au serveur.
++Authorization failed. = Autorisation refusée.
++Stalker rejected the session. Check account access and device identity. = Stalker a refusé la session. Vérifiez l’accès du compte et l’identité de l’appareil.
++Stalker could not complete this request. = Stalker n’a pas pu répondre à cette demande.
++Provider supplied no playback command. = Le fournisseur n’a pas donné d’adresse de lecture.
++Movie has no playable file. = Ce film n’a pas de fichier lisible.
++No playable HTTP stream was returned. = Aucune vidéo HTTP lisible n’a été renvoyée.
++Local save failed. Free TV storage and retry; this change was not saved. = L’enregistrement a échoué. Libérez de la place sur la télé, puis réessayez ; ce changement n’a pas été enregistré.
++Local TV storage could not be opened. = Le stockage de la télé n’a pas pu être ouvert.
++Close other IPTVnator TV windows to upgrade local storage. = Fermez les autres fenêtres de l’app pour mettre à jour le stockage.
++Unsupported TV data version. = Version des données de la télé non prise en charge.
++Local TV data could not be read. = Les données de la télé n’ont pas pu être lues.
++The save was refused. = L’enregistrement a été refusé.
++The save was aborted. = L’enregistrement a été interrompu.
++Load saved TV data before making changes. = Chargez les données de la télé avant de les modifier.
++Not ready = Pas prêt
++Failed = Échec
++Full HD = Full HD
++This movie has no complete stream ID and file extension or direct address. = Ce film n’a ni identifiant complet, ni adresse directe.
++Language = Langue
++licence = licence
++`;
 diff --git a/apps/tv/src/french-texts.ts b/apps/tv/src/french-texts.ts
 new file mode 100644
 index 0000000..248d0c3
@@ -4421,86 +5119,17 @@ index 0000000..248d0c3
 +`;
 diff --git a/apps/tv/src/french.ts b/apps/tv/src/french.ts
 new file mode 100644
-index 0000000..449e075
+index 0000000..04ed5ac
 --- /dev/null
 +++ b/apps/tv/src/french.ts
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,30 @@
++import { uiLanguage } from '@iptvnator/tv/util';
 +import { Fragment, options } from 'preact';
-+import { HOME_TEXTS } from './french-home';
-+import { TEXTS } from './french-texts';
++import { toFrench } from './french-lookup';
 +
-+const french = new Map(
-+    `${TEXTS.trim()}\n${HOME_TEXTS.trim()}`.split('\n').map((line) => {
-+        const at = line.indexOf(' = ');
-+        return [line.slice(0, at), line.slice(at + 3)] as const;
-+    })
-+);
-+const patterns: [RegExp, string][] = [
-+    [
-+        /^HTTP (\d+), login accepted \((\d+) ms\)$/,
-+        'Identifiants acceptés (HTTP $1, $2 ms)',
-+    ],
-+    [
-+        /^HTTP (\d+), login refused \((\d+) ms\)$/,
-+        'Identifiants refusés (HTTP $1, $2 ms)',
-+    ],
-+    [
-+        /^HTTP (\d+), not an Xtream answer \((\d+) ms\)$/,
-+        'Réponse inattendue (HTTP $1, $2 ms)',
-+    ],
-+    [/^No answer \((\d+) ms\)$/, 'Aucune réponse ($1 ms)'],
-+    [/^Blocked or unreachable \((\d+) ms\)$/, 'Bloqué ou injoignable ($1 ms)'],
-+    [
-+        /^Reconnecting in (\d+) seconds? \((.*)\)…$/,
-+        'Nouvelle connexion dans $1 s ($2)…',
-+    ],
-+    [
-+        /^The provider answered with error (\d+)\. .*$/,
-+        'Le serveur répond avec l’erreur $1. Vérifiez la source, puis réessayez.',
-+    ],
-+    [/^Last updated today, /, 'Mis à jour aujourd’hui, '],
-+    [/^Last updated yesterday, /, 'Mis à jour hier, '],
-+    [/^Last updated /, 'Mis à jour le '],
-+    [/^Subtitles · /, 'Sous-titres · '],
-+    [/^Synchronised at /, 'Synchronisé à '],
-+    [/^Remove “(.+)”\?$/, 'Supprimer «\u00a0$1\u00a0»\u00a0?'],
-+    [/^Unchanged · /, 'Inchangée · '],
-+    [/^Show removed channels again/, 'Réafficher les chaînes retirées'],
-+    [
-+        /^Channels · No answer from the provider$/,
-+        'Chaînes · Le fournisseur ne répond pas',
-+    ],
-+    [
-+        /^(Movies|Series) · No answer from the provider$/,
-+        'Films et séries · Le fournisseur ne répond pas',
-+    ],
-+    [/^Channels · /, 'Chaînes · '],
-+    [/^Category · /, 'Catégorie · '],
-+    [/^Start · /, 'Lire · '],
-+    [/^Movies · /, 'Films · '],
-+    [/^Series · /, 'Séries · '],
-+    [/^On television · /, 'En direct · '],
-+    [/^Episode options · /, 'Options de l’épisode · '],
-+    [/^in (\d+) (s|min)$/, 'dans $1 $2'],
-+    [/^(.+) watched · (.+) left$/, 'Vu : $1 · reste $2'],
-+    [/^(\d+ h(?: \d+ min)?) left$/, '$1 restantes'],
-+    [/^(< )?(\d+) min left$/, '$1$2 min restantes'],
-+    [/^1 title$/, '1 titre'],
-+    [/^1 channel$/, '1 chaîne'],
-+    [/^(\d+) channels$/, '$1 chaînes'],
-+    [/^(\d+) titles$/, '$1 titres'],
-+    [/^Season (\d+)$/, 'Saison $1'],
-+    [/^Resume (?:at |from )/, 'Reprendre à '],
-+    [/^Playback did not start.*/, 'La lecture n’a pas démarré. Réessayez.'],
-+];
-+export const translate = (text: string) => {
-+    const key = text.trim().replace(/\s+/g, ' ');
-+    const found = french.get(key);
-+    if (found !== undefined) return text.replace(text.trim(), () => found);
-+    for (const [pattern, french] of patterns)
-+        if (pattern.test(text)) return text.replace(pattern, french);
-+    return text;
-+};
++/** Texts are written in English; French is laid over them as they are drawn. */
++const translate = (text: string) =>
++    uiLanguage() === 'fr' ? toFrench(text) : text;
 +
 +const ATTRIBUTES = ['aria-label', 'placeholder', 'title'];
 +const child = (value: unknown): unknown =>
@@ -4515,6 +5144,8 @@ index 0000000..449e075
 +    // Only what reaches the page: component props may be keys or identifiers.
 +    if (typeof vnode.type === 'string' || vnode.type === Fragment) {
 +        const props = vnode.props as Record<string, unknown>;
++        // Names sent by a provider, even when they read like one of ours.
++        if (props.translate === false) return previous?.(vnode);
 +        props.children = child(props.children);
 +        for (const name of ATTRIBUTES)
 +            if (typeof props[name] === 'string')
@@ -4522,7 +5153,6 @@ index 0000000..449e075
 +    }
 +    previous?.(vnode);
 +};
-+document.documentElement.lang = 'fr';
 diff --git a/apps/tv/src/legacy-layout.css b/apps/tv/src/legacy-layout.css
 index 035c753..6d19eb6 100644
 --- a/apps/tv/src/legacy-layout.css
@@ -7408,10 +8038,11 @@ index abf0b4c..0be2b6e 100644
          );
 diff --git a/libs/tv/data-access/src/vega-native.ts b/libs/tv/data-access/src/vega-native.ts
 new file mode 100644
-index 0000000..e223686
+index 0000000..601f539
 --- /dev/null
 +++ b/libs/tv/data-access/src/vega-native.ts
-@@ -0,0 +1,230 @@
+@@ -0,0 +1,237 @@
++import { uiLanguage } from '@iptvnator/tv/util';
 +import { tvLog } from './tv-log';
 +import type { OpenStream } from './vega-stream';
 +
@@ -7626,7 +8257,13 @@ index 0000000..e223686
 +        for (const name of keyEvents)
 +            window.addEventListener(name, forward, true);
 +        tvLog().info('player', 'Playing with the Vega OS player');
-+        send({ type: 'play', url, title: options.title, live: options.live });
++        send({
++            type: 'play',
++            url,
++            title: options.title,
++            live: options.live,
++            language: uiLanguage(),
++        });
 +    }
 +    start();
 +
@@ -7644,11 +8281,12 @@ index 0000000..e223686
 +}
 diff --git a/libs/tv/data-access/src/vega-remux.ts b/libs/tv/data-access/src/vega-remux.ts
 new file mode 100644
-index 0000000..4c49cf7
+index 0000000..dc81791
 --- /dev/null
 +++ b/libs/tv/data-access/src/vega-remux.ts
-@@ -0,0 +1,330 @@
+@@ -0,0 +1,334 @@
 +import { filmVersions, type Version, type VersionId } from './film-versions';
++import { uiLanguage } from '@iptvnator/tv/util';
 +import { tvLog } from './tv-log';
 +import { hasNativePlayer } from './vega-native';
 +import type {
@@ -7739,16 +8377,16 @@ index 0000000..4c49cf7
 +        (code): code is string => !!code
 +    );
 +
-+const names = (() => {
++const names = () => {
 +    try {
-+        return new Intl.DisplayNames(['fr'], {
++        return new Intl.DisplayNames([uiLanguage()], {
 +            type: 'language',
 +            fallback: 'none',
 +        });
 +    } catch {
 +        return undefined;
 +    }
-+})();
++};
 +/** Labels for a menu: tracks that would read the same are numbered. */
 +export function audioLabels(tracks: readonly AudioChoice[]) {
 +    return numbered(tracks.map(audioLabel));
@@ -7764,7 +8402,9 @@ index 0000000..4c49cf7
 +        const base = audioLabel({ ...track, codec: '', channels: 0 }, index);
 +        const kind =
 +            track.forced || /forc/i.test(track.name)
-+                ? 'Forcés'
++                ? uiLanguage() === 'fr'
++                    ? 'Forcés'
++                    : 'Forced'
 +                : /\bSDH\b|sourd|malentend/i.test(track.name)
 +                  ? 'SDH'
 +                  : '';
@@ -7777,13 +8417,14 @@ index 0000000..4c49cf7
 +    let language: string | undefined;
 +    if (track.language !== 'und')
 +        try {
-+            language = names?.of(track.language);
++            language = names()?.of(track.language);
 +        } catch {
 +            // Not a language code.
 +        }
 +    const base = language
 +        ? language[0].toUpperCase() + language.slice(1)
-+        : track.name || `Piste ${index + 1}`;
++        : track.name ||
++          `${uiLanguage() === 'fr' ? 'Piste' : 'Track'} ${index + 1}`;
 +    const variant = /\b(VFF|VFQ|VFI|VF2|VOSTFR|VO|VF)\b/i.exec(track.name)?.[1];
 +    const sound =
 +        track.channels >= 8 ? '7.1' : track.channels >= 6 ? '5.1' : '';
@@ -8757,7 +9398,7 @@ index 377c1fe..d86ce1a 100644
      }
  }
 diff --git a/libs/tv/feature/src/about.tsx b/libs/tv/feature/src/about.tsx
-index eae893f..8917a88 100644
+index eae893f..295294b 100644
 --- a/libs/tv/feature/src/about.tsx
 +++ b/libs/tv/feature/src/about.tsx
 @@ -3,6 +3,8 @@ import { tvPlatformLabels } from '@iptvnator/tv/util';
@@ -8781,7 +9422,7 @@ index eae893f..8917a88 100644
 +                ? `Tivi ${build.tivi.version} (build ${build.tivi.build})`
 +                : 'Not available',
 +        ],
-+        ['Projet d’origine', `Basé sur IPTVnator ${build.releaseVersion}`],
++        ['Original project', `Based on IPTVnator ${build.releaseVersion}`],
          [
              'Revision',
              build.revision
@@ -8790,47 +9431,56 @@ index eae893f..8917a88 100644
      ];
      return (
 -        <section class="about-page" aria-label="About IPTVnator TV">
-+        <section class="about-page" aria-label="À propos">
++        <section class="about-page" aria-label="About">
              <h2>About {build.title}</h2>
              <p class="muted">
 -                An open-source IPTV player for your playlists and portals.
-+                Lecteur IPTV pour vos playlists. Basé sur le projet libre
-+                IPTVnator (licence MIT), sans lien officiel avec lui.
++                IPTV player for your playlists. Based on the open source project
++                IPTVnator (MIT licence), with no official link to it.
              </p>
              <div class="about-columns">
                  {groups.map(([heading, rows]) => (
-@@ -70,6 +78,25 @@ export function About({ build }: { build: TvBuildInfo }) {
+@@ -70,11 +78,30 @@ export function About({ build }: { build: TvBuildInfo }) {
                      </section>
                  ))}
              </div>
 +            <section class="about-project">
-+                <h3>Confidentialité</h3>
++                <h3>Privacy</h3>
 +                <p>
-+                    Vos playlists, identifiants, favoris et positions de lecture
-+                    restent sur cette télé, et sur votre ordinateur si vous
-+                    utilisez la passerelle. L’auteur ne reçoit aucune donnée.
-+                    L’app contacte vos sources, et TMDB si vous donnez une clé.
++                    Your playlists, logins, favorites and viewing positions stay
++                    on this TV, and on your computer if you use the gateway. The
++                    author receives no data. The app contacts your sources, and
++                    TMDB if you give a key.
 +                </p>
-+                <p class="muted">
++                <p class="muted" translate={false}>
 +                    github.com/greunder/tivi/blob/main/CONFIDENTIALITE.md
 +                </p>
 +            </section>
 +            <section class="about-project">
-+                <h3>Démonstration</h3>
++                <h3>Demo</h3>
 +                <p class="muted">
-+                    Big Buck Bunny, Sintel, Tears of Steel et Elephants Dream :
-+                    © Blender Foundation, licence CC BY.
++                    Big Buck Bunny, Sintel, Tears of Steel and Elephants Dream:
++                    © Blender Foundation, CC BY licence.
 +                </p>
 +            </section>
              <section class="about-project">
                  <h3>Project & source code</h3>
                  <p>{build.projectUrl}</p>
+                 <p class="muted">
+-                    {build.vendor} · {build.license} license
++                    {build.vendor} · {build.license} licence
+                 </p>
+             </section>
+         </section>
 diff --git a/libs/tv/feature/src/app.tsx b/libs/tv/feature/src/app.tsx
-index 238c370..376de42 100644
+index 238c370..d3ffd1f 100644
 --- a/libs/tv/feature/src/app.tsx
 +++ b/libs/tv/feature/src/app.tsx
-@@ -13,15 +13,14 @@ import { playerNeedsAttention, usePlayerControls } from './player-controls';
+@@ -11,17 +11,17 @@ import { Favorites } from './favorites';
+ import { History } from './history';
+ import { playerNeedsAttention, usePlayerControls } from './player-controls';
  import { useEffect, useRef } from 'preact/hooks';
++import { setUiLanguage } from '@iptvnator/tv/util';
  import { useTv } from './use-tv';
  import { MainRail } from './main-rail';
 -import { Sources } from './forms';
@@ -8848,7 +9498,7 @@ index 238c370..376de42 100644
  import { useMetadata } from './use-metadata';
  import { useSeriesContext } from './use-series-context';
  import { useSeriesDetails } from './use-series-details';
-@@ -30,16 +29,14 @@ import { useTvRemote } from './use-tv-remote';
+@@ -30,16 +30,16 @@ import { useTvRemote } from './use-tv-remote';
  import { useBackendUnavailable } from './use-backend-unavailable';
  import { ConnectionAlerts } from './connection-alerts';
  import { PersonPage } from './person-page';
@@ -8864,11 +9514,13 @@ index 238c370..376de42 100644
 -    });
      const video = useRef<HTMLVideoElement>(null);
      const tv = useTv(video);
++    // Before anything is drawn: the texts are translated as they are made.
++    setUiLanguage(tv.data.language);
 +    const posters = usePosterLookup(tv);
      const backendUnavailable = useBackendUnavailable({
          enabled: tv.connectionEnabled,
          connecting: tv.connecting,
-@@ -65,6 +62,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
+@@ -65,6 +65,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
          player: tv.player.current,
          restore: tv.restorePlaybackFocus,
          startOver: tv.startOver,
@@ -8876,7 +9528,7 @@ index 238c370..376de42 100644
      });
      useSeriesContext(tv);
      const browse = useLiveBrowse(tv);
-@@ -99,16 +97,13 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
+@@ -99,16 +100,13 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
      const feature = useHomeFeature(tv, vod.lists, vod.revision);
      const cinematic = r.view === 'home' || r.view === 'detail';
      const metadata = useMetadata(
@@ -8897,7 +9549,7 @@ index 238c370..376de42 100644
          home:
              r.view === 'home' && metadata.item
                  ? tv.home.map((item) =>
-@@ -118,158 +113,167 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
+@@ -118,158 +116,167 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
      };
      const controls = usePlayerControls(
          tv.fullscreen,
@@ -9210,10 +9862,10 @@ index 238c370..376de42 100644
  }
 diff --git a/libs/tv/feature/src/catalog-categories.tsx b/libs/tv/feature/src/catalog-categories.tsx
 new file mode 100644
-index 0000000..e3c68d8
+index 0000000..2855acf
 --- /dev/null
 +++ b/libs/tv/feature/src/catalog-categories.tsx
-@@ -0,0 +1,113 @@
+@@ -0,0 +1,118 @@
 +import { focusFirstRow, reveal, TvIcon } from '@iptvnator/tv/ui';
 +import { WATCHED } from './navigation';
 +import { useEffect, useRef } from 'preact/hooks';
@@ -9321,7 +9973,12 @@ index 0000000..e3c68d8
 +                    }}
 +                >
 +                    <TvIcon name={id === WATCHED ? 'history' : 'movies'} />
-+                    <span>{plainName(name)}</span>
++                    <span
++                        // The first two are ours, the rest is the provider's.
++                        translate={!id || id === WATCHED ? undefined : false}
++                    >
++                        {plainName(name)}
++                    </span>
 +                </button>
 +            ))}
 +        </nav>
@@ -9329,10 +9986,10 @@ index 0000000..e3c68d8
 +}
 diff --git a/libs/tv/feature/src/channel-menu.tsx b/libs/tv/feature/src/channel-menu.tsx
 new file mode 100644
-index 0000000..1244627
+index 0000000..0ee071f
 --- /dev/null
 +++ b/libs/tv/feature/src/channel-menu.tsx
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,108 @@
 +import { restoreFocus, TvDialog } from '@iptvnator/tv/ui';
 +import type { Media } from '@iptvnator/tv/util';
 +import type { TvModel } from './use-tv';
@@ -9368,7 +10025,12 @@ index 0000000..1244627
 +    ) : null;
 +    if ('category' in row)
 +        return (
-+            <TvDialog title={row.name} close={close} className="tv-card-menu">
++            <TvDialog
++                title={row.name}
++                named
++                close={close}
++                className="tv-card-menu"
++            >
 +                <div class="tv-card-options">
 +                    <button
 +                        data-dialog-initial
@@ -9384,7 +10046,12 @@ index 0000000..1244627
 +        );
 +    const { channel, next } = row;
 +    return (
-+        <TvDialog title={channel.title} close={close} className="tv-card-menu">
++        <TvDialog
++            title={channel.title}
++            named
++            close={close}
++            className="tv-card-menu"
++        >
 +            <div class="tv-card-options">
 +                <button
 +                    data-dialog-initial
@@ -9433,10 +10100,11 @@ index 0000000..1244627
 +}
 diff --git a/libs/tv/feature/src/companion-settings.tsx b/libs/tv/feature/src/companion-settings.tsx
 new file mode 100644
-index 0000000..bc962f2
+index 0000000..cdfde95
 --- /dev/null
 +++ b/libs/tv/feature/src/companion-settings.tsx
-@@ -0,0 +1,213 @@
+@@ -0,0 +1,214 @@
++import { uiLocale } from '@iptvnator/tv/util';
 +import { restoreFocus } from '@iptvnator/tv/ui';
 +import { useEffect, useState } from 'preact/hooks';
 +import type { TvModel } from './use-tv';
@@ -9573,7 +10241,7 @@ index 0000000..bc962f2
 +                            : status === 'synced' && link.lastSync
 +                              ? `Synchronised at ${new Date(
 +                                    link.lastSync
-+                                ).toLocaleTimeString('fr-FR', {
++                                ).toLocaleTimeString(uiLocale(), {
 +                                    hour: '2-digit',
 +                                    minute: '2-digit',
 +                                })}`
@@ -9700,7 +10368,7 @@ index ca6e7f6..7201df2 100644
                  </div>
              ) : null}
 diff --git a/libs/tv/feature/src/detail.tsx b/libs/tv/feature/src/detail.tsx
-index 69d27b9..c4655aa 100644
+index 69d27b9..1a1a0f1 100644
 --- a/libs/tv/feature/src/detail.tsx
 +++ b/libs/tv/feature/src/detail.tsx
 @@ -1,8 +1,6 @@
@@ -9735,7 +10403,8 @@ index 69d27b9..c4655aa 100644
 +            {item.poster && !missing?.has(item.poster) ? (
 +                <img src={item.poster} alt="" decoding="sync" />
              ) : (
-                 <span>{item.title}</span>
+-                <span>{item.title}</span>
++                <span translate={false}>{item.title}</span>
              )}
          </div>
      );
@@ -9824,7 +10493,7 @@ index 69d27b9..c4655aa 100644
      const action = primary;
      const saved = tv.isFavorite(item);
      const position = tv.data.positions[item.id];
-@@ -84,7 +91,7 @@ export function Detail({
+@@ -84,10 +91,10 @@ export function Detail({
      return (
          <>
              <section class="detail-hero">
@@ -9832,7 +10501,11 @@ index 69d27b9..c4655aa 100644
 +                <DetailPoster item={item} missing={page?.missing} />
                  <div>
                      <span class="eyebrow">{item.kind.toUpperCase()}</span>
-                     <h1>{mediaTitle(item)}</h1>
+-                    <h1>{mediaTitle(item)}</h1>
++                    <h1 translate={false}>{mediaTitle(item)}</h1>
+                     {item.kind === 'episode' ? (
+                         <div class="muted">
+                             S{item.season ?? 1} · E{item.episode ?? 1} ·{' '}
 @@ -106,24 +113,34 @@ export function Detail({
                          <WatchStatus progress={position} />
                      ) : null}
@@ -10300,7 +10973,7 @@ index 0000000..8950cbb
 +}
 diff --git a/libs/tv/feature/src/film-versions.tsx b/libs/tv/feature/src/film-versions.tsx
 new file mode 100644
-index 0000000..fb086ca
+index 0000000..dabfc04
 --- /dev/null
 +++ b/libs/tv/feature/src/film-versions.tsx
 @@ -0,0 +1,74 @@
@@ -10357,7 +11030,7 @@ index 0000000..fb086ca
 +                    setNear(false);
 +            }}
 +        >
-+            {near && versions ? (
++            {near && versions?.some(({ select }) => select) ? (
 +                <div role="radiogroup" aria-label="Version">
 +                    {versions.map(({ id, label, active, select }) => (
 +                        <button
@@ -10741,7 +11414,7 @@ index 4a360f6..e756529 100644
          </>
      );
 diff --git a/libs/tv/feature/src/grid-guide-rows.tsx b/libs/tv/feature/src/grid-guide-rows.tsx
-index f21f68d..9ff0607 100644
+index f21f68d..0aa1099 100644
 --- a/libs/tv/feature/src/grid-guide-rows.tsx
 +++ b/libs/tv/feature/src/grid-guide-rows.tsx
 @@ -5,7 +5,13 @@ import {
@@ -10768,7 +11441,7 @@ index f21f68d..9ff0607 100644
      loadMore: () => void;
      more: boolean;
      busy: boolean;
-@@ -104,7 +110,7 @@ export function GridGuideRows({
+@@ -104,11 +110,13 @@ export function GridGuideRows({
                                      onKeyDown={(e) =>
                                          navigation.key(e, row, undefined, true)
                                      }
@@ -10777,7 +11450,14 @@ index f21f68d..9ff0607 100644
                                  >
                                      <ChannelLogo src={item.poster} />
                                      <span>
-@@ -158,9 +164,11 @@ export function GridGuideRows({
+-                                        <strong>{item.title}</strong>
++                                        <strong translate={false}>
++                                            {item.title}
++                                        </strong>
+                                         <small>
+                                             {playingId === item.id
+                                                 ? '● Playing'
+@@ -158,9 +166,11 @@ export function GridGuideRows({
                                                  onKeyDown={(e) =>
                                                      navigation.key(e, row, p)
                                                  }
@@ -10791,7 +11471,7 @@ index f21f68d..9ff0607 100644
                                                  <strong>{p.title}</strong>
                                              </button>
                                          );
-@@ -180,7 +188,7 @@ export function GridGuideRows({
+@@ -180,7 +190,7 @@ export function GridGuideRows({
                                              onKeyDown={(e) =>
                                                  navigation.key(e, row)
                                              }
@@ -10837,10 +11517,15 @@ index bf352aa..dc05e64 100644
              )}
          </div>
 diff --git a/libs/tv/feature/src/grid-schedule.tsx b/libs/tv/feature/src/grid-schedule.tsx
-index 721bab8..df90ad2 100644
+index 721bab8..c6bb307 100644
 --- a/libs/tv/feature/src/grid-schedule.tsx
 +++ b/libs/tv/feature/src/grid-schedule.tsx
-@@ -6,6 +6,10 @@ import {
+@@ -1,3 +1,4 @@
++import { uiLocale } from '@iptvnator/tv/util';
+ import {
+     useEffect,
+     useLayoutEffect,
+@@ -6,6 +7,10 @@ import {
      useState,
  } from 'preact/hooks';
  import {
@@ -10851,7 +11536,7 @@ index 721bab8..df90ad2 100644
      GUIDE_HOUR,
      GUIDE_SPAN,
      gridProgramAt,
-@@ -14,27 +18,48 @@ import {
+@@ -14,27 +19,48 @@ import {
  } from '@iptvnator/tv/util';
  import { restoreFocus } from '@iptvnator/tv/ui';
  import { useGridGuide, useGridRows } from './use-grid-guide';
@@ -10903,7 +11588,7 @@ index 721bab8..df90ad2 100644
      );
      const items = useMemo(
          () =>
-@@ -49,7 +74,14 @@ export function GridSchedule({
+@@ -49,7 +75,14 @@ export function GridSchedule({
          [catalog.catalog.items]
      );
      const [visible, setVisible] = useState<typeof items>([]);
@@ -10919,7 +11604,7 @@ index 721bab8..df90ad2 100644
      const navigation = useGridNavigation(
          items,
          guide.schedules,
-@@ -58,11 +90,14 @@ export function GridSchedule({
+@@ -58,11 +91,14 @@ export function GridSchedule({
          catalog.loadMore,
          catalog.hasMore
      );
@@ -10934,7 +11619,7 @@ index 721bab8..df90ad2 100644
      useEffect(() => setVisible(indices.map((i) => items[i])), [items, indices]);
      useEffect(() => {
          const timer = setInterval(() => setNow(Date.now()), 30000);
-@@ -146,7 +181,44 @@ export function GridSchedule({
+@@ -146,7 +182,44 @@ export function GridSchedule({
              restoreFocus('player-toggle');
          }
      };
@@ -10980,7 +11665,27 @@ index 721bab8..df90ad2 100644
      return (
          <>
              <div class="grid-toolbar">
-@@ -259,6 +331,17 @@ export function GridSchedule({
+@@ -176,7 +249,7 @@ export function GridSchedule({
+                     ← Earlier
+                 </button>
+                 <span class="grid-date">
+-                    {new Date(axis.startMs).toLocaleDateString([], {
++                    {new Date(axis.startMs).toLocaleDateString(uiLocale(), {
+                         weekday: 'short',
+                         day: 'numeric',
+                         month: 'short',
+@@ -222,7 +295,9 @@ export function GridSchedule({
+                             ? ` · ${gridTime(program.start)}–${gridTime(program.end)}`
+                             : ''}
+                     </small>
+-                    <h2>{program?.title ?? 'Live TV'}</h2>
++                    <h2 translate={program ? false : undefined}>
++                        {program?.title ?? 'Live TV'}
++                    </h2>
+                     <div
+                         class="grid-description"
+                         tabIndex={0}
+@@ -259,6 +334,17 @@ export function GridSchedule({
                      >
                          Watch live ▶
                      </button>
@@ -10999,12 +11704,13 @@ index 721bab8..df90ad2 100644
                          onClick={() =>
                              navigation.focus(
 diff --git a/libs/tv/feature/src/history.tsx b/libs/tv/feature/src/history.tsx
-index 143b5be..210614f 100644
+index 143b5be..b506ab5 100644
 --- a/libs/tv/feature/src/history.tsx
 +++ b/libs/tv/feature/src/history.tsx
-@@ -1,102 +1,360 @@
+@@ -1,102 +1,361 @@
 -import { Empty, restoreFocus } from '@iptvnator/tv/ui';
 -import type { Media } from '@iptvnator/tv/util';
++import { uiLocale } from '@iptvnator/tv/util';
 +import { Empty, restoreFocus, TvDialog, TvIcon } from '@iptvnator/tv/ui';
 +import { storedMediaPoster } from '@iptvnator/tv/data-access';
 +import {
@@ -11039,7 +11745,7 @@ index 143b5be..210614f 100644
 +        ? 'Today'
 +        : days === 1
 +          ? 'Yesterday'
-+          : new Date(time).toLocaleDateString('fr-FR', {
++          : new Date(time).toLocaleDateString(uiLocale(), {
 +                day: 'numeric',
 +                month: 'long',
 +            });
@@ -11107,7 +11813,7 @@ index 143b5be..210614f 100644
 +                    ) : null}
 +                </span>
 +                <span class="history-text">
-+                    <strong>{mediaTitle(item)}</strong>
++                    <strong translate={false}>{mediaTitle(item)}</strong>
 +                    {detail.length ? <small>{detail.join(' · ')}</small> : null}
 +                </span>
 +                <span class="history-when">
@@ -11768,8 +12474,30 @@ index 73c50bf..f270d39 100644
 +export { updateLists } from './use-playlist-update';
 +export { createSourceEditor } from './source-editor';
 +export { TitlePages } from './title-pages';
+diff --git a/libs/tv/feature/src/library-settings.tsx b/libs/tv/feature/src/library-settings.tsx
+index a5b13db..d211fb9 100644
+--- a/libs/tv/feature/src/library-settings.tsx
++++ b/libs/tv/feature/src/library-settings.tsx
+@@ -1,3 +1,4 @@
++import { uiLocale } from '@iptvnator/tv/util';
+ import { TvDialog, TvSelect } from '@iptvnator/tv/ui';
+ import { useLayoutEffect, useState } from 'preact/hooks';
+ import type { TvModel } from './use-tv';
+@@ -65,9 +66,9 @@ export function LibrarySettings({ tv }: { tv: TvModel }) {
+                 <>
+                     <p class="muted">
+                         Last synchronized:{' '}
+-                        {new Date(saved.lastSync).toLocaleString()}. Sources
+-                        refresh on launch, on return and every minute while not
+-                        playing.
++                        {new Date(saved.lastSync).toLocaleString(uiLocale())}.
++                        Sources refresh on launch, on return and every minute
++                        while not playing.
+                     </p>
+                     <div class="filters">
+                         <button
 diff --git a/libs/tv/feature/src/live-channels.tsx b/libs/tv/feature/src/live-channels.tsx
-index 54fb04d..8af8308 100644
+index 54fb04d..2640340 100644
 --- a/libs/tv/feature/src/live-channels.tsx
 +++ b/libs/tv/feature/src/live-channels.tsx
 @@ -1,7 +1,11 @@
@@ -11818,6 +12546,15 @@ index 54fb04d..8af8308 100644
                          aria-pressed={tv.selected?.id === item.id}
                          onFocus={() => tv.setSelected(item)}
                          onClick={() => {
+@@ -111,7 +129,7 @@ function Channels({
+                         </span>
+                         <ChannelLogo src={item.poster} />
+                         <span>
+-                            <strong>{item.title}</strong>
++                            <strong translate={false}>{item.title}</strong>
+                             <ChannelStatus
+                                 tv={tv}
+                                 item={item}
 @@ -130,23 +148,53 @@ function Channels({
  export function LiveChannels({
      tv,
@@ -11941,10 +12678,11 @@ index 54fb04d..8af8308 100644
              <div
 diff --git a/libs/tv/feature/src/live-controls.tsx b/libs/tv/feature/src/live-controls.tsx
 new file mode 100644
-index 0000000..713214d
+index 0000000..ad40c28
 --- /dev/null
 +++ b/libs/tv/feature/src/live-controls.tsx
-@@ -0,0 +1,187 @@
+@@ -0,0 +1,192 @@
++import { uiLocale } from '@iptvnator/tv/util';
 +import { SubtitleOptions } from './subtitles';
 +import { useEffect, useState } from 'preact/hooks';
 +import { ChannelLogo } from '@iptvnator/tv/ui';
@@ -11956,7 +12694,7 @@ index 0000000..713214d
 +import { ProgressSaveNotice } from './progress-save-notice';
 +
 +const clock = (time: number) =>
-+    new Date(time).toLocaleTimeString('fr-FR', {
++    new Date(time).toLocaleTimeString(uiLocale(), {
 +        hour: '2-digit',
 +        minute: '2-digit',
 +    });
@@ -12033,11 +12771,15 @@ index 0000000..713214d
 +                        <div class="live-channel">
 +                            <ChannelLogo src={item.poster} />
 +                            <div>
-+                                <h1>{mediaTitle(item)}</h1>
++                                <h1 translate={false}>{mediaTitle(item)}</h1>
 +                            </div>
 +                        </div>
 +                        <p class="live-now">
-+                            {now ? <strong>{now.program.title}</strong> : null}
++                            {now ? (
++                                <strong translate={false}>
++                                    {now.program.title}
++                                </strong>
++                            ) : null}
 +                            <span class="live-badge">LIVE</span>
 +                        </p>
 +                        {now?.program.description ? (
@@ -12414,10 +13156,32 @@ index 8325b42..d83da10 100644
                  )}
              </div>
 diff --git a/libs/tv/feature/src/live.tsx b/libs/tv/feature/src/live.tsx
-index 74c012a..f2bbfd2 100644
+index 74c012a..f259337 100644
 --- a/libs/tv/feature/src/live.tsx
 +++ b/libs/tv/feature/src/live.tsx
-@@ -30,6 +30,15 @@ function Programme({ program }: { program: TvModel['epg'][number] }) {
+@@ -1,10 +1,11 @@
++import { uiLocale } from '@iptvnator/tv/util';
+ import { isBackKey } from '@iptvnator/tv/util';
+ import { LiveChannels } from './live-channels';
+ import { useLiveBrowse } from './use-live-browse';
+ import { useEffect, useRef, useState } from 'preact/hooks';
+ import { TvModel } from './use-tv';
+ const clock = (time: number) =>
+-    new Date(time).toLocaleTimeString([], {
++    new Date(time).toLocaleTimeString(uiLocale(), {
+         hour: '2-digit',
+         minute: '2-digit',
+     });
+@@ -15,7 +16,7 @@ function Programme({ program }: { program: TvModel['epg'][number] }) {
+         <div class={`programme${onAir ? ' is-now' : ''}`}>
+             <time>{clock(program.start)}</time>
+             <div>
+-                <strong>{program.title}</strong>
++                <strong translate={false}>{program.title}</strong>
+                 <small>{onAir ? 'Now playing' : clock(program.end)}</small>
+                 {onAir ? (
+                     <span class="programme-progress" aria-hidden="true">
+@@ -30,6 +31,15 @@ function Programme({ program }: { program: TvModel['epg'][number] }) {
          </div>
      );
  }
@@ -12433,7 +13197,7 @@ index 74c012a..f2bbfd2 100644
  export function Live({
      tv,
      browse,
-@@ -65,17 +74,40 @@ export function Live({
+@@ -65,17 +75,40 @@ export function Live({
                  ) {
                      event.preventDefault();
                      event.stopPropagation();
@@ -12478,7 +13242,7 @@ index 74c012a..f2bbfd2 100644
                              onClick={() => {
                                  if (tv.playing) void tv.play(tv.playing);
                              }}
-@@ -89,56 +121,22 @@ export function Live({
+@@ -89,56 +122,22 @@ export function Live({
                  </div>
                  <div class="section-title">
                      <h2>{selected?.title ?? 'Programme guide'}</h2>
@@ -12592,7 +13356,7 @@ index 2b8b022..6dc2307 100644
                          }}
                      >
 diff --git a/libs/tv/feature/src/metadata-credits.tsx b/libs/tv/feature/src/metadata-credits.tsx
-index 3b2658a..464c14b 100644
+index 3b2658a..352f755 100644
 --- a/libs/tv/feature/src/metadata-credits.tsx
 +++ b/libs/tv/feature/src/metadata-credits.tsx
 @@ -4,9 +4,12 @@ import { PersonAvatar } from './person-avatar';
@@ -12608,7 +13372,7 @@ index 3b2658a..464c14b 100644
      open: (person: { tmdbId: number; name: string }) => void;
  }) {
      const metadata = item.metadata;
-@@ -34,7 +37,11 @@ export function MetadataCredits({
+@@ -34,10 +37,16 @@ export function MetadataCredits({
                              >
                                  <PersonAvatar
                                      name={person.name}
@@ -12620,7 +13384,13 @@ index 3b2658a..464c14b 100644
 +                                    }
                                  />
                                  <span>
-                                     <strong>{person.name}</strong>
+-                                    <strong>{person.name}</strong>
++                                    <strong translate={false}>
++                                        {person.name}
++                                    </strong>
+                                     <small>{person.role}</small>
+                                 </span>
+                             </button>
 diff --git a/libs/tv/feature/src/native-player-view.tsx b/libs/tv/feature/src/native-player-view.tsx
 index 51fcf34..82f3eee 100644
 --- a/libs/tv/feature/src/native-player-view.tsx
@@ -13451,13 +14221,13 @@ index 0000000..82f3e7e
 +}
 diff --git a/libs/tv/feature/src/playlists.tsx b/libs/tv/feature/src/playlists.tsx
 new file mode 100644
-index 0000000..f262896
+index 0000000..8218ce8
 --- /dev/null
 +++ b/libs/tv/feature/src/playlists.tsx
-@@ -0,0 +1,229 @@
+@@ -0,0 +1,230 @@
 +import { restoreFocus, TvDialog } from '@iptvnator/tv/ui';
 +import {
-+    DEMO_SOURCE,
++    demoSource,
 +    isBackKey,
 +    lastUpdatedLabel,
 +    type Source,
@@ -13520,7 +14290,7 @@ index 0000000..f262896
 +                        <button
 +                            type="button"
 +                            data-focus="playlist:demo"
-+                            onClick={() => void tv.saveSource(DEMO_SOURCE, '')}
++                            onClick={() => void tv.saveSource(demoSource(), '')}
 +                        >
 +                            Try the demonstration
 +                        </button>
@@ -13592,6 +14362,7 @@ index 0000000..f262896
 +                <TvDialog
 +                    key="actions"
 +                    title={source.name}
++                    named
 +                    close={() => close(row(source.id))}
 +                    className="tv-card-menu"
 +                >
@@ -13685,17 +14456,33 @@ index 0000000..f262896
 +    );
 +}
 diff --git a/libs/tv/feature/src/programme-guide.tsx b/libs/tv/feature/src/programme-guide.tsx
-index 953fa7a..e4270cd 100644
+index 953fa7a..8e950bc 100644
 --- a/libs/tv/feature/src/programme-guide.tsx
 +++ b/libs/tv/feature/src/programme-guide.tsx
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,7 @@
++import { uiLocale } from '@iptvnator/tv/util';
  import { HorizontalRail } from '@iptvnator/tv/ui';
  import {
 +    canReplay,
      GuideProgram,
      guidePrograms,
      Media,
-@@ -34,15 +35,23 @@ export function ProgrammeGuide({
+@@ -16,12 +18,12 @@ import {
+ } from 'preact/hooks';
+ 
+ const time = (value: number) =>
+-    new Date(value).toLocaleTimeString([], {
++    new Date(value).toLocaleTimeString(uiLocale(), {
+         hour: '2-digit',
+         minute: '2-digit',
+     });
+ const date = (value: number) =>
+-    new Date(value).toLocaleDateString([], {
++    new Date(value).toLocaleDateString(uiLocale(), {
+         weekday: 'short',
+         month: 'short',
+         day: 'numeric',
+@@ -34,24 +36,36 @@ export function ProgrammeGuide({
      sourceName,
      error,
      close,
@@ -13721,16 +14508,23 @@ index 953fa7a..e4270cd 100644
      return (
          <div class="programme-guide">
              <header class="programme-guide-header">
-@@ -51,7 +60,7 @@ export function ProgrammeGuide({
-                     <h1>{channel?.title ?? 'Live TV'}</h1>
-                     <p class="muted source-name">{sourceName}</p>
+                 <div>
+                     <span class="muted">Programme guide</span>
+-                    <h1>{channel?.title ?? 'Live TV'}</h1>
+-                    <p class="muted source-name">{sourceName}</p>
++                    <h1 translate={channel ? false : undefined}>
++                        {channel?.title ?? 'Live TV'}
++                    </h1>
++                    <p class="muted source-name" translate={false}>
++                        {sourceName}
++                    </p>
                  </div>
 -                <button data-focus="guide-close" onClick={close}>
 +                <button ref={closing} data-focus="guide-close" onClick={close}>
                      Close programme ×
                  </button>
              </header>
-@@ -59,16 +68,31 @@ export function ProgrammeGuide({
+@@ -59,16 +73,31 @@ export function ProgrammeGuide({
                  <p role="status" class="muted">
                      {!enabled
                          ? 'Programme guide is disabled in Settings.'
@@ -13765,7 +14559,7 @@ index 953fa7a..e4270cd 100644
      const [now, setNow] = useState(Date.now);
      const [selection, setSelection] = useState(
          () => (programmeNow(rows, now) ?? rows[0]).id
-@@ -99,7 +123,15 @@ function ProgrammeSchedule({ rows }: { rows: GuideProgram[] }) {
+@@ -99,7 +128,15 @@ function ProgrammeSchedule({ rows }: { rows: GuideProgram[] }) {
          return () => clearInterval(timer);
      }, []);
      useLayoutEffect(() => {
@@ -13782,7 +14576,7 @@ index 953fa7a..e4270cd 100644
      }, []);
      useLayoutEffect(() => {
          if (details.current) details.current.scrollTop = 0;
-@@ -232,7 +264,11 @@ function ProgrammeSchedule({ rows }: { rows: GuideProgram[] }) {
+@@ -232,14 +269,22 @@ function ProgrammeSchedule({ rows }: { rows: GuideProgram[] }) {
                                          data-focus={`guide-programme-${row.start}-${position}`}
                                          aria-pressed={row.id === selected.id}
                                          onFocus={() => choose(row)}
@@ -13795,8 +14589,11 @@ index 953fa7a..e4270cd 100644
                                      >
                                          <time>
                                              {time(row.start)} – {time(row.end)}
-@@ -240,6 +276,8 @@ function ProgrammeSchedule({ rows }: { rows: GuideProgram[] }) {
-                                         <strong>{row.title}</strong>
+                                         </time>
+-                                        <strong>{row.title}</strong>
++                                        <strong translate={false}>
++                                            {row.title}
++                                        </strong>
                                          {row.start <= now && row.end > now ? (
                                              <small>Now playing</small>
 +                                        ) : canReplay(channel, row, now) ? (
@@ -14378,10 +15175,10 @@ index 0000000..fde69ad
 +    );
 +}
 diff --git a/libs/tv/feature/src/settings-navigation.ts b/libs/tv/feature/src/settings-navigation.ts
-index 67e81db..fddb0f3 100644
+index 67e81db..267e1d6 100644
 --- a/libs/tv/feature/src/settings-navigation.ts
 +++ b/libs/tv/feature/src/settings-navigation.ts
-@@ -4,9 +4,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+@@ -4,11 +4,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
  import type { JSX } from 'preact';
  
  export const settingsCategories = [
@@ -14391,11 +15188,15 @@ index 67e81db..fddb0f3 100644
      ['library', 'Library & sync', 'Shared sources'],
 -    ['appearance', 'Appearance', 'Home composition'],
 +    ['home', 'Home screen', 'What Home shows'],
++    ['language', 'Language', 'Français · English'],
 +    ['appearance', 'Appearance', 'Colours'],
      ['epg', 'Programme guide', 'Provider schedules'],
-     ['playback', 'Playback', 'Autoplay next episode'],
+-    ['playback', 'Playback', 'Autoplay next episode'],
++    ['playback', 'Playback', 'Episodes, jumps, VF and VOSTFR'],
      ['metadata', 'Metadata · TMDB', 'Artwork & descriptions'],
-@@ -45,10 +48,12 @@ function available(element: HTMLElement): boolean {
+     ['remote', 'Your remote', 'Buttons & navigation'],
+     ['diagnostics', 'Diagnostics', 'Activity log'],
+@@ -45,10 +49,12 @@ function available(element: HTMLElement): boolean {
  /** Above the first category sits the header's phone setup. */
  function focusCategoryNeighbour(
      root: HTMLElement | null,
@@ -14410,7 +15211,7 @@ index 67e81db..fddb0f3 100644
      const next = settingsCategories[index + step];
      const focusKey = next
          ? `settings:${next[0]}`
-@@ -78,6 +83,17 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+@@ -78,6 +84,17 @@ export function useSettingsNavigation(memory: SettingsMemory) {
                  'button,input,select,textarea,summary'
              ) ?? []
          ).filter(available);
@@ -14428,7 +15229,7 @@ index 67e81db..fddb0f3 100644
      const enter = () => {
          const candidates = controls();
          (
-@@ -85,14 +101,23 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+@@ -85,14 +102,23 @@ export function useSettingsNavigation(memory: SettingsMemory) {
                  (element) =>
                      element.dataset.focus === memory.controls[memory.category]
              ) ??
@@ -14452,7 +15253,7 @@ index 67e81db..fddb0f3 100644
          const frame = requestAnimationFrame(() => {
              const target = Array.from(
                  root.current?.querySelectorAll<HTMLElement>('[data-focus]') ??
-@@ -105,8 +130,17 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+@@ -105,8 +131,17 @@ export function useSettingsNavigation(memory: SettingsMemory) {
          });
          return () => cancelAnimationFrame(frame);
      }, [memory]);
@@ -14471,7 +15272,7 @@ index 67e81db..fddb0f3 100644
          setCategory(next);
      };
      const onFocus: JSX.FocusEventHandler<HTMLDivElement> = (event) => {
-@@ -137,7 +171,7 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+@@ -137,7 +172,7 @@ export function useSettingsNavigation(memory: SettingsMemory) {
          ) {
              event.preventDefault();
              event.stopPropagation();
@@ -14480,7 +15281,7 @@ index 67e81db..fddb0f3 100644
          } else if (
              inPanel &&
              key === 'Enter' &&
-@@ -187,7 +221,7 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+@@ -187,7 +222,7 @@ export function useSettingsNavigation(memory: SettingsMemory) {
              event.stopPropagation();
              focusCategoryNeighbour(
                  root.current,
@@ -14489,7 +15290,7 @@ index 67e81db..fddb0f3 100644
                  key === 'ArrowUp' ? -1 : 1
              );
          } else if (
-@@ -196,8 +230,13 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+@@ -196,8 +231,13 @@ export function useSettingsNavigation(memory: SettingsMemory) {
          ) {
              event.preventDefault();
              event.stopPropagation();
@@ -14506,31 +15307,38 @@ index 67e81db..fddb0f3 100644
 +    return { root, category, open, onFocus, onKeyDown };
  }
 diff --git a/libs/tv/feature/src/settings-preferences.tsx b/libs/tv/feature/src/settings-preferences.tsx
-index 1c3f377..bacccab 100644
+index 1c3f377..175536f 100644
 --- a/libs/tv/feature/src/settings-preferences.tsx
 +++ b/libs/tv/feature/src/settings-preferences.tsx
-@@ -1,7 +1,11 @@
+@@ -1,16 +1,24 @@
  import { TvSelect } from '@iptvnator/tv/ui';
  import {
      applyTvTheme,
 +    normalizeSeekStep,
 +    normalizeTvAccent,
      normalizeTvTheme,
++    normalizeUiLanguage,
 +    seekSteps,
 +    tvAccents,
      tvThemes,
++    uiLanguages,
      type UserData,
  } from '@iptvnator/tv/util';
-@@ -10,7 +14,7 @@ import type { TvModel } from './use-tv';
+ import { useEffect, useState } from 'preact/hooks';
+ import type { TvModel } from './use-tv';
  
- type Toggle = 'epg' | 'seriesAutoplay' | 'playerUpNextCard';
- type Category = 'layout' | 'epg' | 'playback';
+-type Toggle = 'epg' | 'seriesAutoplay' | 'playerUpNextCard';
+-type Category = 'layout' | 'epg' | 'playback';
 -type Values = Partial<Pick<UserData, 'layout' | 'theme' | Toggle>>;
-+type Values = Partial<Pick<UserData, 'theme' | 'accent' | 'seekStep' | Toggle>>;
++type Toggle = 'epg' | 'seriesAutoplay' | 'playerUpNextCard' | 'versionPresets';
++type Category = 'layout' | 'epg' | 'playback' | 'language';
++type Values = Partial<
++    Pick<UserData, 'theme' | 'accent' | 'seekStep' | 'language' | Toggle>
++>;
  
  const copy: Record<
      Category,
-@@ -22,7 +26,7 @@ const copy: Record<
+@@ -22,7 +30,7 @@ const copy: Record<
  > = {
      layout: {
          title: 'Appearance',
@@ -14539,7 +15347,31 @@ index 1c3f377..bacccab 100644
          toggles: [],
      },
      epg: {
-@@ -55,8 +59,14 @@ function toggleValues(
+@@ -30,6 +38,12 @@ const copy: Record<
+         description: 'Show programme information supplied by your TV provider.',
+         toggles: [{ field: 'epg', label: 'Show provider programme guide' }],
+     },
++    language: {
++        title: 'Language',
++        description:
++            'Language of the app. Names sent by your provider stay as they are, and TMDB has its own language.',
++        toggles: [],
++    },
+     playback: {
+         title: 'Playback',
+         description:
+@@ -38,6 +52,10 @@ const copy: Record<
+         toggles: [
+             { field: 'seriesAutoplay', label: 'Autoplay next episode' },
+             { field: 'playerUpNextCard', label: '"Up next" card' },
++            {
++                field: 'versionPresets',
++                label: 'VF and VOSTFR over the sound button of a film',
++            },
+         ],
+     },
+ };
+@@ -55,8 +73,15 @@ function toggleValues(
  
  function persistedValues(data: UserData, category: Category): Values {
      if (category === 'layout')
@@ -14549,6 +15381,7 @@ index 1c3f377..bacccab 100644
 +            theme: data.theme,
 +            accent: data.accent,
 +        };
++    if (category === 'language') return { language: data.language };
 +    const values = toggleValues(category, (field) => data[field]);
 +    return category === 'playback'
 +        ? { ...values, seekStep: data.seekStep }
@@ -14556,7 +15389,7 @@ index 1c3f377..bacccab 100644
  }
  
  // Each form owns its category's persisted fields. Saving one category must
-@@ -80,18 +90,25 @@ export function SettingsPreferences({
+@@ -80,18 +105,25 @@ export function SettingsPreferences({
      // The chosen theme shows at once; leaving without saving restores the
      // saved one.
      const savedTheme = tv.data.theme;
@@ -14585,7 +15418,7 @@ index 1c3f377..bacccab 100644
          const draft = values;
          const persist = async () => {
              setSaving(true);
-@@ -100,12 +117,18 @@ export function SettingsPreferences({
+@@ -100,12 +132,25 @@ export function SettingsPreferences({
                      category === 'layout'
                          ? {
                                ...data,
@@ -14596,6 +15429,13 @@ index 1c3f377..bacccab 100644
                            }
                          : {
                                ...data,
++                              ...(category === 'language'
++                                  ? {
++                                        language: normalizeUiLanguage(
++                                            draft.language
++                                        ),
++                                    }
++                                  : {}),
 +                              ...(category === 'playback'
 +                                  ? {
 +                                        seekStep: normalizeSeekStep(
@@ -14606,7 +15446,7 @@ index 1c3f377..bacccab 100644
                                ...toggleValues(
                                    category,
                                    (field) => draft[field] === true
-@@ -131,40 +154,20 @@ export function SettingsPreferences({
+@@ -131,40 +176,20 @@ export function SettingsPreferences({
          <form class="source-form" onSubmit={save}>
              <h2>{copy[category].title}</h2>
              <p class="muted">{copy[category].description}</p>
@@ -14658,7 +15498,7 @@ index 1c3f377..bacccab 100644
              {category === 'layout' ? (
                  <label>
                      Theme
-@@ -182,9 +185,43 @@ export function SettingsPreferences({
+@@ -182,9 +207,60 @@ export function SettingsPreferences({
                      />
                  </label>
              ) : null}
@@ -14675,6 +15515,23 @@ index 1c3f377..bacccab 100644
 +                        }))}
 +                        onChange={(next) =>
 +                            change({ accent: normalizeTvAccent(next) })
++                        }
++                    />
++                </label>
++            ) : null}
++            {category === 'language' ? (
++                <label>
++                    Language
++                    <TvSelect
++                        label="Language"
++                        focusKey="settings:language:value"
++                        value={normalizeUiLanguage(values.language)}
++                        options={uiLanguages.map(({ id, label }) => ({
++                            value: id,
++                            label,
++                        }))}
++                        onChange={(next) =>
++                            change({ language: normalizeUiLanguage(next) })
 +                        }
 +                    />
 +                </label>
@@ -14704,7 +15561,7 @@ index 1c3f377..bacccab 100644
              >
                  {saving ? 'Saving…' : 'Save settings'}
 diff --git a/libs/tv/feature/src/settings.tsx b/libs/tv/feature/src/settings.tsx
-index 809ad67..8aafff2 100644
+index 809ad67..572dc99 100644
 --- a/libs/tv/feature/src/settings.tsx
 +++ b/libs/tv/feature/src/settings.tsx
 @@ -1,9 +1,12 @@
@@ -14746,7 +15603,7 @@ index 809ad67..8aafff2 100644
                              <>
                                  <BackendConnection
                                      tv={tv}
-@@ -92,6 +101,8 @@ export function Settings({
+@@ -92,12 +101,16 @@ export function Settings({
                              </>
                          ) : id === 'library' ? (
                              <LibrarySettings tv={tv} />
@@ -14755,7 +15612,15 @@ index 809ad67..8aafff2 100644
                          ) : id === 'appearance' ? (
                              <SettingsPreferences
                                  key={`layout:${phoneRevision}`}
-@@ -129,15 +140,18 @@ export function Settings({
+                                 tv={tv}
+                                 category="layout"
+                             />
++                        ) : id === 'language' ? (
++                            <SettingsPreferences tv={tv} category="language" />
+                         ) : id === 'epg' ? (
+                             <SettingsPreferences
+                                 key={`epg:${phoneRevision}`}
+@@ -129,15 +142,18 @@ export function Settings({
                                      to categories, then to your last title.
                                  </p>
                                  <p class="muted">
@@ -15980,6 +16845,32 @@ index 746ff61..dcd9086 100644
          epg,
          epgError,
          busy: busy || catalog.catalogBusy,
+diff --git a/libs/tv/feature/src/use-diagnostics.ts b/libs/tv/feature/src/use-diagnostics.ts
+index d8df758..9eaa83d 100644
+--- a/libs/tv/feature/src/use-diagnostics.ts
++++ b/libs/tv/feature/src/use-diagnostics.ts
+@@ -1,3 +1,4 @@
++import { uiLocale } from '@iptvnator/tv/util';
+ import { useEffect, useState } from 'preact/hooks';
+ import {
+     providerGatewayMode,
+@@ -48,14 +49,14 @@ function newestFirst(a: TvLogEntry[], b: TvLogEntry[]) {
+ 
+ export function logTime(at: number, now = Date.now()) {
+     const date = new Date(at);
+-    const time = date.toLocaleTimeString([], {
++    const time = date.toLocaleTimeString(uiLocale(), {
+         hour: '2-digit',
+         minute: '2-digit',
+         second: '2-digit',
+     });
+     return date.toDateString() === new Date(now).toDateString()
+         ? time
+-        : `${date.toLocaleDateString([], { month: 'short', day: 'numeric' })} ${time}`;
++        : `${date.toLocaleDateString(uiLocale(), { month: 'short', day: 'numeric' })} ${time}`;
+ }
+ 
+ /** The TV log, with the TV service's own log when that service carries requests. */
 diff --git a/libs/tv/feature/src/use-episode-metadata.ts b/libs/tv/feature/src/use-episode-metadata.ts
 deleted file mode 100644
 index 4c5c3d6..0000000
@@ -17724,7 +18615,7 @@ index fea5a72..ff61d6f 100644
                          ? recordProgress(d, p)
                          : d
 diff --git a/libs/tv/feature/src/viewing-card.tsx b/libs/tv/feature/src/viewing-card.tsx
-index edb7abd..f5dde9b 100644
+index edb7abd..7b7fd24 100644
 --- a/libs/tv/feature/src/viewing-card.tsx
 +++ b/libs/tv/feature/src/viewing-card.tsx
 @@ -1,3 +1,4 @@
@@ -17758,7 +18649,15 @@ index edb7abd..f5dde9b 100644
                  poster={storedMediaPoster(item, source, [
                      ...tv.home,
                      ...tv.favoriteItems(),
-@@ -106,7 +117,7 @@ export function ViewingCard({
+@@ -66,6 +77,7 @@ export function ViewingCard({
+             {menu ? (
+                 <TvDialog
+                     title={mediaTitle(item)}
++                    named
+                     close={close}
+                     className="tv-card-menu"
+                 >
+@@ -106,7 +118,7 @@ export function ViewingCard({
                                  removed={() =>
                                      restoreFocus(
                                          focusKey,
@@ -17769,10 +18668,10 @@ index edb7abd..f5dde9b 100644
                                  }
 diff --git a/libs/tv/feature/src/vod-controls.tsx b/libs/tv/feature/src/vod-controls.tsx
 new file mode 100644
-index 0000000..5d8e131
+index 0000000..7b58bd3
 --- /dev/null
 +++ b/libs/tv/feature/src/vod-controls.tsx
-@@ -0,0 +1,423 @@
+@@ -0,0 +1,429 @@
 +import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 +import { FilmOptions } from './film-options';
 +import { FilmVersions, versionTo } from './film-versions';
@@ -17858,6 +18757,12 @@ index 0000000..5d8e131
 +        !!player?.waiting ||
 +        (!!video && !video.ended && (video.seeking || video.readyState < 3));
 +    const audio = player?.audio;
++    // English viewers are offered the original with its subtitles only.
++    const presets = tv.data.versionPresets
++        ? player?.versions?.filter(
++              ({ id }) => tv.data.language === 'fr' || id === 'vostfr'
++          )
++        : undefined;
 +    const activeAudio = audio?.tracks.find(({ id }) => id === audio.active);
 +    const subtitles = player?.subtitles;
 +    const activeSubtitle = subtitles?.tracks.find(
@@ -18018,7 +18923,7 @@ index 0000000..5d8e131
 +                        onClick={back}
 +                    />
 +                    {ends ? (
-+                        <span class="vod-ends">{`Fin à ${ends}`}</span>
++                        <span class="vod-ends">{`Ends at ${ends}`}</span>
 +                    ) : null}
 +                </div>
 +                <VodTransport
@@ -18035,12 +18940,12 @@ index 0000000..5d8e131
 +                                {replay
 +                                    ? `Replay · ${replay.channel}`
 +                                    : item.kind === 'episode'
-+                                      ? 'Série'
++                                      ? 'Series'
 +                                      : 'Film'}
 +                            </span>
-+                            <h1>{mediaTitle(item)}</h1>
++                            <h1 translate={false}>{mediaTitle(item)}</h1>
 +                            {item.kind === 'episode' ? (
-+                                <p class="player-episode">
++                                <p class="player-episode" translate={false}>
 +                                    {`${episodeCode(item)} · ${item.title}`}
 +                                </p>
 +                            ) : null}
@@ -18073,7 +18978,7 @@ index 0000000..5d8e131
 +                                    }
 +                                />
 +                            ) : null}
-+                            <FilmVersions versions={player?.versions}>
++                            <FilmVersions versions={presets}>
 +                                <PlayerIcon
 +                                    focus="player-options"
 +                                    label={
@@ -18198,10 +19103,11 @@ index 0000000..5d8e131
 +}
 diff --git a/libs/tv/feature/src/vod-time.ts b/libs/tv/feature/src/vod-time.ts
 new file mode 100644
-index 0000000..75ce9d3
+index 0000000..f1f0b32
 --- /dev/null
 +++ b/libs/tv/feature/src/vod-time.ts
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,23 @@
++import { uiLocale } from '@iptvnator/tv/util';
 +/** 1:02:03, or 2:03 below an hour. */
 +export function clock(seconds: number) {
 +    if (!Number.isFinite(seconds) || seconds < 0) return '–:––';
@@ -18220,7 +19126,7 @@ index 0000000..75ce9d3
 +        : Math.min(300, base * (presses < 12 ? 3 : presses < 24 ? 6 : 18));
 +/** The time of day at which the rest will have played. */
 +export const endsAt = (seconds: number) =>
-+    new Date(Date.now() + seconds * 1000).toLocaleTimeString('fr-FR', {
++    new Date(Date.now() + seconds * 1000).toLocaleTimeString(uiLocale(), {
 +        hour: '2-digit',
 +        minute: '2-digit',
 +    });
@@ -18280,6 +19186,24 @@ index 0000000..59b3202
 +        </div>
 +    );
 +}
+diff --git a/libs/tv/feature/src/watch-actions.tsx b/libs/tv/feature/src/watch-actions.tsx
+index 9a0ddd4..43ec7b4 100644
+--- a/libs/tv/feature/src/watch-actions.tsx
++++ b/libs/tv/feature/src/watch-actions.tsx
+@@ -64,7 +64,12 @@ export function MoreActions({
+                 {text}
+             </button>
+             {open ? (
+-                <TvDialog title={title} close={close} className="tv-card-menu">
++                <TvDialog
++                    title={title}
++                    named
++                    close={close}
++                    className="tv-card-menu"
++                >
+                     <div
+                         class="tv-card-options"
+                         role="group"
 diff --git a/libs/tv/feature/src/watched-titles.ts b/libs/tv/feature/src/watched-titles.ts
 new file mode 100644
 index 0000000..6bf0146
@@ -18414,6 +19338,19 @@ index 0000000..094380a
 +    wait(1000);
 +    assert.deepEqual(done, ['once']);
 +});
+diff --git a/libs/tv/testing/catalog-sync.test.ts b/libs/tv/testing/catalog-sync.test.ts
+index 7b7e11c..1e3cbe7 100644
+--- a/libs/tv/testing/catalog-sync.test.ts
++++ b/libs/tv/testing/catalog-sync.test.ts
+@@ -348,7 +348,7 @@ test('a size refusal stays one while the TV reports itself offline', (t) => {
+ test('header labels name the day, the state and a short reason', () => {
+     const now = new Date(2026, 0, 10, 20).getTime();
+     const time = (at: number) =>
+-        new Date(at).toLocaleTimeString([], {
++        new Date(at).toLocaleTimeString('fr-FR', {
+             hour: '2-digit',
+             minute: '2-digit',
+         });
 diff --git a/libs/tv/testing/category-entry.test.ts b/libs/tv/testing/category-entry.test.ts
 new file mode 100644
 index 0000000..8be9830
@@ -20634,7 +21571,7 @@ index 0000000..adfa446
 +});
 diff --git a/libs/tv/testing/viewer-choices.test.ts b/libs/tv/testing/viewer-choices.test.ts
 new file mode 100644
-index 0000000..5a24ab8
+index 0000000..90802cf
 --- /dev/null
 +++ b/libs/tv/testing/viewer-choices.test.ts
 @@ -0,0 +1,191 @@
@@ -20650,7 +21587,7 @@ index 0000000..5a24ab8
 +    applySyncedSettings,
 +    archiveDays,
 +    canReplay,
-+    DEMO_SOURCE,
++    demoSource,
 +    hydrateUserData,
 +    initialData,
 +    pictureStyle,
@@ -20818,7 +21755,7 @@ index 0000000..5a24ab8
 +});
 +
 +test('the demonstration plays without any provider', async () => {
-+    const client = new M3uProvider(DEMO_SOURCE, {
++    const client = new M3uProvider(demoSource(), {
 +        request: () => Promise.reject(new Error('Nothing to ask')),
 +    } as never);
 +    await client.connect(signal);
@@ -21010,8 +21947,21 @@ index 831b5cf..153aac5 100644
                      onLoad={() => setLoaded(src)}
                      onError={(event) => {
                          event.currentTarget.style.display = 'none';
+diff --git a/libs/tv/ui/src/channel-card.tsx b/libs/tv/ui/src/channel-card.tsx
+index d7edee5..d3a900a 100644
+--- a/libs/tv/ui/src/channel-card.tsx
++++ b/libs/tv/ui/src/channel-card.tsx
+@@ -41,7 +41,7 @@ export function ChannelCard({
+         >
+             <ChannelLogo src={item.poster} />
+             <span class="channel-card-copy">
+-                <strong>{item.title}</strong>
++                <strong translate={false}>{item.title}</strong>
+                 <small>{sourceName ?? 'Live TV'}</small>
+             </span>
+         </button>
 diff --git a/libs/tv/ui/src/components.tsx b/libs/tv/ui/src/components.tsx
-index 470c333..580a56a 100644
+index 470c333..7cd1d9c 100644
 --- a/libs/tv/ui/src/components.tsx
 +++ b/libs/tv/ui/src/components.tsx
 @@ -1,5 +1,6 @@
@@ -21041,6 +21991,54 @@ index 470c333..580a56a 100644
                          loading="lazy"
                          alt=""
                          onError={(e) => {
+@@ -47,7 +49,9 @@ export function Poster({
+                         }}
+                     />
+                 ) : null}
+-                <span class="poster-fallback">{item.title}</span>
++                <span class="poster-fallback" translate={false}>
++                    {item.title}
++                </span>
+                 {plain ? null : (
+                     <small>
+                         {item.kind === 'series'
+@@ -58,7 +62,7 @@ export function Poster({
+                     </small>
+                 )}
+             </span>
+-            <strong>{item.title}</strong>
++            <strong translate={false}>{item.title}</strong>
+             <span class="muted">
+                 {sourceName ??
+                     (saved
+diff --git a/libs/tv/ui/src/dialog.tsx b/libs/tv/ui/src/dialog.tsx
+index 9944e3d..e1afcf5 100644
+--- a/libs/tv/ui/src/dialog.tsx
++++ b/libs/tv/ui/src/dialog.tsx
+@@ -7,11 +7,14 @@ import { useLayoutEffect, useRef } from 'preact/hooks';
+ /** Own remote, pointer and Tab focus until the originating control is restored. */
+ export function TvDialog({
+     title,
++    named = false,
+     close,
+     children,
+     className = '',
+ }: {
+     title: string;
++    /** The title is a name from the provider, shown as it is. */
++    named?: boolean;
+     close: () => void;
+     children: ComponentChildren;
+     className?: string;
+@@ -100,7 +103,7 @@ export function TvDialog({
+                 }}
+             >
+                 <div class="tv-dialog-header">
+-                    <h2>{title}</h2>
++                    <h2 translate={named ? false : undefined}>{title}</h2>
+                     <button type="button" onClick={close}>
+                         Close
+                     </button>
 diff --git a/libs/tv/ui/src/focus.ts b/libs/tv/ui/src/focus.ts
 index a31b876..8a6537d 100644
 --- a/libs/tv/ui/src/focus.ts
@@ -21330,18 +22328,28 @@ index a31b876..8a6537d 100644
  }
  
 diff --git a/libs/tv/ui/src/hero.tsx b/libs/tv/ui/src/hero.tsx
-index 331add2..75938a2 100644
+index 331add2..55dc174 100644
 --- a/libs/tv/ui/src/hero.tsx
 +++ b/libs/tv/ui/src/hero.tsx
-@@ -37,7 +37,7 @@ export function Hero({
+@@ -37,11 +37,15 @@ export function Hero({
                  <span class="eyebrow">
                      {progress
                          ? 'Continue watching'
 -                        : (item && kindLabel[item.kind]) || 'IPTVnator'}
 +                        : (item && kindLabel[item.kind]) || 'tivi'}
                  </span>
-                 <h1>{item ? mediaTitle(item) : 'Make yourself at home.'}</h1>
+-                <h1>{item ? mediaTitle(item) : 'Make yourself at home.'}</h1>
++                <h1 translate={item ? false : undefined}>
++                    {item ? mediaTitle(item) : 'Make yourself at home.'}
++                </h1>
                  {sourceName ? (
+-                    <span class="home-source-name">{sourceName}</span>
++                    <span class="home-source-name" translate={false}>
++                        {sourceName}
++                    </span>
+                 ) : null}
+                 {progress ? (
+                     <div class="hero-position">
 diff --git a/libs/tv/ui/src/icon.tsx b/libs/tv/ui/src/icon.tsx
 index 06972e0..3ac5ce2 100644
 --- a/libs/tv/ui/src/icon.tsx
@@ -21468,6 +22476,45 @@ index 0000000..c86a828
 +        }
 +    };
 +}
+diff --git a/libs/tv/ui/src/resume-card.tsx b/libs/tv/ui/src/resume-card.tsx
+index ef7b27b..0698e43 100644
+--- a/libs/tv/ui/src/resume-card.tsx
++++ b/libs/tv/ui/src/resume-card.tsx
+@@ -1,3 +1,4 @@
++import { uiLocale } from '@iptvnator/tv/util';
+ import { Progress, mediaTitle, progressLabel } from '@iptvnator/tv/util';
+ import { TvIcon } from './icon';
+ 
+@@ -67,14 +68,18 @@ export function ResumeCard({
+                         />
+                     ) : null}
+                 </span>
+-                <strong>{mediaTitle(item)}</strong>
++                <strong translate={false}>{mediaTitle(item)}</strong>
+                 {item.kind === 'episode' ? (
+                     <span class="muted resume-episode">
+                         S{item.season ?? 1} · E{item.episode ?? 1} ·{' '}
+                         {item.title}
+                     </span>
+                 ) : null}
+-                {sourceName ? <span class="muted">{sourceName}</span> : null}
++                {sourceName ? (
++                    <span class="muted" translate={false}>
++                        {sourceName}
++                    </span>
++                ) : null}
+                 <span class="resume-position">
+                     {next ? 'Next episode' : progressLabel(progress)}
+                 </span>
+@@ -83,7 +88,7 @@ export function ResumeCard({
+                         class="resume-date"
+                         dateTime={new Date(date).toISOString()}
+                     >
+-                        {new Date(date).toLocaleDateString(undefined, {
++                        {new Date(date).toLocaleDateString(uiLocale(), {
+                             month: 'short',
+                             day: 'numeric',
+                         })}
 diff --git a/libs/tv/ui/src/reveal.ts b/libs/tv/ui/src/reveal.ts
 new file mode 100644
 index 0000000..446ae93
@@ -21680,6 +22727,43 @@ index 0000000..39b430c
 +        },
 +    };
 +}
+diff --git a/libs/tv/util/src/catalog-sync.ts b/libs/tv/util/src/catalog-sync.ts
+index 3eec105..0ce06b7 100644
+--- a/libs/tv/util/src/catalog-sync.ts
++++ b/libs/tv/util/src/catalog-sync.ts
+@@ -1,3 +1,4 @@
++import { uiLocale } from './language';
+ /** Why the last download of a whole list failed, in terms a viewer can act on. */
+ export type CatalogFailureReason =
+     | 'offline'
+@@ -24,8 +25,7 @@ export interface CatalogFailure {
+  * - `ready`: a newer list arrived; the next first page or Update now shows it.
+  * - `failed`: the last download failed; any shown list stays.
+  */
+-type CatalogSyncState =
+-    'loading' | 'current' | 'updating' | 'ready' | 'failed';
++type CatalogSyncState = 'loading' | 'current' | 'updating' | 'ready' | 'failed';
+ 
+ export interface CatalogSync {
+     /** When the shown list was downloaded; 0 before any list arrived. */
+@@ -69,7 +69,7 @@ function startOfDay(at: number, daysBack = 0) {
+ export function lastUpdatedLabel(savedAt: number, now = Date.now()): string {
+     if (!savedAt) return 'Not downloaded yet';
+     const date = new Date(savedAt);
+-    const time = date.toLocaleTimeString([], {
++    const time = date.toLocaleTimeString(uiLocale(), {
+         hour: '2-digit',
+         minute: '2-digit',
+     });
+@@ -78,7 +78,7 @@ export function lastUpdatedLabel(savedAt: number, now = Date.now()): string {
+             ? 'today'
+             : savedAt >= startOfDay(now, 1) && savedAt < startOfDay(now)
+               ? 'yesterday'
+-              : date.toLocaleDateString([], {
++              : date.toLocaleDateString(uiLocale(), {
+                     weekday: 'short',
+                     month: 'short',
+                     day: 'numeric',
 diff --git a/libs/tv/util/src/channel-heading.ts b/libs/tv/util/src/channel-heading.ts
 new file mode 100644
 index 0000000..b734eb1
@@ -21830,13 +22914,16 @@ index 0000000..413f8c8
 +}
 diff --git a/libs/tv/util/src/demo-source.ts b/libs/tv/util/src/demo-source.ts
 new file mode 100644
-index 0000000..e523892
+index 0000000..1a0990d
 --- /dev/null
 +++ b/libs/tv/util/src/demo-source.ts
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,86 @@
 +import type { Source } from './index';
++import { uiLanguage } from './language';
 +
 +export const DEMO_SOURCE_ID = 'demo';
++const say = (french: string, english: string) =>
++    uiLanguage() === 'fr' ? french : english;
 +/** Posters come with the app (`apps/tv/public/demo`). */
 +const film = (
 +    name: string,
@@ -21847,13 +22934,13 @@ index 0000000..e523892
 +) => ({
 +    name,
 +    description,
-+    group: { title: 'Films libres' },
++    group: { title: say('Films libres', 'Free films') },
 +    tvg: { logo: picture },
 +    url: `https://upload.wikimedia.org/wikipedia/commons/transcoded/${folder}/${file}/${file}.720p.vp9.webm`,
 +});
 +const channel = (name: string, url: string) => ({
 +    name,
-+    group: { title: 'Flux d’essai' },
++    group: { title: say('Flux d’essai', 'Test streams') },
 +    url,
 +});
 +
@@ -21861,18 +22948,18 @@ index 0000000..e523892
 + * Films of the Blender Foundation (CC BY) and public test streams: lets
 + * anyone try the app without a source of their own.
 + */
-+export const DEMO_SOURCE: Source = {
++export const demoSource = (): Source => ({
 +    id: DEMO_SOURCE_ID,
-+    name: 'Démonstration',
++    name: say('Démonstration', 'Demo'),
 +    provider: 'm3u',
 +    url: 'https://github.com/greunder/tivi',
 +    m3uItems: [
 +        channel(
-+            'Essai 1 · Mire en direct',
++            say('Essai 1 · Mire en direct', 'Test 1 · Live test card'),
 +            'https://demo.unified-streaming.com/k8s/live/stable/live.isml/.m3u8'
 +        ),
 +        channel(
-+            'Essai 2 · Big Buck Bunny',
++            say('Essai 2 · Big Buck Bunny', 'Test 2 · Big Buck Bunny'),
 +            'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8'
 +        ),
 +        film(
@@ -21880,31 +22967,43 @@ index 0000000..e523892
 +            'demo/bunny.jpg',
 +            'c/c0',
 +            'Big_Buck_Bunny_4K.webm',
-+            'Un gros lapin paisible perd patience face à trois rongeurs farceurs, et prépare sa revanche.'
++            say(
++                'Un gros lapin paisible perd patience face à trois rongeurs farceurs, et prépare sa revanche.',
++                'A big, gentle rabbit loses patience with three mischievous rodents and plans his revenge.'
++            )
 +        ),
 +        film(
 +            'Sintel (2010)',
 +            'demo/sintel.jpg',
 +            'f/f1',
 +            'Sintel_movie_4K.webm',
-+            'Une jeune femme parcourt le monde à la recherche du bébé dragon qu’elle avait recueilli.'
++            say(
++                'Une jeune femme parcourt le monde à la recherche du bébé dragon qu’elle avait recueilli.',
++                'A young woman crosses the world in search of the baby dragon she had taken in.'
++            )
 +        ),
 +        film(
 +            'Tears of Steel (2012)',
 +            'demo/steel.jpg',
 +            'c/cb',
 +            'Tears_of_Steel_1080p.webm',
-+            'À Amsterdam, un groupe de combattants et de scientifiques tente de sauver le monde des robots.'
++            say(
++                'À Amsterdam, un groupe de combattants et de scientifiques tente de sauver le monde des robots.',
++                'In Amsterdam, a group of fighters and scientists tries to save the world from robots.'
++            )
 +        ),
 +        film(
 +            'Elephants Dream (2006)',
 +            'demo/elephants.jpg',
 +            'a/a2',
 +            'Elephants_Dream_%282006%29.webm',
-+            'Deux hommes explorent une machine étrange et sans fin, que chacun voit à sa façon.'
++            say(
++                'Deux hommes explorent une machine étrange et sans fin, que chacun voit à sa façon.',
++                'Two men explore a strange, endless machine that each sees in his own way.'
++            )
 +        ),
 +    ],
-+};
++});
 diff --git a/libs/tv/util/src/film-options.ts b/libs/tv/util/src/film-options.ts
 new file mode 100644
 index 0000000..d297706
@@ -21949,6 +23048,24 @@ index 0000000..d297706
 +export const canFitPicture = (width = 0) => width <= 1920;
 +export const normalizePictureFit = (value: unknown): PictureFit =>
 +    pictureFits.find(({ id }) => id === value)?.id ?? 'contain';
+diff --git a/libs/tv/util/src/grid-guide.ts b/libs/tv/util/src/grid-guide.ts
+index 60ab33f..c4d9e33 100644
+--- a/libs/tv/util/src/grid-guide.ts
++++ b/libs/tv/util/src/grid-guide.ts
+@@ -1,3 +1,4 @@
++import { uiLocale } from './language';
+ import { clipGuideSpan, TimelineAxis } from '@iptvnator/shared/epg';
+ import type { GuideProgram } from './programme-guide';
+ export const GUIDE_HOUR = 3600000;
+@@ -42,4 +43,7 @@ export function gridVisiblePrograms(
+     return window;
+ }
+ export const gridTime = (ms: number) =>
+-    new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
++    new Date(ms).toLocaleTimeString(uiLocale(), {
++        hour: '2-digit',
++        minute: '2-digit',
++    });
 diff --git a/libs/tv/util/src/held-key.ts b/libs/tv/util/src/held-key.ts
 new file mode 100644
 index 0000000..0a5368d
@@ -22144,10 +23261,15 @@ index 0000000..fb35441
 +    return kinds;
 +}
 diff --git a/libs/tv/util/src/index.ts b/libs/tv/util/src/index.ts
-index 39f5407..a6a5f77 100644
+index 39f5407..658c65e 100644
 --- a/libs/tv/util/src/index.ts
 +++ b/libs/tv/util/src/index.ts
-@@ -9,9 +9,29 @@ import {
+@@ -1,3 +1,4 @@
++import { normalizeUiLanguage, type UiLanguage } from './language';
+ import type {
+     FavoriteAddress,
+     FavoriteLocalRecord,
+@@ -9,9 +10,29 @@ import {
      normalizeCatalogSort,
  } from './catalog-sort';
  import type { CatalogSync } from './catalog-sync';
@@ -22178,7 +23300,7 @@ index 39f5407..a6a5f77 100644
  export interface Source {
      id: string;
      name: string;
-@@ -33,6 +53,8 @@ export interface Source {
+@@ -33,6 +54,8 @@ export interface Source {
      origin?: string;
      m3uItems?: Record<string, unknown>[];
      libraryId?: string;
@@ -22187,7 +23309,7 @@ index 39f5407..a6a5f77 100644
  }
  export interface Media {
      id: string;
-@@ -138,6 +160,8 @@ export interface ProviderClient {
+@@ -138,6 +161,8 @@ export interface ProviderClient {
      sync?(kind: Kind): CatalogSync | undefined;
      /** Downloads that list now and shows it; true when the next first page has it. */
      update?(kind: Kind): Promise<boolean>;
@@ -22196,7 +23318,7 @@ index 39f5407..a6a5f77 100644
      /** Lets the next request for that list download it again after a size refusal. */
      forgetRefusal?(kind: Kind): void;
      /** Calls `listener` whenever any list's {@link CatalogSync} changes. */
-@@ -152,7 +176,8 @@ export interface ProviderClient {
+@@ -152,7 +177,8 @@ export interface ProviderClient {
      ): Promise<Catalog>;
      details(item: Media, signal: AbortSignal): Promise<Media>;
      episodes(item: Media, signal: AbortSignal): Promise<Media[]>;
@@ -22206,7 +23328,7 @@ index 39f5407..a6a5f77 100644
      resolve(item: Media, signal: AbortSignal): Promise<Playback>;
      dispose(): void;
  }
-@@ -186,6 +211,8 @@ export interface SharedFavoriteEntry {
+@@ -186,6 +212,8 @@ export interface SharedFavoriteEntry {
      importOnly?: boolean;
  }
  export interface UserData {
@@ -22215,7 +23337,7 @@ index 39f5407..a6a5f77 100644
      library?: LibrarySettings;
      sources: Source[];
      activeId: string;
-@@ -206,6 +233,8 @@ export interface UserData {
+@@ -206,6 +234,8 @@ export interface UserData {
      positions: Record<string, Progress>;
      catalogSort: CatalogSortPreferences;
      layout: 'cinema' | 'shelf';
@@ -22224,7 +23346,7 @@ index 39f5407..a6a5f77 100644
      /** Colour theme of this TV; not part of phone settings. */
      theme: TvTheme;
      epg: boolean;
-@@ -214,6 +243,13 @@ export interface UserData {
+@@ -214,6 +244,17 @@ export interface UserData {
      seriesAutoplay: boolean;
      /** Show the "Up next" card near an episode's end; same as desktop. */
      playerUpNextCard: boolean;
@@ -22235,10 +23357,14 @@ index 39f5407..a6a5f77 100644
 +    /** How a film fills the screen. */
 +    pictureFit: PictureFit;
 +    subtitleSize: SubtitleSize;
++    /** Language of the app; not part of phone settings. */
++    language: UiLanguage;
++    /** VF and VOSTFR over the sound button of a film; same. */
++    versionPresets: boolean;
  }
  export const initialData = (): UserData => ({
      sources: [],
-@@ -231,11 +267,16 @@ export const initialData = (): UserData => ({
+@@ -231,11 +272,18 @@ export const initialData = (): UserData => ({
      positions: {},
      catalogSort: { movie: 'recent', series: 'recent' },
      layout: 'cinema',
@@ -22253,10 +23379,12 @@ index 39f5407..a6a5f77 100644
 +    seekStep: 10,
 +    pictureFit: 'contain',
 +    subtitleSize: 'normal',
++    language: 'fr',
++    versionPresets: false,
  });
  export const identity = (source: Source, kind: Kind, id: unknown) =>
      JSON.stringify([source.id, source.provider, kind, String(id)]);
-@@ -248,6 +289,9 @@ export function httpUrl(value: string): string {
+@@ -248,6 +296,9 @@ export function httpUrl(value: string): string {
      return url.href;
  }
  export function artwork(value: unknown): string | undefined {
@@ -22266,7 +23394,7 @@ index 39f5407..a6a5f77 100644
      try {
          return typeof value === 'string' ? httpUrl(value) : undefined;
      } catch {
-@@ -332,7 +376,14 @@ export function hydrateUserData(saved: Partial<UserData>): UserData {
+@@ -332,7 +383,16 @@ export function hydrateUserData(saved: Partial<UserData>): UserData {
          series: normalizeCatalogSort(saved.catalogSort?.series),
      };
      data.tmdb = { ...initialData().tmdb, ...saved.tmdb };
@@ -22278,10 +23406,12 @@ index 39f5407..a6a5f77 100644
 +    data.seekStep = normalizeSeekStep(saved.seekStep);
 +    data.pictureFit = normalizePictureFit(saved.pictureFit);
 +    data.subtitleSize = normalizeSubtitleSize(saved.subtitleSize);
++    data.language = normalizeUiLanguage(saved.language);
++    data.versionPresets = saved.versionPresets === true;
      data.seriesAutoplay = saved.seriesAutoplay !== false;
      data.playerUpNextCard = saved.playerUpNextCard !== false;
      if (!saved.positions) {
-@@ -359,6 +410,15 @@ export function removeSourceData(data: UserData, sourceId: string): UserData {
+@@ -359,6 +419,16 @@ export function removeSourceData(data: UserData, sourceId: string): UserData {
  }
  export { parseSourceDraft, type SourceDraft } from './source-draft';
  export * from './settings-draft';
@@ -22293,10 +23423,35 @@ index 39f5407..a6a5f77 100644
 +export * from './channel-heading';
 +export * from './held-key';
 +export * from './demo-source';
++export * from './language';
 +export * from './replay';
  export * from './themes';
  
  export * from './catalog-sort';
+diff --git a/libs/tv/util/src/language.ts b/libs/tv/util/src/language.ts
+new file mode 100644
+index 0000000..a883f6b
+--- /dev/null
++++ b/libs/tv/util/src/language.ts
+@@ -0,0 +1,18 @@
++/** Languages of the app itself; what a provider sends keeps its own. */
++export const uiLanguages = [
++    { id: 'fr', label: 'Français' },
++    { id: 'en', label: 'English' },
++] as const;
++export type UiLanguage = (typeof uiLanguages)[number]['id'];
++export const normalizeUiLanguage = (value: unknown): UiLanguage =>
++    uiLanguages.find(({ id }) => id === value)?.id ?? 'fr';
++
++let current: UiLanguage = 'fr';
++export const uiLanguage = () => current;
++export function setUiLanguage(language: UiLanguage) {
++    current = language;
++    if (typeof document !== 'undefined')
++        document.documentElement.lang = language;
++}
++/** For dates and times: both languages write the hour on 24 hours. */
++export const uiLocale = () => (current === 'fr' ? 'fr-FR' : 'en-GB');
 diff --git a/libs/tv/util/src/platform.ts b/libs/tv/util/src/platform.ts
 index 9cf2ac1..1219ba9 100644
 --- a/libs/tv/util/src/platform.ts

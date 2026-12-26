@@ -31,12 +31,32 @@ const SAME_PRESS_MS = 150;
 /** OK shows the button first: its echo must not press it at once. */
 const SAME_OK_MS = 400;
 
-const STATUS_LABEL: Record<PlayerStatus, string> = {
-  loading: 'Chargement…',
-  playing: 'Lecture',
-  paused: 'En pause',
-  ended: 'Terminé',
-  error: 'Lecture impossible',
+const TEXTS: Record<
+  'fr' | 'en',
+  {status: Record<PlayerStatus, string>; keys(paused: boolean): string}
+> = {
+  fr: {
+    status: {
+      loading: 'Chargement…',
+      playing: 'Lecture',
+      paused: 'En pause',
+      ended: 'Terminé',
+      error: 'Lecture impossible',
+    },
+    keys: paused =>
+      `OK : ${paused ? 'lecture' : 'pause'} · Gauche/droite : ${SEEK_SECONDS} s · Retour : quitter`,
+  },
+  en: {
+    status: {
+      loading: 'Loading…',
+      playing: 'Playing',
+      paused: 'Paused',
+      ended: 'Ended',
+      error: 'Playback failed',
+    },
+    keys: paused =>
+      `OK: ${paused ? 'play' : 'pause'} · Left/right: ${SEEK_SECONDS} s · Back: leave`,
+  },
 };
 
 type Action = 'ok' | 'toggle' | 'back' | 'rewind' | 'forward' | 'show';
@@ -69,6 +89,8 @@ export interface PlayRequest {
   url: string;
   title: string;
   live: boolean;
+  /** Language chosen in the settings. */
+  language?: 'fr' | 'en';
 }
 
 export interface PlayerCommand {
@@ -101,6 +123,7 @@ export const PlayerOverlay = forwardRef<PlayerHandle, PlayerOverlayProps>(
       seekBy,
       position,
     } = useVideoPlayer(request.url, onReport);
+    const texts = TEXTS[request.language ?? 'fr'];
     const [controlsShown, setControlsShown] = useState(true);
     const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const lastPress = useRef<{action: Action; at: number} | null>(null);
@@ -279,7 +302,7 @@ export const PlayerOverlay = forwardRef<PlayerHandle, PlayerOverlayProps>(
               {request.title}
             </Text>
             <Text style={[styles.hint, {fontSize: 28 * u, marginTop: 8 * u}]}>
-              {STATUS_LABEL[status]}
+              {texts.status[status]}
             </Text>
             {request.live ? null : (
               <>
@@ -299,8 +322,7 @@ export const PlayerOverlay = forwardRef<PlayerHandle, PlayerOverlayProps>(
                     {formatTime(currentTime)} / {formatTime(duration)}
                   </Text>
                   <Text style={[styles.hint, {fontSize: 28 * u}]}>
-                    OK : {status === 'paused' ? 'lecture' : 'pause'} · Gauche/droite : {SEEK_SECONDS} s · Retour :
-                    quitter
+                    {texts.keys(status === 'paused')}
                   </Text>
                 </View>
               </>

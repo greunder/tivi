@@ -2,8 +2,12 @@
 
 ## 1.2.2 — en préparation
 
+- **Langue de l'application** : Français (au départ) ou English, dans **Réglages > Langue**. Toute l'interface change
+  aussitôt. Les noms envoyés par le fournisseur ne sont pas traduits, et les descriptions TMDB gardent leur propre langue.
 - Films et épisodes : quand le bouton de la piste sonore est sélectionné, **VF** et **VOSTFR** apparaissent au-dessus. Haut,
-  puis OK sur l'un des deux. Une version que le fichier ne contient pas est grisée.
+  gauche ou droite, puis OK. Une version que le fichier ne contient pas est grisée. En anglais, seul VOSTFR est proposé.
+  Ces raccourcis sont **éteints au départ** : ils s'allument dans **Réglages > Lecture**.
+- Environ 300 textes restés en anglais sont traduits : serveur domestique, bibliothèque partagée, diagnostic, messages d'erreur.
 
 ## 1.2.1 — non publiée
 

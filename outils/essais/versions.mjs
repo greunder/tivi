@@ -5,6 +5,8 @@ const p = await pret(+(process.env.CDP ?? 9340), 4711, 'versions');
 const img = n => process.env.CAPTURES ? p.shot(`${process.env.CAPTURES}/${n}.png`) : 0;
 // comme sur la télé : l'app elle-même lit le fichier et connaît ses pistes
 await p.js(`window.ReactNativeWebView={postMessage(){}};window.__vegaNative=true;0`);
+// l'option est éteinte au départ
+await p.menu('settings'); await p.go('settings:playback'); await p.key('OK'); await p.js(`document.querySelector('[data-focus="settings:versionPresets:value"]').click()`); await p.js(`document.querySelector('#settings-panel-playback button.primary').click()`); await wait(600);
 const bulle = () => p.js(`[...document.querySelectorAll('.player-versions [role=radio]')].map(e=>e.textContent.trim()+(e.disabled?' (absente)':'')+(e.checked||e.getAttribute('aria-checked')==='true'?' *':'')).join(' | ')`);
 const cle = () => p.js(`document.activeElement?.dataset.focus`);
 const texte = () => p.js(`document.querySelector('.subtitle-lines')?.innerText.trim() ?? ''`);
