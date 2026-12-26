@@ -9,7 +9,14 @@ La mise à jour se fait par-dessus la 1.0.0 : playlists, favoris et réglages so
   à jour.
 - Menu de gauche : seul **OK** ouvre une rubrique. Haut et bas la choisissent, droite ramène à la page ouverte, là où
   l'on était.
-
+- Seule la touche **OK** valide. Les flèches déplacent la sélection, dans les catégories, les réglages et le lecteur aussi.
+- Une liste dont le contenu change repart tout en haut. En remontant, le haut de la page s'affiche en entier, partout.
+- Fiches des films et des séries, guide d'une chaîne : la page s'ouvre en une seule fois, complète. Si le fournisseur est
+  lent, un petit indicateur tourne sur le titre choisi, une seconde et demie au plus. Retour annule l'ouverture.
+- Lecture coupée : plus de bandeau ni de bouton. Tivi relance seule la chaîne, et un film là où il en était. Au bout d'une
+  minute, un petit texte dit que la chaîne est indisponible ; les relances continuent.
+- **Historique** : une seule liste, le plus récent en premier. Droite puis OK supprime un titre, avec quelques secondes pour
+  annuler ; un bouton en haut vide tout. **Reprendre**, les chaînes récentes et les positions de lecture suivent.
 - Réglages : nouvelle rubrique **Playlists**, la première. On y voit ses abonnements et celui en cours. OK sur l'un
   d'eux : l'utiliser, le mettre à jour, le modifier ou le supprimer, avec une confirmation.
 - Le nom de l'abonnement, le bouton de mise à jour et l'entrée « Sources » du menu ne sont plus affichés partout.

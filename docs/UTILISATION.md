@@ -43,6 +43,9 @@ page.
 Dans les films et les séries, les flèches restent dans la grille. **Gauche**, depuis le premier titre d'une rangée, va aux
 catégories ; **droite** revient au titre quitté. Une touche maintenue s'arrête au bord.
 
+Partout, les flèches déplacent seulement la sélection : **OK** seul ouvre une catégorie ou change un réglage. Une catégorie
+qui s'ouvre commence toujours par son premier titre.
+
 Pas encore de playlist ? Dans **Réglages > Playlists**, **Essayer la démonstration** ajoute quelques films libres de droits.
 
 ## La télécommande
@@ -52,11 +55,14 @@ Pas encore de playlist ? Dans **Réglages > Playlists**, **Essayer la démonstra
 | Liste des chaînes | OK | regarder |
 | Liste des chaînes | **OK maintenu** | favoris, programmes et replay, retirer de la liste |
 | Liste des chaînes | Droite | bouton **Guide TV** ; gauche ramène à la même chaîne |
+| Liste des catégories | OK | ouvrir la catégorie |
 | Liste des catégories | **OK maintenu** | retirer la catégorie |
+| Historique | Droite, puis OK | supprimer le titre choisi |
+| Historique | Haut depuis le premier titre, puis OK | vider l'historique, après confirmation |
 | Menus, une chaîne en fond | **Retour deux fois, vite** | revenir au plein écran |
 | Guide TV | Gauche | remonter dans les programmes passés |
 | Guide TV, programme marqué ↺ | OK | le revoir |
-| Film ou épisode | Gauche / Droite | reculer ou avancer |
+| Film ou épisode, commandes affichées | Gauche / Droite sur la barre, puis OK | choisir le moment, puis y aller |
 | Lecteur | Lecture / Pause | pause et lecture |
 | Lecteur, commandes cachées | OK | afficher les commandes, sans pause |
 | Lecteur, bouton pause choisi | OK | pause et lecture |
@@ -69,6 +75,16 @@ reprendre depuis le début ou d'ajouter aux favoris. Votre langue de sous-titres
 La lecture reprend là où vous l'aviez laissée, depuis **Reprendre** sur l'accueil.
 
 La longueur des sauts, le thème et la couleur se changent dans **Réglages**.
+
+## Si l'image s'arrête
+
+Tivi relance la lecture sans rien demander : un petit indicateur tourne pendant ce temps, et vous pouvez changer de chaîne.
+Un film reprend là où il en était. La pause arrête les relances.
+
+## L'historique
+
+Supprimer un titre l'enlève aussi de **Reprendre** et des chaînes récentes, avec sa position de lecture ; pour une série,
+tous ses épisodes sont concernés. Les favoris et les playlists ne changent pas.
 
 ## Le replay
 
