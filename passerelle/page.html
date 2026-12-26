@@ -117,7 +117,7 @@ function showTop() {
     const answer = accept => event => act(event.currentTarget, said, async () => { state = await api('pair', {id: request.id, accept}); showTop(); if (tab === 'tvs') show(); });
     return el('section', {className: 'pair'}, el('h2', {}, `${request.name} demande à se connecter`),
       el('p', {className: 'soft'}, 'Acceptez seulement si ce code est affiché sur votre télé.'),
-      el('p', {className: 'code'}, request.code),
+      el('p', {className: 'code'}, request.code.replace(/(...)/, '$1 ')),
       el('div', {className: 'row'}, el('button', {className: 'main', onclick: answer(true)}, 'Accepter'), el('button', {onclick: answer(false)}, 'Refuser')), said);
   }));
 }

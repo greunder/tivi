@@ -16,6 +16,11 @@ Deux façons :
 De haut en bas : accueil, TV en direct, films, séries, favoris, historique, recherche, puis sources et réglages.
 La recherche porte à la fois sur les chaînes, les films et les séries.
 
+Haut et bas parcourent le menu, **droite** ouvre la rubrique et y entre, **gauche** revient au menu. Sur l'accueil,
+**Retour** remonte au début de la page.
+
+Pas encore de playlist ? Dans **Sources**, **Essayer la démonstration** ajoute quelques films libres de droits.
+
 ## La télécommande
 
 | Où | Touche | Effet |
@@ -85,9 +90,10 @@ elle garde les derniers réglages reçus.
 
 ### Vos données
 
-Vos identifiants restent sur la télé et sur votre ordinateur, dans `~/.tivi/passerelle.json`. Sur votre réseau, la
-passerelle et la télé se parlent sans chiffrement : ne l'utilisez pas sur un Wi-Fi public. L'adresse complète de la
-page contient une clé d'accès, ne la partagez pas.
+Vos identifiants restent sur la télé et sur votre ordinateur, dans `~/.tivi/passerelle.json`. La télé
+et la passerelle chiffrent leurs échanges. La page ouverte depuis un téléphone, elle, n'est pas chiffrée : ne l'utilisez
+pas sur un Wi-Fi public. L'adresse complète de la page contient une clé d'accès, ne la partagez pas. Voyez aussi la
+[politique de confidentialité](../CONFIDENTIALITE.md).
 
 ## Bon à savoir
 

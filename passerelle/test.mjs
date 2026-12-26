@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {isHeading, parsePlaylist} from './provider.mjs';
+import {agree, pairingKeys, seal, unseal} from './secret.mjs';
 import {
   changeHidden,
   cleanSettings,
@@ -157,4 +158,18 @@ test('titles among the channels are left out, channels are not', () => {
   assert.equal(isHeading('-•✬● FR | TNT FRANCE | FR ●✬•-'), true);
   assert.equal(isHeading('|KURD| '), true);
   assert.equal(isHeading('AR | AL ARABY FHD |HEVC|'), false);
+});
+
+test('what the TV and the gateway say cannot be read, changed or moved', () => {
+  const tv = pairingKeys();
+  const gateway = pairingKeys();
+  const {key, code} = agree(gateway.own, tv.publicKey);
+  assert.match(code, /^\d{6}$/);
+  assert.notEqual(agree(gateway.own, pairingKeys().publicKey).code, code);
+  assert.throws(() => agree(gateway.own, Buffer.alloc(65, 1)));
+  const sealed = seal(key, 'tv 1', {password: 'secret'});
+  assert.ok(!Buffer.from(sealed.data, 'base64').includes('secret'));
+  assert.deepEqual(unseal(key, 'tv 1', sealed), {password: 'secret'});
+  assert.throws(() => unseal(key, 'tv 2', sealed));
+  assert.throws(() => unseal(key, 'tv 1', {...sealed, data: 'AAAA'}));
 });

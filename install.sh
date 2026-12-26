@@ -14,7 +14,7 @@
 # Rien n'est envoyé ailleurs que chez Amazon (activation du mode développeur, outils Vega).
 set -uo pipefail
 
-APP=com.example.tivi.main
+APP=io.github.greunder.tivi.main
 DEPOT="${TIVI_DEPOT:-https://github.com/greunder/tivi/releases/latest/download}"
 OUTILS_AMAZON=https://sdk-installer.vega.labcollab.net/get_vvm.sh
 CHEZ_MOI="$HOME/tivi"

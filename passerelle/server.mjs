@@ -1,6 +1,6 @@
 // Passerelle web de tivi : node passerelle/server.mjs
 import {spawn} from 'node:child_process';
-import {createHash, randomBytes, randomInt, timingSafeEqual} from 'node:crypto';
+import {createHash, randomBytes, timingSafeEqual} from 'node:crypto';
 import {
   chmodSync,
   mkdirSync,
@@ -12,6 +12,7 @@ import http from 'node:http';
 import {homedir, networkInterfaces} from 'node:os';
 import {dirname, join} from 'node:path';
 import {categories, channels, check, checkTmdb, titles} from './provider.mjs';
+import {agree, commitment, pairingKeys, seal, unseal} from './secret.mjs';
 import {
   changeHidden,
   cleanSettings,
@@ -46,7 +47,12 @@ function load() {
   }
   // A damaged file stops the start: it is never replaced by an empty one.
   const state = JSON.parse(saved);
-  return {...state, settings: cleanSettings(state.settings)};
+  return {
+    ...state,
+    settings: cleanSettings(state.settings),
+    // Before 1.1.0 a TV had no key of its own: it has to be paired again.
+    tvs: (state.tvs ?? []).filter(({key}) => key),
+  };
 }
 let state = load();
 /** Holds passwords: only this user may read it, and it is never half written. */
@@ -71,6 +77,9 @@ function waiting() {
 }
 /** When each TV was last heard; not worth a write every ten seconds. */
 const seen = new Map();
+/** A message is accepted once: its number grows, and is tied to this start. */
+const session = secret();
+const counted = new Map();
 
 const lan = () =>
   Object.values(networkInterfaces())
@@ -104,56 +113,76 @@ async function body(request) {
 /** What a TV may ask. */
 async function forTv(path, request) {
   if (path === '/tv/hello') {
-    return {service: 'tivi-passerelle', version: 1};
+    return {service: 'tivi-passerelle', version: 2};
   }
   if (request.method !== 'POST') {
     throw new Refusal(404, 'Introuvable.');
   }
   const sent = await body(request);
   if (path === '/tv/pair') {
+    if (!/^[\w+/]{43}=$/.test(sent.commitment)) {
+      throw new Refusal(426, 'Mettez tivi à jour sur la télé.');
+    }
     if (waiting().size >= 5) {
       throw new Refusal(429, 'Trop de demandes.');
     }
     const id = secret();
-    const asked = {
-      secret: secret(),
-      code: String(randomInt(1000, 10000)),
+    const {own, publicKey} = pairingKeys();
+    requests.set(id, {
+      own,
+      commitment: sent.commitment,
       name: String(sent.name ?? 'Fire TV').slice(0, 60),
-      status: 'waiting',
+      status: 'opening',
       at: Date.now(),
-    };
-    requests.set(id, asked);
-    return {id, secret: asked.secret, code: asked.code};
+    });
+    return {id, key: publicKey.toString('base64')};
   }
   if (path.startsWith('/tv/pair/')) {
     const id = path.slice('/tv/pair/'.length);
     const asked = waiting().get(id);
-    if (!asked || !equal(asked.secret, sent.secret)) {
+    if (!asked) {
       return {status: 'refused'};
     }
-    if (asked.status !== 'waiting') {
-      requests.delete(id);
+    if (asked.status === 'opening') {
+      const key = Buffer.from(String(sent.key ?? ''), 'base64');
+      // The TV must show the key it committed to, not one chosen since.
+      if (!equal(commitment(key), asked.commitment)) {
+        requests.delete(id);
+        return {status: 'refused'};
+      }
+      Object.assign(asked, agree(asked.own, key), {status: 'waiting'});
     }
-    return {status: asked.status, token: asked.token};
+    return {status: asked.status};
   }
   if (path === '/tv/sync') {
-    const token = /^Bearer (.+)$/.exec(
-      request.headers.authorization ?? '',
-    )?.[1];
-    const tv = state.tvs.find(({tokenHash}) => tokenHash === hash(token));
-    if (!token || !tv) {
+    const tv = state.tvs.find(({id}) => id === sent.tv);
+    if (!tv) {
       throw new Refusal(401, 'Télé inconnue.');
     }
+    if (sent.session !== session) {
+      return {session};
+    }
+    const about = `${tv.id} ${session} ${sent.count}`;
+    let message;
+    try {
+      message = unseal(tv.key, `tv ${about}`, sent);
+    } catch {
+      throw new Refusal(400, 'Message illisible.');
+    }
+    if (!(sent.count > (counted.get(tv.id) ?? 0))) {
+      throw new Refusal(409, 'Message déjà reçu.');
+    }
+    counted.set(tv.id, sent.count);
     seen.set(tv.id, Date.now());
     const {state: next, answer} = exchange(
       state,
-      Number(sent.revision) || 0,
-      sent.settings,
+      Number(message.revision) || 0,
+      message.settings,
     );
     if (next.revision !== state.revision) {
       save(next);
     }
-    return answer;
+    return {session, ...seal(tv.key, `gateway ${about}`, answer)};
   }
   throw new Refusal(404, 'Introuvable.');
 }
@@ -260,17 +289,11 @@ const actions = {
       throw new Refusal(404, 'Cette demande a expiré.');
     }
     if (accept) {
-      asked.token = secret();
       save({
         ...state,
         tvs: [
           ...state.tvs,
-          {
-            id: secret(),
-            name: asked.name,
-            tokenHash: hash(asked.token),
-            paired: Date.now(),
-          },
+          {id, name: asked.name, key: asked.key, paired: Date.now()},
         ],
       });
     }
@@ -300,7 +323,7 @@ const server = http.createServer(async (request, response) => {
         'content-type': 'application/json; charset=utf-8',
         'cache-control': 'no-store',
         'x-content-type-options': 'nosniff',
-        // The TV's page has no address of its own; its token protects it.
+        // The TV's page has no address of its own; its key protects it.
         ...(tv ? {'access-control-allow-origin': '*'} : {}),
       })
       .end(JSON.stringify(value));
@@ -310,7 +333,7 @@ const server = http.createServer(async (request, response) => {
         .writeHead(204, {
           'access-control-allow-origin': '*',
           'access-control-allow-headers':
-            'content-type, authorization, x-vega-stream',
+            'content-type, x-vega-stream',
           'access-control-allow-methods': 'GET, POST',
         })
         .end();

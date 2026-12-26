@@ -1,5 +1,5 @@
 {
   "//": "The declared app name must follow this pattern to be KRL-compatible",
-  "name": "com.example.tivi.main",
+  "name": "io.github.greunder.tivi.main",
   "displayName": "Tivi"
 }
