@@ -18629,18 +18629,23 @@ index fd76af8..961135a 100644
              if (!current || !next || activation.current || signal?.aborted)
                  return;
 diff --git a/libs/tv/feature/src/user-data.ts b/libs/tv/feature/src/user-data.ts
-index fea5a72..ff61d6f 100644
+index fea5a72..6d8c751 100644
 --- a/libs/tv/feature/src/user-data.ts
 +++ b/libs/tv/feature/src/user-data.ts
-@@ -31,7 +31,7 @@ export function useUserData(
+@@ -29,10 +29,10 @@ export function useUserData(
+     const [data, setData] = useState(initialData);
+     const [storageReady, setStorageReady] = useState(false);
      const [storageError, setStorageError] = useState('');
-     // The saved colour theme, on the root so every screen follows it.
+-    // The saved colour theme, on the root so every screen follows it.
++    // The saved theme and highlight colour, on the root so every screen follows it.
      useEffect(() => {
 -        applyTvTheme(data.theme, document.documentElement.style);
+-    }, [data.theme]);
 +        applyTvTheme(data.theme, document.documentElement.style, data.accent);
-     }, [data.theme]);
++    }, [data.theme, data.accent]);
      const loading = useRef(false);
      const storage = useRef(new UserDataStorage());
+     const repo = useRef<UserDataRepository>();
 @@ -78,6 +78,8 @@ export function useUserData(
              video.current!,
              (p) =>

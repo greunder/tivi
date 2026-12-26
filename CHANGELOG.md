@@ -9,6 +9,7 @@
   Ces raccourcis sont **éteints au départ** : ils s'allument dans **Réglages > Lecture**.
 - Films et séries : **plus aucun bouton au milieu de l'écran**. OK affiche les commandes, OK de nouveau met
   en pause, Gauche et Droite avancent ou reculent sans valider, et Bas mène aux réglages de lecture.
+- La **couleur d'accent** choisie dans Apparence est de nouveau appliquée dès le lancement.
 - Au lancement, la sélection est sur le **premier contenu de l'accueil**, comme dans les autres rubriques.
 - Passerelle web : une recherche faite alors que la passerelle est fermée n'empêche plus de la trouver ensuite. La télé ne
   cherche plus que dans les réseaux qui existent chez vous.
