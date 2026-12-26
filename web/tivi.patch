@@ -18135,7 +18135,7 @@ index b935f9b..bb68c82 100644
          return () => {
              removeImeGuard();
 diff --git a/libs/tv/feature/src/use-tv.ts b/libs/tv/feature/src/use-tv.ts
-index c43f507..5ba7ebb 100644
+index c43f507..8574016 100644
 --- a/libs/tv/feature/src/use-tv.ts
 +++ b/libs/tv/feature/src/use-tv.ts
 @@ -1,28 +1,51 @@
@@ -18259,7 +18259,7 @@ index c43f507..5ba7ebb 100644
      const connection = useProvider(data, storageReady, retry, {
          update,
          report: reportConnection,
-@@ -68,29 +118,44 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -68,29 +118,47 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
      });
      const { provider, ready, providerFailed, busy, connectionKey, enabled } =
          connection;
@@ -18306,11 +18306,14 @@ index c43f507..5ba7ebb 100644
 -            restoreFocus('nav:sources');
 -        } else restoreFocus('nav:home');
 +        if (!data.sources.length) openPlaylists();
-+        else restoreFocus('nav:home');
++        else {
++            restoreFocus('nav:home');
++            startPage('home');
++        }
      }, [storageReady]);
      const recovery = useReconnect({
          key: connectionKey,
-@@ -103,12 +168,11 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -103,12 +171,11 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          retry: () => setRetry((n) => n + 1),
      });
      function cancelPlayback() {
@@ -18324,7 +18327,7 @@ index c43f507..5ba7ebb 100644
          cancelPlayback();
          player.current?.stop();
          setPlaying(undefined);
-@@ -119,17 +183,37 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -119,17 +186,37 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          else stop();
          stack.current = [];
          pendingFocus.current = '';
@@ -18364,7 +18367,7 @@ index c43f507..5ba7ebb 100644
              if (route.view !== 'live') {
                  setRoute({ ...firstRoute(), view: 'live', kind: 'live' });
              }
-@@ -137,8 +221,22 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -137,8 +224,22 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
              void play(item);
              return;
          }
@@ -18389,7 +18392,7 @@ index c43f507..5ba7ebb 100644
      }
      function openPerson(person: { tmdbId: number; name: string }) {
          cancelPlayback();
-@@ -162,7 +260,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -162,7 +263,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          category = route.category,
          origin: string | NavigationOrigin = focusKey(),
          signal?: AbortSignal,
@@ -18397,7 +18400,7 @@ index c43f507..5ba7ebb 100644
          forceRestart = false
      ) {
          if (!ready || item.sourceId !== data.activeId || signal?.aborted)
-@@ -170,7 +267,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -170,7 +270,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          const originAtStart =
              typeof origin === 'string' ? playerOrigin.capture(origin) : origin;
          cancelPlayback();
@@ -18405,7 +18408,7 @@ index c43f507..5ba7ebb 100644
          if (!forceRestart && playing?.id === item.id && item.kind === 'live') {
              if (!fullscreen) {
                  playerOrigin.remember(originAtStart);
-@@ -187,8 +283,13 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -187,8 +286,13 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          };
          signal?.addEventListener('abort', cancel);
          setError('');
@@ -18420,7 +18423,7 @@ index c43f507..5ba7ebb 100644
              if (!lane.owns(job)) return false;
              playerOrigin.remember(originAtStart);
              setPlaying(item);
-@@ -210,43 +311,14 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -210,43 +314,14 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
              const position = resumeSeconds(
                  repo.current!.data.positions[item.id]
              );
@@ -18467,7 +18470,7 @@ index c43f507..5ba7ebb 100644
      async function startOver(
          item: Media,
          origin = fullscreen ? playerOrigin.current : playerOrigin.capture()
-@@ -274,6 +346,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -274,6 +349,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          }
      }
      function back() {
@@ -18475,7 +18478,7 @@ index c43f507..5ba7ebb 100644
          if (cancelConnectionOnBack(backend, connection, route.view, fullscreen))
              return;
          if (fullscreen) {
-@@ -297,78 +370,58 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -297,78 +373,58 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
                  stop();
              pendingFocus.current = previous.focus;
              pendingScroll.current = previous.scroll;
@@ -18572,7 +18575,7 @@ index c43f507..5ba7ebb 100644
          busy: busy || content.busy,
          connecting: busy,
          connectionEnabled: enabled,
-@@ -378,15 +431,21 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -378,15 +434,21 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          playingCategory: playingCategory.current,
          fullscreen,
          setFullscreen,

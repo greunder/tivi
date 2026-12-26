@@ -7,6 +7,7 @@
 - Films et épisodes : quand le bouton de la piste sonore est sélectionné, **VF** et **VOSTFR** apparaissent au-dessus. Haut,
   gauche ou droite, puis OK. Une version que le fichier ne contient pas est grisée. En anglais, seul VOSTFR est proposé.
   Ces raccourcis sont **éteints au départ** : ils s'allument dans **Réglages > Lecture**.
+- Au lancement, la sélection est sur le **premier contenu de l'accueil**, comme dans les autres rubriques.
 - Passerelle web : une recherche faite alors que la passerelle est fermée n'empêche plus de la trouver ensuite. La télé ne
   cherche plus que dans les réseaux qui existent chez vous.
 - Environ 300 textes restés en anglais sont traduits : serveur domestique, bibliothèque partagée, diagnostic, messages d'erreur.

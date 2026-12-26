@@ -10,6 +10,8 @@ const ou = () => p.js(`(()=>{const e=document.activeElement,r=e.getBoundingClien
 const vise = async v => { for (let i = 0; i < 9 && !/^nav:/.test(await p.focus()); i++) await p.key('Left', 1, 330); await p.go('nav:' + v); };
 const ouvre = async (v, ms = 1300) => { await vise(v); await p.key('OK'); await wait(ms); return ou(); };
 const bien = (e, c, t) => p.ok(c && e.haut && e.vu && e.ou !== 'menu', t + ' ' + JSON.stringify(e));
+// Relance l'app ; au bout d'un moment, la sélection ne doit plus bouger.
+const relance = async () => { await p.send('Page.reload'); await wait(600); await p.until(`document.querySelector('.home-rows .rail [data-focus], .empty button')`, 20000); await wait(4000); return ou(); };
 const premierAccueil = () => p.js(`document.querySelector('.home-rows .rail [data-focus]')?.dataset.focus`);
 if (fait('vides')) {
 console.log('== chargement lent');
@@ -17,7 +19,7 @@ await vise('movies'); await p.key('OK'); await wait(700); let e0 = await ou(); p
 await vise('series'); await p.key('OK'); await wait(400); await p.key('Down'); const f0 = await p.focus(); await wait(4500); p.ok(f0 === await p.focus() && /^nav:/.test(f0), 'séries : sélection déplacée entre-temps, laissée où elle est ' + f0);
 await ctl('liste=0');
 console.log('== pages vides');
-{ let e = await ouvre('home'); bien(e, /^home:/.test(e.f), 'accueil vide'); e = await ouvre('history'); bien(e, e.f === 'home:live', 'historique vide'); e = await ouvre('favorites'); bien(e, /^favorites:/.test(e.f), 'favoris vides'); }
+{ let e = await relance(); bien(e, /^home:/.test(e.f), 'lancement, accueil vide'); e = await ouvre('home'); bien(e, /^home:/.test(e.f), 'accueil vide'); e = await ouvre('history'); bien(e, e.f === 'home:live', 'historique vide'); e = await ouvre('favorites'); bien(e, /^favorites:/.test(e.f), 'favoris vides'); }
 for (const v of ['movies', 'series']) { await vise(v); await p.key('OK'); await wait(1300); for (let i = 0; i < 5 && (await ou()).ou !== 'catégories'; i++) await p.key('Left'); await p.go('category:tivi:watched'); await p.key('OK'); await wait(700); const e = await ou(); p.ok(e.f === 'category:tivi:watched', `${v} : « Historique » vide, choix sur la catégorie ` + JSON.stringify(e)); }
 }
 if (fait('listes') || fait('retours')) await graine(p, {live: 1, movies: 2, series: 1});
@@ -30,6 +32,8 @@ for (const tour of [1, 2]) for (const [v, f] of Object.entries(attendu)) {
   if (v === 'live') p.ok(joue === await p.js(`document.querySelector('video')?.currentSrc`), '   aucune lecture lancée');
   await p.key('Down', 7, 160); }
 { const e = await ouvre('home'); bien(e, e.f === await premierAccueil(), 'accueil rempli'); }
+for (const lent of [0, 0, 3500]) { await ctl('liste=' + lent); const e = await relance(); bien(e, e.f === await premierAccueil(), `lancement, accueil rempli${lent ? ', fournisseur lent' : ''}`); }
+await ctl('liste=0');
 }
 if (fait('retours')) {
 console.log('== catégories, Gauche, Retour');
