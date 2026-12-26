@@ -23,6 +23,14 @@ Tout se passe dans **Réglages > Playlists**. La playlist en cours est marquée.
 - **Supprimer** : une confirmation est demandée. Les identifiants, favoris, historique et positions de lecture de cette
   playlist sont effacés de la télé, et la playlist est aussi retirée de la passerelle associée.
 
+## L'accueil
+
+L'accueil affiche **Reprendre**, puis **Chaînes récentes**. Tant que vous n'avez rien regardé, il propose d'aller au
+direct, aux films ou aux séries.
+
+Pour en voir plus : **Réglages > Écran d'accueil**. OK allume ou éteint la grande bannière, les favoris et les rangées de
+films, de séries et de chaînes. Le choix est enregistré tout de suite, pour cette télé.
+
 ## Le menu
 
 De haut en bas : accueil, TV en direct, films, séries, favoris, historique, recherche, puis réglages.

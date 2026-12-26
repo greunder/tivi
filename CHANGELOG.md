@@ -4,6 +4,9 @@
 
 La mise à jour se fait par-dessus la 1.0.0 : playlists, favoris et réglages sont conservés.
 
+- Accueil simplifié : **Reprendre**, puis **Chaînes récentes**. Le reste (grande bannière, favoris, films, séries, en
+  direct) s'active rangée par rangée dans **Réglages > Écran d'accueil**. Tout y est éteint au départ, même après une mise
+  à jour.
 - Menu de gauche : seul **OK** ouvre une rubrique. Haut et bas la choisissent, droite ramène à la page ouverte, là où
   l'on était.
 

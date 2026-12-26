@@ -3885,12 +3885,48 @@ index bb5fa54..9693f09 100644
  }
  .hero-progress {
      display: flex;
+diff --git a/apps/tv/src/focus.css b/apps/tv/src/focus.css
+index 753ee10..1aafe1c 100644
+--- a/apps/tv/src/focus.css
++++ b/apps/tv/src/focus.css
+@@ -184,6 +184,12 @@ button:disabled {
+ .channel-card:focus {
+     transform: scale(var(--tv-focus-scale));
+ }
++/* Home can hold a single card: nothing beside it dims to show the choice. */
++.home-rows .poster-card:focus .poster-art,
++.home-rows .resume-card:focus .poster-art,
++.home-rows .channel-card:focus {
++    box-shadow: 0 0 0 4px var(--tv-focus-bg);
++}
+ .person-chip:focus .person-avatar {
+     background: var(--tv-focus-bg);
+     color: var(--tv-on-focus);
+diff --git a/apps/tv/src/french-home.ts b/apps/tv/src/french-home.ts
+new file mode 100644
+index 0000000..478ad25
+--- /dev/null
++++ b/apps/tv/src/french-home.ts
+@@ -0,0 +1,13 @@
++/** Home and its settings, in the format of french-texts.ts. */
++export const HOME_TEXTS = `
++Home screen = Écran d'accueil
++What Home shows = Rangées affichées
++Colours = Couleurs
++Choose the colours. = Choisissez les couleurs.
++Home shows Continue watching and Recent channels. Add what you want below them. = L'accueil affiche Reprendre et Chaînes récentes. Ajoutez ce que vous voulez en plus.
++Featured title = Grande bannière
++Size of the featured title = Taille de la bannière
++Nothing to continue yet. = Rien à reprendre pour l'instant.
++The channels, films and series you watch will appear here. = Les chaînes, films et séries que vous regardez apparaîtront ici.
++Browse series = Parcourir les séries
++`;
 diff --git a/apps/tv/src/french-texts.ts b/apps/tv/src/french-texts.ts
 new file mode 100644
-index 0000000..bb29bde
+index 0000000..7464ad2
 --- /dev/null
 +++ b/apps/tv/src/french-texts.ts
-@@ -0,0 +1,400 @@
+@@ -0,0 +1,397 @@
 +/** English interface texts, one per line: English = French. Others stay English. */
 +export const TEXTS = `
 +From your source = De votre source
@@ -4155,7 +4191,6 @@ index 0000000..bb29bde
 +Playlist category = Catégorie de la playlist
 +Your viewing history is empty. = Votre historique est vide.
 +Recently played across all sources, including watched titles. = Lus récemment, toutes sources confondues.
-+Watch a title or save a favorite to see it here, across all your sources. = Regardez un titre ou ajoutez un favori pour le voir ici.
 +Remove = Supprimer
 +More actions = Plus d'actions
 +Title actions = Actions
@@ -4269,9 +4304,7 @@ index 0000000..bb29bde
 +Settings saved on this TV. = Réglages enregistrés.
 +Appearance = Apparence
 +Theme = Thème
-+Home composition = Présentation de l'accueil
 +Showcase = Vitrine
-+Choose the colours and how titles appear on Home. = Choisissez les couleurs et la présentation de l'accueil.
 +Make yourself at home. = Faites comme chez vous.
 +Show provider programme guide = Afficher le guide des programmes
 +Show programme information supplied by your TV provider. = Affiche les programmes fournis par votre source.
@@ -4293,20 +4326,19 @@ index 0000000..bb29bde
 +`;
 diff --git a/apps/tv/src/french.ts b/apps/tv/src/french.ts
 new file mode 100644
-index 0000000..9d28a5f
+index 0000000..449e075
 --- /dev/null
 +++ b/apps/tv/src/french.ts
-@@ -0,0 +1,99 @@
+@@ -0,0 +1,98 @@
 +import { Fragment, options } from 'preact';
++import { HOME_TEXTS } from './french-home';
 +import { TEXTS } from './french-texts';
 +
 +const french = new Map(
-+    TEXTS.trim()
-+        .split('\n')
-+        .map((line) => {
-+            const at = line.indexOf(' = ');
-+            return [line.slice(0, at), line.slice(at + 3)] as const;
-+        })
++    `${TEXTS.trim()}\n${HOME_TEXTS.trim()}`.split('\n').map((line) => {
++        const at = line.indexOf(' = ');
++        return [line.slice(0, at), line.slice(at + 3)] as const;
++    })
 +);
 +const patterns: [RegExp, string][] = [
 +    [
@@ -4559,7 +4591,7 @@ index 08034cc..d6f7787 100644
 +    letter-spacing: 0.12em;
 +}
 diff --git a/apps/tv/src/theme.css b/apps/tv/src/theme.css
-index 46a8f90..5764d46 100644
+index 46a8f90..c8b91c9 100644
 --- a/apps/tv/src/theme.css
 +++ b/apps/tv/src/theme.css
 @@ -154,14 +154,13 @@ aside::before {
@@ -4638,13 +4670,28 @@ index 46a8f90..5764d46 100644
  .tv-pointer aside:not(.rail-open) .nav-label {
      opacity: 0;
  }
-@@ -437,6 +430,10 @@ main.home-page {
+@@ -437,6 +430,25 @@ main.home-page {
      margin: 0 calc(-1 * var(--tv-safe-x));
      padding: 0 var(--tv-safe-x) var(--tv-safe-y);
  }
 +/* The last row reaches the top as well: no row above it stays cut in half. */
 +.home-rows > :last-child {
 +    min-height: 100%;
++}
++/* Only Continue watching and Recent channels: both fit, nothing scrolls. */
++.home-rows.simple > :last-child {
++    min-height: 0;
++}
++.home-rows.simple h2 {
++    margin-bottom: var(--tv-space-3);
++}
++.home-start {
++    display: flex;
++    justify-content: center;
++    margin-top: var(--tv-space-3);
++}
++.home-start button {
++    margin: 0 9px;
 +}
  .home-rows::-webkit-scrollbar {
      display: none;
@@ -7878,10 +7925,10 @@ index eae893f..4b99e15 100644
                  <h3>Project & source code</h3>
                  <p>{build.projectUrl}</p>
 diff --git a/libs/tv/feature/src/app.tsx b/libs/tv/feature/src/app.tsx
-index 238c370..75c5755 100644
+index 238c370..64bbb5c 100644
 --- a/libs/tv/feature/src/app.tsx
 +++ b/libs/tv/feature/src/app.tsx
-@@ -13,15 +13,13 @@ import { playerNeedsAttention, usePlayerControls } from './player-controls';
+@@ -13,15 +13,14 @@ import { playerNeedsAttention, usePlayerControls } from './player-controls';
  import { useEffect, useRef } from 'preact/hooks';
  import { useTv } from './use-tv';
  import { MainRail } from './main-rail';
@@ -7889,7 +7936,9 @@ index 238c370..75c5755 100644
  import { Settings } from './settings';
  import type { TvBuildInfo } from './about';
 -import type { SettingsMemory } from './settings-navigation';
- import { Home, CatalogScreen } from './screens';
+-import { Home, CatalogScreen } from './screens';
++import { Home } from './home';
++import { CatalogScreen } from './screens';
  import { Detail } from './detail';
  import { useDetailSeason } from './use-detail-season';
  import { Live } from './live';
@@ -7898,7 +7947,7 @@ index 238c370..75c5755 100644
  import { useMetadata } from './use-metadata';
  import { useSeriesContext } from './use-series-context';
  import { useSeriesDetails } from './use-series-details';
-@@ -30,16 +28,14 @@ import { useTvRemote } from './use-tv-remote';
+@@ -30,16 +29,14 @@ import { useTvRemote } from './use-tv-remote';
  import { useBackendUnavailable } from './use-backend-unavailable';
  import { ConnectionAlerts } from './connection-alerts';
  import { PersonPage } from './person-page';
@@ -7918,7 +7967,7 @@ index 238c370..75c5755 100644
      const backendUnavailable = useBackendUnavailable({
          enabled: tv.connectionEnabled,
          connecting: tv.connecting,
-@@ -65,6 +61,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
+@@ -65,6 +62,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
          player: tv.player.current,
          restore: tv.restorePlaybackFocus,
          startOver: tv.startOver,
@@ -7926,7 +7975,16 @@ index 238c370..75c5755 100644
      });
      useSeriesContext(tv);
      const browse = useLiveBrowse(tv);
-@@ -121,155 +118,162 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
+@@ -101,7 +99,7 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
+     const metadata = useMetadata(
+         r.view === 'detail'
+             ? tv.selected
+-            : r.view === 'home'
++            : r.view === 'home' && tv.data.homeRows.includes('banner')
+               ? feature.item
+               : undefined,
+         tv.data.tmdb
+@@ -121,155 +119,164 @@ export function TvApp({ buildInfo }: { buildInfo: TvBuildInfo }) {
          !!overlay.panel || (video.current?.paused ?? true),
          playerNeedsAttention(tv, vod, homeActions, seriesDetails)
      );
@@ -7987,7 +8045,9 @@ index 238c370..75c5755 100644
 -                                onClick={() => void tv.retryStorage()}
 -                            >
 -                                Retry reading saved data
-+                    {cinematic ? (
++                    {cinematic &&
++                    (r.view === 'detail' ||
++                        tv.data.homeRows.includes('banner')) ? (
 +                        <Backdrop
 +                            item={metadata.item}
 +                            loading={metadata.loading}
@@ -9579,6 +9639,300 @@ index 721bab8..df90ad2 100644
                      <button
                          onClick={() =>
                              navigation.focus(
+diff --git a/libs/tv/feature/src/home-settings.tsx b/libs/tv/feature/src/home-settings.tsx
+new file mode 100644
+index 0000000..c0691e3
+--- /dev/null
++++ b/libs/tv/feature/src/home-settings.tsx
+@@ -0,0 +1,73 @@
++import { TvSelect } from '@iptvnator/tv/ui';
++import {
++    homeRows,
++    normalizeHomeRows,
++    type HomeRow,
++    type UserData,
++} from '@iptvnator/tv/util';
++import type { TvModel } from './use-tv';
++
++/** Each switch is saved at once: there is nothing to confirm. */
++export function HomeSettings({ tv }: { tv: TvModel }) {
++    const save = async (change: (data: UserData) => Partial<UserData>) => {
++        try {
++            await tv.update((data) => ({ ...data, ...change(data) }));
++            tv.setError('');
++        } catch {
++            tv.setError(
++                'Settings could not be saved.',
++                () => void save(change),
++                'Retry saving settings'
++            );
++        }
++    };
++    const show = (row: HomeRow, on: boolean) =>
++        save((data) => ({
++            homeRows: normalizeHomeRows(
++                on
++                    ? [...data.homeRows, row]
++                    : data.homeRows.filter((id) => id !== row)
++            ),
++        }));
++    return (
++        <div class="source-form">
++            <h2>Home screen</h2>
++            <p class="muted">
++                Home shows Continue watching and Recent channels. Add what you
++                want below them.
++            </p>
++            {homeRows.map(({ id, label }) => (
++                <label class="check" key={id}>
++                    <input
++                        type="checkbox"
++                        data-focus={`settings:home:${id}`}
++                        checked={tv.data.homeRows.includes(id)}
++                        onChange={(event) =>
++                            void show(id, event.currentTarget.checked)
++                        }
++                    />
++                    {label}
++                </label>
++            ))}
++            {tv.data.homeRows.includes('banner') ? (
++                <label>
++                    Size of the featured title
++                    <TvSelect
++                        label="Size of the featured title"
++                        focusKey="settings:layout:value"
++                        value={tv.data.layout}
++                        options={[
++                            { value: 'cinema', label: 'Cinema' },
++                            { value: 'shelf', label: 'Showcase' },
++                        ]}
++                        onChange={(next) =>
++                            void save(() => ({
++                                layout: next === 'shelf' ? 'shelf' : 'cinema',
++                            }))
++                        }
++                    />
++                </label>
++            ) : null}
++        </div>
++    );
++}
+diff --git a/libs/tv/feature/src/home.tsx b/libs/tv/feature/src/home.tsx
+new file mode 100644
+index 0000000..73879b7
+--- /dev/null
++++ b/libs/tv/feature/src/home.tsx
+@@ -0,0 +1,209 @@
++import { storedMediaPoster } from '@iptvnator/tv/data-access';
++import { Empty, Hero, HorizontalRail, Poster } from '@iptvnator/tv/ui';
++import {
++    mediaTitle,
++    recentChannels,
++    type HomeRow,
++    type Media,
++} from '@iptvnator/tv/util';
++import { otherSource } from './other-source';
++import { RecentChannels } from './recent-channels';
++import type { HomeFeature } from './use-home-feature';
++import { useHomeFocus } from './use-home-focus';
++import type { TvModel } from './use-tv';
++import { ViewingCard } from './viewing-card';
++
++/** The rails turned on after Continue watching and Recent channels, in order. */
++function homeRails(tv: TvModel): [HomeRow, string, Media[]][] {
++    const rails: [HomeRow, string, Media[]][] = [
++        [
++            'favorite-channels',
++            'Favorite channels',
++            tv
++                .favoriteItems()
++                .filter((m) => m.kind === 'live')
++                .slice(0, 8),
++        ],
++        [
++            'saved-movies',
++            'Saved films',
++            tv
++                .favoriteItems()
++                .filter((m) => m.kind === 'movie')
++                .slice(-12)
++                .reverse(),
++        ],
++        [
++            'saved-series',
++            'Saved series',
++            tv
++                .favoriteItems()
++                .filter((m) => m.kind === 'series' || m.kind === 'episode')
++                .slice(-12)
++                .reverse(),
++        ],
++        ['catalog-movies', 'Movies', tv.home.filter((m) => m.kind === 'movie')],
++        [
++            'catalog-series',
++            'Series',
++            tv.home.filter((m) => m.kind === 'series'),
++        ],
++        [
++            'catalog-live',
++            'On television',
++            tv.home.filter((m) => m.kind === 'live'),
++        ],
++    ];
++    return rails.filter(
++        ([id, , list]) => list.length && tv.data.homeRows.includes(id)
++    );
++}
++export function Home({
++    tv,
++    feature,
++    actions,
++    detailsBusy,
++}: {
++    tv: TvModel;
++    feature: HomeFeature;
++    actions: {
++        open: (item: Media) => void;
++        play: (item: Media) => void;
++        leave: () => void;
++    };
++    detailsBusy: boolean;
++}) {
++    const history = feature.history;
++    const rows = useHomeFocus({
++        id: feature.id,
++        select: feature.select,
++        leave: actions.leave,
++    });
++    const rails = homeRails(tv);
++    const banner = tv.data.homeRows.includes('banner');
++    const empty =
++        !history.length &&
++        !recentChannels(tv.data).length &&
++        !rails.length &&
++        !(banner && feature.item) &&
++        !tv.busy;
++    return (
++        <>
++            {banner ? (
++                <Hero
++                    item={feature.item}
++                    progress={feature.progress}
++                    play={actions.play}
++                    open={actions.open}
++                    detailsBusy={detailsBusy}
++                    compact={tv.data.layout === 'shelf'}
++                />
++            ) : null}
++            <div
++                class={`home-rows ${tv.data.homeRows.length ? '' : 'simple'}`}
++                ref={rows}
++            >
++                {history.length ? (
++                    <section>
++                        <h2>Continue watching</h2>
++                        <HorizontalRail label="Continue watching">
++                            <div class="rail" data-tv-horizontal>
++                                {history.map((p) => (
++                                    <ViewingCard
++                                        key={p.item.id}
++                                        tv={tv}
++                                        progress={p}
++                                        actions={actions}
++                                    />
++                                ))}
++                            </div>
++                        </HorizontalRail>
++                    </section>
++                ) : null}
++                <RecentChannels data={tv.data} play={actions.play} />
++                {rails.map(([railId, title, list]) => (
++                    <section key={railId}>
++                        <h2>{title}</h2>
++                        <HorizontalRail label={title}>
++                            <div class="rail" data-tv-horizontal>
++                                {list.map((item) => (
++                                    <Poster
++                                        key={item.id}
++                                        focusKey={JSON.stringify([
++                                            'home',
++                                            railId,
++                                            item.id,
++                                        ])}
++                                        item={{
++                                            ...item,
++                                            title: mediaTitle(item),
++                                            poster: storedMediaPoster(
++                                                item,
++                                                tv.data.sources.find(
++                                                    (s) =>
++                                                        s.id === item.sourceId
++                                                ),
++                                                [
++                                                    ...tv.home,
++                                                    ...tv.favoriteItems(),
++                                                ]
++                                            ),
++                                        }}
++                                        open={() => actions.open(item)}
++                                        sourceName={
++                                            otherSource(tv.data, item) ?? ''
++                                        }
++                                    />
++                                ))}
++                            </div>
++                        </HorizontalRail>
++                    </section>
++                ))}
++                {empty ? <EmptyHome tv={tv} /> : null}
++            </div>
++        </>
++    );
++}
++/** Nothing watched yet: where to find something to watch. */
++function EmptyHome({ tv }: { tv: TvModel }) {
++    if (!tv.data.sources.length)
++        return (
++            <Empty>
++                <h2>Your screen, your sources.</h2>
++                <button
++                    class="primary"
++                    data-focus="home:first-source"
++                    onClick={() => tv.openPlaylists()}
++                >
++                    Add your first source
++                </button>
++            </Empty>
++        );
++    return (
++        <Empty>
++            <h2>Nothing to continue yet.</h2>
++            <p>The channels, films and series you watch will appear here.</p>
++            <div class="home-start" data-tv-horizontal>
++                <button
++                    class="primary"
++                    data-focus="home:live"
++                    onClick={() => tv.navigate('live')}
++                >
++                    Watch live
++                </button>
++                <button
++                    data-focus="home:movies"
++                    onClick={() => tv.navigate('movies')}
++                >
++                    Browse movies
++                </button>
++                <button
++                    data-focus="home:series"
++                    onClick={() => tv.navigate('series')}
++                >
++                    Browse series
++                </button>
++            </div>
++        </Empty>
++    );
++}
 diff --git a/libs/tv/feature/src/index.ts b/libs/tv/feature/src/index.ts
 index 73c50bf..bcada50 100644
 --- a/libs/tv/feature/src/index.ts
@@ -11233,98 +11587,205 @@ index ad9a8d6..049ad23 100644
                      ))}
                  </div>
 diff --git a/libs/tv/feature/src/screens.tsx b/libs/tv/feature/src/screens.tsx
-index cd4cee5..6dd1bdc 100644
+index cd4cee5..17e875f 100644
 --- a/libs/tv/feature/src/screens.tsx
 +++ b/libs/tv/feature/src/screens.tsx
-@@ -1,7 +1,9 @@
-+import { otherSource } from './other-source';
- import { RecentChannels } from './recent-channels';
- import type { HomeFeature } from './use-home-feature';
- import { storedMediaPoster } from '@iptvnator/tv/data-access';
+@@ -1,7 +1,5 @@
+-import { RecentChannels } from './recent-channels';
+-import type { HomeFeature } from './use-home-feature';
+-import { storedMediaPoster } from '@iptvnator/tv/data-access';
  import { CatalogOrder, CatalogSortNotice } from './catalog-order';
 +import { CatalogCategories } from './catalog-categories';
  import {
      Empty,
      HorizontalRail,
-@@ -10,15 +12,13 @@ import {
+@@ -10,194 +8,44 @@ import {
      VirtualCollection,
      Poster,
  } from '@iptvnator/tv/ui';
 +import { useRef } from 'preact/hooks';
  import { mediaTitle, Media } from '@iptvnator/tv/util';
  import { TvModel } from './use-tv';
- import { ViewingCard } from './viewing-card';
- import { useHomeFocus } from './use-home-focus';
- /** Home rails after Continue watching and Recent channels, in order. */
- function homeRails(tv: TvModel): [string, string, Media[]][] {
+-import { ViewingCard } from './viewing-card';
+-import { useHomeFocus } from './use-home-focus';
+-/** Home rails after Continue watching and Recent channels, in order. */
+-function homeRails(tv: TvModel): [string, string, Media[]][] {
 -    const catalogSource =
 -        tv.data.sources.find((s) => s.id === tv.data.activeId)?.name ??
 -        'Selected source';
-     return [
-         [
-             'favorite-channels',
-@@ -46,19 +46,15 @@ function homeRails(tv: TvModel): [string, string, Media[]][] {
-                 .slice(-12)
-                 .reverse(),
-         ],
+-    return [
+-        [
+-            'favorite-channels',
+-            'Favorite channels',
+-            tv
+-                .favoriteItems()
+-                .filter((m) => m.kind === 'live')
+-                .slice(0, 8),
+-        ],
+-        [
+-            'saved-movies',
+-            'Saved films',
+-            tv
+-                .favoriteItems()
+-                .filter((m) => m.kind === 'movie')
+-                .slice(-12)
+-                .reverse(),
+-        ],
+-        [
+-            'saved-series',
+-            'Saved series',
+-            tv
+-                .favoriteItems()
+-                .filter((m) => m.kind === 'series' || m.kind === 'episode')
+-                .slice(-12)
+-                .reverse(),
+-        ],
 -        [
 -            'catalog-movies',
 -            `Films · ${catalogSource}`,
 -            tv.home.filter((m) => m.kind === 'movie'),
 -        ],
-+        ['catalog-movies', 'Movies', tv.home.filter((m) => m.kind === 'movie')],
-         [
-             'catalog-series',
+-        [
+-            'catalog-series',
 -            `Series · ${catalogSource}`,
-+            'Series',
-             tv.home.filter((m) => m.kind === 'series'),
-         ],
-         [
-             'catalog-live',
+-            tv.home.filter((m) => m.kind === 'series'),
+-        ],
+-        [
+-            'catalog-live',
 -            `On television · ${catalogSource}`,
-+            'On television',
-             tv.home.filter((m) => m.kind === 'live'),
-         ],
-     ];
-@@ -78,9 +74,6 @@ export function Home({
-     };
-     detailsBusy: boolean;
- }) {
+-            tv.home.filter((m) => m.kind === 'live'),
+-        ],
+-    ];
+-}
+-export function Home({
+-    tv,
+-    feature,
+-    actions,
+-    detailsBusy,
+-}: {
+-    tv: TvModel;
+-    feature: HomeFeature;
+-    actions: {
+-        open: (item: Media) => void;
+-        play: (item: Media) => void;
+-        leave: () => void;
+-    };
+-    detailsBusy: boolean;
+-}) {
 -    const sourceName = (item: Media) =>
 -        tv.data.sources.find((s) => s.id === item.sourceId)?.name ??
 -        'Source unavailable';
-     const history = feature.history;
-     const rows = useHomeFocus({
-         id: feature.id,
-@@ -95,7 +88,6 @@ export function Home({
-                 progress={feature.progress}
-                 play={actions.play}
-                 open={actions.open}
+-    const history = feature.history;
+-    const rows = useHomeFocus({
+-        id: feature.id,
+-        select: feature.select,
+-        leave: actions.leave,
+-    });
+-    const rails = homeRails(tv);
+-    return (
+-        <>
+-            <Hero
+-                item={feature.item}
+-                progress={feature.progress}
+-                play={actions.play}
+-                open={actions.open}
 -                sourceName={feature.item ? sourceName(feature.item) : undefined}
-                 detailsBusy={detailsBusy}
-                 compact={tv.data.layout === 'shelf'}
-             />
-@@ -150,7 +142,9 @@ export function Home({
-                                                 ),
-                                             }}
-                                             open={() => actions.open(item)}
+-                detailsBusy={detailsBusy}
+-                compact={tv.data.layout === 'shelf'}
+-            />
+-            <div class="home-rows" ref={rows}>
+-                {history.length ? (
+-                    <section>
+-                        <h2>Continue watching</h2>
+-                        <HorizontalRail label="Continue watching">
+-                            <div class="rail" data-tv-horizontal>
+-                                {history.map((p) => (
+-                                    <ViewingCard
+-                                        key={p.item.id}
+-                                        tv={tv}
+-                                        progress={p}
+-                                        actions={actions}
+-                                    />
+-                                ))}
+-                            </div>
+-                        </HorizontalRail>
+-                    </section>
+-                ) : null}
+-                <RecentChannels data={tv.data} play={actions.play} />
+-                {rails
+-                    .filter(([, , list]) => list.length)
+-                    .map(([railId, title, list]) => (
+-                        <section key={railId}>
+-                            <h2>{title}</h2>
+-                            <HorizontalRail label={title}>
+-                                <div class="rail" data-tv-horizontal>
+-                                    {list.map((item) => (
+-                                        <Poster
+-                                            key={item.id}
+-                                            focusKey={JSON.stringify([
+-                                                'home',
+-                                                railId,
+-                                                item.id,
+-                                            ])}
+-                                            item={{
+-                                                ...item,
+-                                                title: mediaTitle(item),
+-                                                poster: storedMediaPoster(
+-                                                    item,
+-                                                    tv.data.sources.find(
+-                                                        (s) =>
+-                                                            s.id ===
+-                                                            item.sourceId
+-                                                    ),
+-                                                    [
+-                                                        ...tv.home,
+-                                                        ...tv.favoriteItems(),
+-                                                    ]
+-                                                ),
+-                                            }}
+-                                            open={() => actions.open(item)}
 -                                            sourceName={sourceName(item)}
-+                                            sourceName={
-+                                                otherSource(tv.data, item) ?? ''
-+                                            }
-                                         />
-                                     ))}
-                                 </div>
-@@ -180,7 +174,7 @@ export function Home({
-                                 <h2>Your screen, your sources.</h2>
-                                 <button
-                                     class="primary"
+-                                        />
+-                                    ))}
+-                                </div>
+-                            </HorizontalRail>
+-                        </section>
+-                    ))}
+-                {!history.length &&
+-                !tv.favoriteItems().length &&
+-                !tv.home.length &&
+-                !tv.busy ? (
+-                    <Empty>
+-                        {tv.data.sources.length ? (
+-                            <>
+-                                <p>
+-                                    Watch a title or save a favorite to see it
+-                                    here, across all your sources.
+-                                </p>
+-                                <button
+-                                    class="primary"
+-                                    onClick={() => tv.navigate('movies')}
+-                                >
+-                                    Browse movies
+-                                </button>
+-                            </>
+-                        ) : (
+-                            <>
+-                                <h2>Your screen, your sources.</h2>
+-                                <button
+-                                    class="primary"
 -                                    onClick={() => tv.navigate('sources')}
-+                                    onClick={() => tv.openPlaylists()}
-                                 >
-                                     Add your first source
-                                 </button>
-@@ -195,9 +189,38 @@ export function Home({
+-                                >
+-                                    Add your first source
+-                                </button>
+-                            </>
+-                        )}
+-                    </Empty>
+-                ) : null}
+-            </div>
+-        </>
+-    );
+-}
  export function CatalogScreen({ tv }: { tv: TvModel }) {
      const r = tv.route;
      const list = tv.catalog.items;
@@ -11364,7 +11825,7 @@ index cd4cee5..6dd1bdc 100644
                  <label class="catalog-search">
                      <span class="filter-label">Search this source</span>
                      <input
-@@ -214,74 +237,82 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
+@@ -214,74 +62,82 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                          }
                      />
                  </label>
@@ -11650,10 +12111,10 @@ index 0000000..fde69ad
 +    );
 +}
 diff --git a/libs/tv/feature/src/settings-navigation.ts b/libs/tv/feature/src/settings-navigation.ts
-index 67e81db..ec69b69 100644
+index 67e81db..39742f7 100644
 --- a/libs/tv/feature/src/settings-navigation.ts
 +++ b/libs/tv/feature/src/settings-navigation.ts
-@@ -4,6 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+@@ -4,9 +4,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
  import type { JSX } from 'preact';
  
  export const settingsCategories = [
@@ -11661,8 +12122,13 @@ index 67e81db..ec69b69 100644
 +    ['companion', 'Web gateway', 'From a computer or a phone'],
      ['connection', 'Connection', 'Home server & diagnostics'],
      ['library', 'Library & sync', 'Shared sources'],
-     ['appearance', 'Appearance', 'Home composition'],
-@@ -85,6 +87,9 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+-    ['appearance', 'Appearance', 'Home composition'],
++    ['home', 'Home screen', 'What Home shows'],
++    ['appearance', 'Appearance', 'Colours'],
+     ['epg', 'Programme guide', 'Provider schedules'],
+     ['playback', 'Playback', 'Autoplay next episode'],
+     ['metadata', 'Metadata · TMDB', 'Artwork & descriptions'],
+@@ -85,6 +88,9 @@ export function useSettingsNavigation(memory: SettingsMemory) {
                  (element) =>
                      element.dataset.focus === memory.controls[memory.category]
              ) ??
@@ -11672,7 +12138,7 @@ index 67e81db..ec69b69 100644
              candidates[0] ??
              panel()
          )?.focus();
-@@ -93,6 +98,8 @@ export function useSettingsNavigation(memory: SettingsMemory) {
+@@ -93,6 +99,8 @@ export function useSettingsNavigation(memory: SettingsMemory) {
          if (panel()) panel()!.scrollTop = memory.scroll[category] ?? 0;
      }, [category, memory]);
      useEffect(() => {
@@ -11682,7 +12148,7 @@ index 67e81db..ec69b69 100644
              const target = Array.from(
                  root.current?.querySelectorAll<HTMLElement>('[data-focus]') ??
 diff --git a/libs/tv/feature/src/settings-preferences.tsx b/libs/tv/feature/src/settings-preferences.tsx
-index 1c3f377..ee0f583 100644
+index 1c3f377..bacccab 100644
 --- a/libs/tv/feature/src/settings-preferences.tsx
 +++ b/libs/tv/feature/src/settings-preferences.tsx
 @@ -1,7 +1,11 @@
@@ -11697,25 +12163,31 @@ index 1c3f377..ee0f583 100644
      tvThemes,
      type UserData,
  } from '@iptvnator/tv/util';
-@@ -10,7 +14,9 @@ import type { TvModel } from './use-tv';
+@@ -10,7 +14,7 @@ import type { TvModel } from './use-tv';
  
  type Toggle = 'epg' | 'seriesAutoplay' | 'playerUpNextCard';
  type Category = 'layout' | 'epg' | 'playback';
 -type Values = Partial<Pick<UserData, 'layout' | 'theme' | Toggle>>;
-+type Values = Partial<
-+    Pick<UserData, 'layout' | 'theme' | 'accent' | 'seekStep' | Toggle>
-+>;
++type Values = Partial<Pick<UserData, 'theme' | 'accent' | 'seekStep' | Toggle>>;
  
  const copy: Record<
      Category,
-@@ -55,8 +61,15 @@ function toggleValues(
+@@ -22,7 +26,7 @@ const copy: Record<
+ > = {
+     layout: {
+         title: 'Appearance',
+-        description: 'Choose the colours and how titles appear on Home.',
++        description: 'Choose the colours.',
+         toggles: [],
+     },
+     epg: {
+@@ -55,8 +59,14 @@ function toggleValues(
  
  function persistedValues(data: UserData, category: Category): Values {
      if (category === 'layout')
 -        return { layout: data.layout, theme: data.theme };
 -    return toggleValues(category, (field) => data[field]);
 +        return {
-+            layout: data.layout,
 +            theme: data.theme,
 +            accent: data.accent,
 +        };
@@ -11726,7 +12198,7 @@ index 1c3f377..ee0f583 100644
  }
  
  // Each form owns its category's persisted fields. Saving one category must
-@@ -80,18 +93,25 @@ export function SettingsPreferences({
+@@ -80,18 +90,25 @@ export function SettingsPreferences({
      // The chosen theme shows at once; leaving without saving restores the
      // saved one.
      const savedTheme = tv.data.theme;
@@ -11755,9 +12227,12 @@ index 1c3f377..ee0f583 100644
          const draft = values;
          const persist = async () => {
              setSaving(true);
-@@ -103,9 +123,17 @@ export function SettingsPreferences({
-                               layout:
-                                   draft.layout === 'shelf' ? 'shelf' : 'cinema',
+@@ -100,12 +117,18 @@ export function SettingsPreferences({
+                     category === 'layout'
+                         ? {
+                               ...data,
+-                              layout:
+-                                  draft.layout === 'shelf' ? 'shelf' : 'cinema',
                                theme: normalizeTvTheme(draft.theme),
 +                              accent: normalizeTvAccent(draft.accent),
                            }
@@ -11773,7 +12248,59 @@ index 1c3f377..ee0f583 100644
                                ...toggleValues(
                                    category,
                                    (field) => draft[field] === true
-@@ -182,9 +210,43 @@ export function SettingsPreferences({
+@@ -131,40 +154,20 @@ export function SettingsPreferences({
+         <form class="source-form" onSubmit={save}>
+             <h2>{copy[category].title}</h2>
+             <p class="muted">{copy[category].description}</p>
+-            {category === 'layout' ? (
+-                <label>
+-                    Home composition
+-                    <TvSelect
+-                        label="Home composition"
+-                        focusKey="settings:layout:value"
+-                        value={String(values.layout)}
+-                        options={[
+-                            { value: 'cinema', label: 'Cinema' },
+-                            { value: 'shelf', label: 'Showcase' },
+-                        ]}
+-                        onChange={(next) =>
+-                            change({
+-                                layout: next === 'shelf' ? 'shelf' : 'cinema',
+-                            })
++            {copy[category].toggles.map(({ field, label }) => (
++                <label class="check" key={field}>
++                    <input
++                        type="checkbox"
++                        name={field}
++                        data-focus={`settings:${field}:value`}
++                        checked={values[field] === true}
++                        onChange={(event) =>
++                            change({ [field]: event.currentTarget.checked })
+                         }
+                     />
++                    {label}
+                 </label>
+-            ) : (
+-                copy[category].toggles.map(({ field, label }) => (
+-                    <label class="check" key={field}>
+-                        <input
+-                            type="checkbox"
+-                            name={field}
+-                            data-focus={`settings:${field}:value`}
+-                            checked={values[field] === true}
+-                            onChange={(event) =>
+-                                change({ [field]: event.currentTarget.checked })
+-                            }
+-                        />
+-                        {label}
+-                    </label>
+-                ))
+-            )}
++            ))}
+             {category === 'layout' ? (
+                 <label>
+                     Theme
+@@ -182,9 +185,43 @@ export function SettingsPreferences({
                      />
                  </label>
              ) : null}
@@ -11819,10 +12346,13 @@ index 1c3f377..ee0f583 100644
              >
                  {saving ? 'Saving…' : 'Save settings'}
 diff --git a/libs/tv/feature/src/settings.tsx b/libs/tv/feature/src/settings.tsx
-index 809ad67..fd5c528 100644
+index 809ad67..79e664f 100644
 --- a/libs/tv/feature/src/settings.tsx
 +++ b/libs/tv/feature/src/settings.tsx
-@@ -3,7 +3,9 @@ import { LibrarySettings } from './library-settings';
+@@ -1,9 +1,12 @@
+ import { useState } from 'preact/hooks';
++import { HomeSettings } from './home-settings';
+ import { LibrarySettings } from './library-settings';
  import { PageHeader } from './page-header';
  import { PhoneSetup } from './phone-setup';
  import { BackendConnection } from './backend-connection';
@@ -11832,7 +12362,7 @@ index 809ad67..fd5c528 100644
  import { TmdbSettings } from './tmdb-settings';
  import { SettingsPreferences } from './settings-preferences';
  import {
-@@ -82,7 +84,11 @@ export function Settings({
+@@ -82,7 +85,11 @@ export function Settings({
                              memory.scroll[id] = event.currentTarget.scrollTop;
                          }}
                      >
@@ -11845,18 +12375,30 @@ index 809ad67..fd5c528 100644
                              <>
                                  <BackendConnection
                                      tv={tv}
-@@ -129,15 +135,18 @@ export function Settings({
+@@ -92,6 +99,8 @@ export function Settings({
+                             </>
+                         ) : id === 'library' ? (
+                             <LibrarySettings tv={tv} />
++                        ) : id === 'home' ? (
++                            <HomeSettings tv={tv} />
+                         ) : id === 'appearance' ? (
+                             <SettingsPreferences
+                                 key={`layout:${phoneRevision}`}
+@@ -129,15 +138,19 @@ export function Settings({
                                      to categories, then to your last title.
                                  </p>
                                  <p class="muted">
 -                                    Right or OK opens a category. Left returns
 -                                    to categories. Text fields keep Left / Right
+-                                    for the caret; Up / Down leaves the field.
+-                                    Select lists keep Up / Down for choices.
 +                                    Menu on the left: Up / Down choose, only OK
 +                                    opens. Right returns to the open page. In a
 +                                    page, Right or OK opens a category. Left
-+                                    returns to categories. Text fields keep Left / Right
-                                     for the caret; Up / Down leaves the field.
-                                     Select lists keep Up / Down for choices.
++                                    returns to categories. Text fields keep Left
++                                    / Right for the caret; Up / Down leaves the
++                                    field. Select lists keep Up / Down for
++                                    choices.
                                  </p>
                                  <p class="muted">
                                      Live: first OK starts preview; OK again
@@ -12499,6 +13041,75 @@ index 0000000..c03f1f4
 +        syncNow: () => void reach(new AbortController().signal, true),
 +    };
 +}
+diff --git a/libs/tv/feature/src/use-content.ts b/libs/tv/feature/src/use-content.ts
+index 746ff61..120187e 100644
+--- a/libs/tv/feature/src/use-content.ts
++++ b/libs/tv/feature/src/use-content.ts
+@@ -1,6 +1,7 @@
+ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+ import {
+-    Kind,
++    HomeRow,
++    homeKinds,
+     CatalogSortPreferences,
+     LatestRequest,
+     Media,
+@@ -22,8 +23,10 @@ export function useContent(
+     pendingFocus: { current: string },
+     sourceId: string,
+     pendingScroll: { current?: number },
+-    sorts: CatalogSortPreferences
++    sorts: CatalogSortPreferences,
++    homeRows: HomeRow[]
+ ) {
++    const rows = homeRows.join();
+     const key = JSON.stringify([
+         sourceId,
+         route.view,
+@@ -90,8 +93,9 @@ export function useContent(
+         const load = async () => {
+             if (route.view === 'home') {
+                 const failures: unknown[] = [];
++                const kinds = homeKinds(homeRows);
+                 const lists = await Promise.all(
+-                    (['movie', 'series', 'live'] as Kind[]).map((kind) =>
++                    kinds.map((kind) =>
+                         client
+                             .catalog(kind, '', 0, '', job.signal)
+                             .then((c) => c.items.slice(0, 12))
+@@ -101,16 +105,21 @@ export function useContent(
+                             })
+                     )
+                 );
+-                if (failures.length === 3)
++                if (kinds.length && failures.length === kinds.length)
+                     throw failures.every(exceedsSizeLimit)
+                         ? failures[0]
+                         : new Error('Catalog unavailable');
+                 if (lane.owns(job)) {
+-                    const items = [...lists[0], ...lists[1], ...lists[2]];
++                    const items = lists.reduce(
++                        (all, list) => [...all, ...list],
++                        []
++                    );
+                     setHome(items);
+                     // Catalog rows often have only posters. Fill the featured
+                     // title's actual provider backdrop without holding the page.
+-                    const hero = items.find((item) => item.kind === 'movie');
++                    const hero = homeRows.includes('banner')
++                        ? items.find((item) => item.kind === 'movie')
++                        : undefined;
+                     if (hero)
+                         void client
+                             .details(hero, job.signal)
+@@ -171,6 +180,7 @@ export function useContent(
+         route.item?.id,
+         ready,
+         sourceId,
++        rows,
+     ]);
+     useEffect(() => {
+         const lane = guide.current;
 diff --git a/libs/tv/feature/src/use-grid-guide.ts b/libs/tv/feature/src/use-grid-guide.ts
 index 2bbf760..7fa3dc4 100644
 --- a/libs/tv/feature/src/use-grid-guide.ts
@@ -12814,10 +13425,10 @@ index 0000000..d184c66
 +    }, []);
 +}
 diff --git a/libs/tv/feature/src/use-home-focus.ts b/libs/tv/feature/src/use-home-focus.ts
-index 8c933d7..9e18a5c 100644
+index 8c933d7..93c71c5 100644
 --- a/libs/tv/feature/src/use-home-focus.ts
 +++ b/libs/tv/feature/src/use-home-focus.ts
-@@ -15,6 +15,32 @@ function cardId(key: string): string {
+@@ -15,6 +15,39 @@ function cardId(key: string): string {
      return key;
  }
  
@@ -12833,6 +13444,13 @@ index 8c933d7..9e18a5c 100644
 +    const first = root.querySelector<HTMLElement>(
 +        '.rail > [data-focus], .rail > * > [data-focus]'
 +    );
++    // Without the banner the first card is the start: nothing is above it.
++    if (
++        !document.querySelector('.hero') &&
++        root.scrollTop < 2 &&
++        (!first || first === document.activeElement)
++    )
++        return false;
 +    // Its focus makes the first card the featured title again.
 +    first?.focus({ preventScroll: true });
 +    root.querySelectorAll('.rail').forEach((rail) => (rail.scrollLeft = 0));
@@ -13239,7 +13857,7 @@ index b935f9b..b733d50 100644
          return () => {
              removeImeGuard();
 diff --git a/libs/tv/feature/src/use-tv.ts b/libs/tv/feature/src/use-tv.ts
-index c43f507..1f1b26d 100644
+index c43f507..ca2f95e 100644
 --- a/libs/tv/feature/src/use-tv.ts
 +++ b/libs/tv/feature/src/use-tv.ts
 @@ -1,9 +1,15 @@
@@ -13303,9 +13921,13 @@ index c43f507..1f1b26d 100644
      const connection = useProvider(data, storageReady, retry, {
          update,
          report: reportConnection,
-@@ -81,16 +86,19 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -79,18 +84,22 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+         pendingFocus,
+         data.activeId,
          pendingScroll,
-         data.catalogSort
+-        data.catalogSort
++        data.catalogSort,
++        data.homeRows
      );
 +    const hidden = useHidden(data, provider, content.refilterCatalog, update);
      function retryConnection() {
@@ -13327,7 +13949,7 @@ index c43f507..1f1b26d 100644
      }, [storageReady]);
      const recovery = useReconnect({
          key: connectionKey,
-@@ -300,51 +308,33 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -300,51 +309,33 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
              setSelected(previous.route.item);
              setRoute(previous.route);
          } else if (route.view !== 'home') navigate('home');
@@ -13392,7 +14014,7 @@ index c43f507..1f1b26d 100644
      return {
          ...user,
          library,
-@@ -358,17 +348,16 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -358,17 +349,16 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          restoreKey: pendingFocus.current,
          restoreScroll: pendingScroll.current,
          backend,
@@ -13414,7 +14036,7 @@ index c43f507..1f1b26d 100644
          busy: busy || content.busy,
          connecting: busy,
          connectionEnabled: enabled,
-@@ -379,6 +368,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -379,6 +369,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          fullscreen,
          setFullscreen,
          navigate,
@@ -13422,7 +14044,7 @@ index c43f507..1f1b26d 100644
          open,
          openPerson,
          play,
-@@ -387,6 +377,10 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -387,6 +378,10 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          back,
          stop,
          saveSource,
@@ -13456,7 +14078,7 @@ index fea5a72..ff61d6f 100644
                          ? recordProgress(d, p)
                          : d
 diff --git a/libs/tv/feature/src/viewing-card.tsx b/libs/tv/feature/src/viewing-card.tsx
-index edb7abd..01877d2 100644
+index edb7abd..f5dde9b 100644
 --- a/libs/tv/feature/src/viewing-card.tsx
 +++ b/libs/tv/feature/src/viewing-card.tsx
 @@ -1,3 +1,4 @@
@@ -13464,7 +14086,24 @@ index edb7abd..01877d2 100644
  import { useRef, useState } from 'preact/hooks';
  import { storedMediaPoster } from '@iptvnator/tv/data-access';
  import { ResumeCard, TvDialog, restoreFocus } from '@iptvnator/tv/ui';
-@@ -52,7 +53,7 @@ export function ViewingCard({
+@@ -12,6 +13,16 @@ import { navigationOrigin, type NavigationOrigin } from './use-route-history';
+ import type { TvModel } from './use-tv';
+ import { WatchedButton } from './watched-button';
+ 
++/** What takes focus when this card leaves Home. */
++function besideCard(focusKey: string) {
++    const keys = Array.from(
++        document.querySelectorAll<HTMLElement>(
++            '.hero [data-focus="hero-resume"], .home-rows [data-focus]'
++        )
++    ).map((element) => element.dataset.focus ?? '');
++    return keys.find((key) => key !== focusKey) ?? 'home:live';
++}
++
+ /** One cover owns the focus origin for all of its menu actions. */
+ export function ViewingCard({
+     tv,
+@@ -52,7 +63,7 @@ export function ViewingCard({
                  date={date}
                  next={next}
                  focusKey={focusKey}
@@ -13473,6 +14112,15 @@ index edb7abd..01877d2 100644
                  poster={storedMediaPoster(item, source, [
                      ...tv.home,
                      ...tv.favoriteItems(),
+@@ -106,7 +117,7 @@ export function ViewingCard({
+                                 removed={() =>
+                                     restoreFocus(
+                                         focusKey,
+-                                        'hero-resume',
++                                        besideCard(focusKey),
+                                         origin.current.scroll
+                                     )
+                                 }
 diff --git a/libs/tv/feature/src/vod-controls.tsx b/libs/tv/feature/src/vod-controls.tsx
 new file mode 100644
 index 0000000..43ee88d
@@ -14494,6 +15142,212 @@ index 0000000..ad0bf54
 +    send('keydown', 1000, 27, false);
 +    assert.equal(send('keydown', 1100, 27, false).repeat, false);
 +});
+diff --git a/libs/tv/testing/home.test.ts b/libs/tv/testing/home.test.ts
+new file mode 100644
+index 0000000..266be01
+--- /dev/null
++++ b/libs/tv/testing/home.test.ts
+@@ -0,0 +1,200 @@
++import assert from 'node:assert/strict';
++import { test, type TestContext } from 'node:test';
++import { h, render } from 'preact';
++import { useReducer } from 'preact/hooks';
++import { act } from 'preact/test-utils';
++import {
++    homeKinds,
++    homeRows,
++    hydrateUserData,
++    identity,
++    initialData,
++    type HomeRow,
++    type Kind,
++    type Media,
++    type Source,
++    type UserData,
++} from '@iptvnator/tv/util';
++import { Home } from '../feature/src/home';
++import { HomeSettings } from '../feature/src/home-settings';
++import { homeToStart } from '../feature/src/use-home-focus';
++import type { HomeFeature } from '../feature/src/use-home-feature';
++import type { TvModel } from '../feature/src/use-tv';
++import { browser } from './dom';
++
++const from: Source = {
++    id: 'a',
++    provider: 'xtream',
++    name: 'Demo',
++    url: 'https://a.example',
++};
++const media = (id: string, kind: Kind): Media => ({
++    id: identity(from, kind, id),
++    sourceId: 'a',
++    providerId: id,
++    kind,
++    title: id,
++    raw: {},
++});
++
++test('optional rows are off, also for data saved before they existed', () => {
++    assert.deepEqual(initialData().homeRows, []);
++    assert.deepEqual(hydrateUserData({ layout: 'cinema' }).homeRows, []);
++    // The choice comes back after a restart, without what is not a row.
++    const saved = JSON.parse(
++        JSON.stringify({ homeRows: ['catalog-live', 'banner', 'other', 3] })
++    ) as Partial<UserData>;
++    assert.deepEqual(hydrateUserData(saved).homeRows, [
++        'banner',
++        'catalog-live',
++    ]);
++});
++
++test('only the lists that Home shows are requested', () => {
++    assert.deepEqual(homeKinds([]), []);
++    assert.deepEqual(homeKinds(['favorite-channels', 'saved-movies']), []);
++    assert.deepEqual(homeKinds(['catalog-series']), ['series']);
++    assert.deepEqual(homeKinds(['banner', 'catalog-movies', 'catalog-live']), [
++        'movie',
++        'live',
++    ]);
++});
++
++async function home(
++    t: TestContext,
++    rows: HomeRow[],
++    { watched = true, source = true } = {}
++) {
++    // Hooks run in order: the page is unmounted before its window closes.
++    t.after(() => act(() => render(null, root)));
++    const { document } = browser(t).window;
++    const film = media('film', 'movie');
++    const channel = media('channel', 'live');
++    const favorite = media('favorite', 'live');
++    const progress = (item: Media) => ({
++        item,
++        seconds: 60,
++        duration: 600,
++        updated: 1,
++    });
++    const visited: string[] = [];
++    const data = {
++        ...initialData(),
++        homeRows: rows,
++        activeId: 'a',
++        sources: source ? [from] : [],
++        history: watched ? [progress(channel)] : [],
++    } as unknown as UserData;
++    const tv = {
++        data,
++        home: [media('new', 'movie')],
++        busy: false,
++        favoriteItems: () => (watched ? [favorite] : []),
++        navigate: (view: string) => visited.push(view),
++        openPlaylists: () => visited.push('playlists'),
++    } as unknown as TvModel;
++    const feature = {
++        item: watched ? film : undefined,
++        history: watched ? [progress(film)] : [],
++        select: () => undefined,
++    } as unknown as HomeFeature;
++    const root = document.createElement('main');
++    root.className = 'home-page';
++    document.body.append(root);
++    const none = () => undefined;
++    await act(() =>
++        render(
++            h(Home, {
++                tv,
++                feature,
++                actions: { open: none, play: none, leave: none },
++                detailsBusy: false,
++            }),
++            root
++        )
++    );
++    return {
++        document,
++        visited,
++        titles: () =>
++            Array.from(root.querySelectorAll('h2')).map((e) => e.textContent),
++    };
++}
++
++test('Home shows what to continue, then the recent channels, and nothing else', async (t) => {
++    const p = await home(t, []);
++    assert.deepEqual(p.titles(), ['Continue watching', 'Recent channels']);
++    assert.equal(p.document.querySelector('.hero'), null);
++});
++
++test('a row that was turned on comes after them', async (t) => {
++    const p = await home(t, ['banner', 'favorite-channels', 'saved-series']);
++    // Saved series is on but has nothing to show.
++    assert.deepEqual(p.titles(), [
++        'Continue watching',
++        'Recent channels',
++        'Favorite channels',
++    ]);
++    assert.ok(p.document.querySelector('.hero'));
++});
++
++test('an empty Home leads to the channels, films and series', async (t) => {
++    const p = await home(t, [], { watched: false });
++    const buttons = Array.from(p.document.querySelectorAll('main button'));
++    buttons.forEach((button) => (button as HTMLElement).click());
++    assert.deepEqual(p.visited, ['live', 'movies', 'series']);
++});
++
++test('without a playlist, Home offers to add one', async (t) => {
++    const p = await home(t, [], { watched: false, source: false });
++    p.document.querySelector<HTMLElement>('main button')?.click();
++    assert.deepEqual(p.visited, ['playlists']);
++});
++
++test('Back on the first card leaves, from another one it goes to the first', async (t) => {
++    const p = await home(t, []);
++    const cards = Array.from(
++        p.document.querySelectorAll<HTMLElement>('.rail [data-focus]')
++    );
++    cards[cards.length - 1].focus();
++    assert.equal(homeToStart(), true);
++    assert.equal(p.document.activeElement, cards[0]);
++    assert.equal(homeToStart(), false);
++    // It looks for the banner's button a moment later.
++    await new Promise((done) => setTimeout(done, 300));
++});
++
++test('each switch is saved at once and keeps the others', async (t) => {
++    const { document } = browser(t).window;
++    let data = { ...initialData(), homeRows: ['catalog-live'] as HomeRow[] };
++    let redraw: (value: unknown) => void;
++    const tv = {
++        get data() {
++            return data;
++        },
++        update: async (change: (current: UserData) => UserData) => {
++            data = change(data);
++            redraw(0);
++        },
++        setError: () => undefined,
++    };
++    function App() {
++        [, redraw] = useReducer<number, unknown>((n) => n + 1, 0);
++        return h(HomeSettings, { tv: tv as unknown as TvModel });
++    }
++    const root = document.createElement('div');
++    document.body.append(root);
++    t.after(() => act(() => render(null, root)));
++    await act(() => render(h(App, {}), root));
++    const boxes = () =>
++        Array.from(root.querySelectorAll<HTMLInputElement>('input'));
++    assert.equal(boxes().length, homeRows.length);
++    assert.deepEqual(
++        boxes().map((box) => box.checked),
++        homeRows.map(({ id }) => id === 'catalog-live')
++    );
++    await act(() => boxes()[1].click());
++    assert.deepEqual(data.homeRows, ['favorite-channels', 'catalog-live']);
++    await act(() => boxes()[6].click());
++    assert.deepEqual(data.homeRows, ['favorite-channels']);
++});
 diff --git a/libs/tv/testing/playlists.test.ts b/libs/tv/testing/playlists.test.ts
 new file mode 100644
 index 0000000..a3a8ec4
@@ -14855,10 +15709,10 @@ index 0000000..25a04f4
 +});
 diff --git a/libs/tv/testing/rail-navigation.test.ts b/libs/tv/testing/rail-navigation.test.ts
 new file mode 100644
-index 0000000..a43ccf0
+index 0000000..f9ae5b1
 --- /dev/null
 +++ b/libs/tv/testing/rail-navigation.test.ts
-@@ -0,0 +1,116 @@
+@@ -0,0 +1,107 @@
 +import assert from 'node:assert/strict';
 +import test from 'node:test';
 +import { installRemote } from '@iptvnator/tv/ui';
@@ -14957,15 +15811,6 @@ index 0000000..a43ccf0
 +    assert.equal(get('live').getAttribute('aria-current'), 'page');
 +    assert.equal(await press('ArrowRight'), 'news');
 +    assert.equal(await press('ArrowLeft'), 'live');
-+});
-+
-+test('Right returns to the last control of the page, however the menu was reached', async (t) => {
-+    const { get, press } = page(t);
-+    get('wide').focus();
-+    // Back, for instance, puts focus on the menu without an arrow.
-+    get('home').focus();
-+    await press('ArrowDown');
-+    assert.equal(await press('ArrowRight'), 'wide');
 +});
 +
 +test("a title's page keeps the section it was opened from", () => {
@@ -15367,7 +16212,7 @@ index 470c333..580a56a 100644
                          alt=""
                          onError={(e) => {
 diff --git a/libs/tv/ui/src/focus.ts b/libs/tv/ui/src/focus.ts
-index a31b876..cfce858 100644
+index a31b876..0efd6e6 100644
 --- a/libs/tv/ui/src/focus.ts
 +++ b/libs/tv/ui/src/focus.ts
 @@ -19,6 +19,12 @@ export function editingText(target: Element | null): boolean {
@@ -15383,7 +16228,7 @@ index a31b876..cfce858 100644
  /** The element is a textarea accepting input right now (not read-only). */
  export function editingTextarea(target: Element | null): boolean {
      return (
-@@ -94,13 +100,53 @@ export function restoreFocus(
+@@ -94,13 +100,52 @@ export function restoreFocus(
          }
      });
  }
@@ -15423,21 +16268,20 @@ index a31b876..cfce858 100644
  ) {
      registerTvKeys();
 +    restRail(true);
-+    /** Where Right returns to from the rail: the last control of the page. */
++    /** Where Right returns to from the rail. */
 +    let content: HTMLElement | undefined;
      let lastMove = 0;
 +    let arrow = { key: '', at: 0, hurried: false };
 +    /** The last control used, in case the one in focus goes away. */
 +    let known = '';
 +    const remember = (event: FocusEvent) => {
-+        const target = event.target as HTMLElement;
-+        if (target.dataset?.focus) known = target.dataset.focus;
-+        if (target.closest?.('main')) content = target;
++        const { dataset } = event.target as HTMLElement;
++        if (dataset?.focus) known = dataset.focus;
 +    };
      let spaceHandled = false;
      const handler = (event: KeyboardEvent) => {
          const code = event.keyCode;
-@@ -115,6 +161,7 @@ export function installRemote(
+@@ -115,6 +160,7 @@ export function installRemote(
              )[code] ?? event.key;
          if (isBackKey(event) && !backspaceEdits(event)) {
              event.preventDefault();
@@ -15445,7 +16289,7 @@ index a31b876..cfce858 100644
              back();
              return;
          }
-@@ -141,7 +188,9 @@ export function installRemote(
+@@ -141,7 +187,9 @@ export function installRemote(
          // Selects own vertical choice changes and leave horizontally.
          if (
              editingTextarea(from) ||
@@ -15456,7 +16300,7 @@ index a31b876..cfce858 100644
              (!horizontal && from?.matches('select'))
          )
              return;
-@@ -157,30 +206,69 @@ export function installRemote(
+@@ -157,30 +205,69 @@ export function installRemote(
              const target = items[index + (direction === 'ArrowRight' ? 1 : -1)];
              target?.focus();
              target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -15535,7 +16379,7 @@ index a31b876..cfce858 100644
          for (const element of candidates) {
              const r = element.getBoundingClientRect();
              const x = r.left + r.width / 2 - rect.left - rect.width / 2;
-@@ -188,11 +276,65 @@ export function installRemote(
+@@ -188,11 +275,67 @@ export function installRemote(
              const primary = horizontal ? x : y;
              const secondary = horizontal ? y : x;
              if (primary * sign <= 3) continue;
@@ -15591,18 +16435,20 @@ index a31b876..cfce858 100644
 +                target;
 +        if (target?.closest('aside')) {
 +            // Enter on the open section, not on the nearest icon.
-+            if (!rail)
++            if (!rail) {
++                content = from;
 +                target =
 +                    candidates.find(
 +                        (e) =>
 +                            e.closest('aside') &&
 +                            e.getAttribute('aria-current') === 'page'
 +                    ) ?? target;
++            }
 +            restRail(false);
          }
          target?.focus();
          target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-@@ -214,16 +356,26 @@ export function installRemote(
+@@ -214,16 +357,26 @@ export function installRemote(
              return;
          }
          const code = event.keyCode;
@@ -16233,11 +17079,47 @@ index 0000000..0a5368d
 +        true
 +    );
 +}
+diff --git a/libs/tv/util/src/home-rows.ts b/libs/tv/util/src/home-rows.ts
+new file mode 100644
+index 0000000..fb35441
+--- /dev/null
++++ b/libs/tv/util/src/home-rows.ts
+@@ -0,0 +1,30 @@
++import type { Kind } from './index';
++
++/** What Home can show besides Continue watching and Recent channels, in order. */
++export const homeRows = [
++    { id: 'banner', label: 'Featured title' },
++    { id: 'favorite-channels', label: 'Favorite channels' },
++    { id: 'saved-movies', label: 'Saved films' },
++    { id: 'saved-series', label: 'Saved series' },
++    { id: 'catalog-movies', label: 'Movies' },
++    { id: 'catalog-series', label: 'Series' },
++    { id: 'catalog-live', label: 'On television' },
++] as const;
++export type HomeRow = (typeof homeRows)[number]['id'];
++
++/** Nothing unless it was chosen, also for data saved before the choice existed. */
++export const normalizeHomeRows = (value: unknown): HomeRow[] =>
++    homeRows
++        .map(({ id }) => id)
++        .filter((id) => Array.isArray(value) && value.includes(id));
++
++/** The lists of the source those rows need; the others are not requested. */
++export function homeKinds(rows: HomeRow[]): Kind[] {
++    const kinds: Kind[] = [];
++    // The banner features a film when nothing has been watched or saved.
++    if (rows.includes('catalog-movies') || rows.includes('banner'))
++        kinds.push('movie');
++    if (rows.includes('catalog-series')) kinds.push('series');
++    if (rows.includes('catalog-live')) kinds.push('live');
++    return kinds;
++}
 diff --git a/libs/tv/util/src/index.ts b/libs/tv/util/src/index.ts
-index 39f5407..bef86b6 100644
+index 39f5407..6aea111 100644
 --- a/libs/tv/util/src/index.ts
 +++ b/libs/tv/util/src/index.ts
-@@ -9,9 +9,28 @@ import {
+@@ -9,9 +9,29 @@ import {
      normalizeCatalogSort,
  } from './catalog-sort';
  import type { CatalogSync } from './catalog-sync';
@@ -16256,6 +17138,7 @@ index 39f5407..bef86b6 100644
 +    type PictureFit,
 +    type SubtitleSize,
 +} from './film-options';
++import { normalizeHomeRows, type HomeRow } from './home-rows';
  export type Kind = 'live' | 'movie' | 'series' | 'episode';
  export type Provider = 'xtream' | 'stalker' | 'm3u';
 +export type HiddenCategories = Partial<
@@ -16267,7 +17150,7 @@ index 39f5407..bef86b6 100644
  export interface Source {
      id: string;
      name: string;
-@@ -33,6 +52,8 @@ export interface Source {
+@@ -33,6 +53,8 @@ export interface Source {
      origin?: string;
      m3uItems?: Record<string, unknown>[];
      libraryId?: string;
@@ -16276,7 +17159,7 @@ index 39f5407..bef86b6 100644
  }
  export interface Media {
      id: string;
-@@ -138,6 +159,8 @@ export interface ProviderClient {
+@@ -138,6 +160,8 @@ export interface ProviderClient {
      sync?(kind: Kind): CatalogSync | undefined;
      /** Downloads that list now and shows it; true when the next first page has it. */
      update?(kind: Kind): Promise<boolean>;
@@ -16285,7 +17168,7 @@ index 39f5407..bef86b6 100644
      /** Lets the next request for that list download it again after a size refusal. */
      forgetRefusal?(kind: Kind): void;
      /** Calls `listener` whenever any list's {@link CatalogSync} changes. */
-@@ -152,7 +175,8 @@ export interface ProviderClient {
+@@ -152,7 +176,8 @@ export interface ProviderClient {
      ): Promise<Catalog>;
      details(item: Media, signal: AbortSignal): Promise<Media>;
      episodes(item: Media, signal: AbortSignal): Promise<Media[]>;
@@ -16295,7 +17178,7 @@ index 39f5407..bef86b6 100644
      resolve(item: Media, signal: AbortSignal): Promise<Playback>;
      dispose(): void;
  }
-@@ -186,6 +210,8 @@ export interface SharedFavoriteEntry {
+@@ -186,6 +211,8 @@ export interface SharedFavoriteEntry {
      importOnly?: boolean;
  }
  export interface UserData {
@@ -16304,7 +17187,16 @@ index 39f5407..bef86b6 100644
      library?: LibrarySettings;
      sources: Source[];
      activeId: string;
-@@ -214,6 +240,13 @@ export interface UserData {
+@@ -206,6 +233,8 @@ export interface UserData {
+     positions: Record<string, Progress>;
+     catalogSort: CatalogSortPreferences;
+     layout: 'cinema' | 'shelf';
++    /** Optional parts of Home the viewer turned on; not part of phone settings. */
++    homeRows: HomeRow[];
+     /** Colour theme of this TV; not part of phone settings. */
+     theme: TvTheme;
+     epg: boolean;
+@@ -214,6 +243,13 @@ export interface UserData {
      seriesAutoplay: boolean;
      /** Show the "Up next" card near an episode's end; same as desktop. */
      playerUpNextCard: boolean;
@@ -16318,11 +17210,12 @@ index 39f5407..bef86b6 100644
  }
  export const initialData = (): UserData => ({
      sources: [],
-@@ -231,11 +264,15 @@ export const initialData = (): UserData => ({
+@@ -231,11 +267,16 @@ export const initialData = (): UserData => ({
      positions: {},
      catalogSort: { movie: 'recent', series: 'recent' },
      layout: 'cinema',
 -    theme: 'graphite',
++    homeRows: [],
 +    theme: 'dracula',
      epg: true,
      tmdb: { enabled: false, apiKey: '', language: 'en' },
@@ -16335,7 +17228,7 @@ index 39f5407..bef86b6 100644
  });
  export const identity = (source: Source, kind: Kind, id: unknown) =>
      JSON.stringify([source.id, source.provider, kind, String(id)]);
-@@ -248,6 +285,9 @@ export function httpUrl(value: string): string {
+@@ -248,6 +289,9 @@ export function httpUrl(value: string): string {
      return url.href;
  }
  export function artwork(value: unknown): string | undefined {
@@ -16345,12 +17238,13 @@ index 39f5407..bef86b6 100644
      try {
          return typeof value === 'string' ? httpUrl(value) : undefined;
      } catch {
-@@ -332,7 +372,13 @@ export function hydrateUserData(saved: Partial<UserData>): UserData {
+@@ -332,7 +376,14 @@ export function hydrateUserData(saved: Partial<UserData>): UserData {
          series: normalizeCatalogSort(saved.catalogSort?.series),
      };
      data.tmdb = { ...initialData().tmdb, ...saved.tmdb };
 +    // Links made before the exchanges were sealed have no key.
 +    if (!saved.companion?.key) delete data.companion;
++    data.homeRows = normalizeHomeRows(saved.homeRows);
      data.theme = normalizeTvTheme(saved.theme);
 +    data.accent = normalizeTvAccent(saved.accent);
 +    data.seekStep = normalizeSeekStep(saved.seekStep);
@@ -16359,11 +17253,12 @@ index 39f5407..bef86b6 100644
      data.seriesAutoplay = saved.seriesAutoplay !== false;
      data.playerUpNextCard = saved.playerUpNextCard !== false;
      if (!saved.positions) {
-@@ -359,6 +405,13 @@ export function removeSourceData(data: UserData, sourceId: string): UserData {
+@@ -359,6 +410,14 @@ export function removeSourceData(data: UserData, sourceId: string): UserData {
  }
  export { parseSourceDraft, type SourceDraft } from './source-draft';
  export * from './settings-draft';
 +export * from './film-options';
++export * from './home-rows';
 +export * from './companion-sync';
 +export * from './back-presses';
 +export * from './channel-heading';
