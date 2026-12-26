@@ -94,8 +94,8 @@ npm run passerelle
 ```
 
 La page s'ouvre dans le navigateur ; sur un Mac, un double-clic sur `passerelle/Passerelle tivi.command`
-suffit. Sur la télé : Réglages, Passerelle web, « Associer la passerelle web », puis acceptez le code
-affiché. Les changements passent ensuite dans les deux sens, tant que la passerelle est ouverte ; la télé
+suffit. Sur la télé : Réglages, Passerelle web, « Associer la passerelle web », puis tapez dans la page
+le code affiché. Les changements passent ensuite dans les deux sens, tant que la passerelle est ouverte ; la télé
 garde ses réglages quand elle ne l'est pas.
 
 L'onglet « Chaînes et catégories » retire de la télé les catégories de chaînes, de films et de séries que

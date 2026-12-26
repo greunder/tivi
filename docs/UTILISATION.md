@@ -37,7 +37,7 @@ De haut en bas : accueil, TV en direct, films, séries, favoris, historique, rec
 La recherche porte à la fois sur les chaînes, les films et les séries.
 
 Haut et bas parcourent le menu, et seul **OK** ouvre une rubrique. **Droite** ramène à la page ouverte, là où vous étiez,
-même si une autre icône est sélectionnée. **Gauche** revient au menu. Sur l'accueil, **Retour** remonte au début de la
+même si une autre icône est sélectionnée. Une rubrique s'ouvre sur son premier contenu, en haut de la page. **Gauche** revient au menu. Sur l'accueil, **Retour** remonte au début de la
 page.
 
 Dans les films et les séries, les flèches restent dans la grille. **Gauche**, depuis le premier titre d'une rangée, va aux
@@ -111,8 +111,10 @@ Laissez la fenêtre du terminal ouverte tant que vous l'utilisez.
 ### Associer la télé, une seule fois
 
 1. Sur la télé : **Réglages > Passerelle web > Associer la passerelle web**.
-2. Un code s'affiche sur la télé et une demande apparaît sur la page.
-3. Si les deux codes sont identiques, choisissez **Accepter**.
+2. La télé affiche une adresse et un code. Sur l'ordinateur où la passerelle est ouverte, ouvrez cette adresse dans le
+   navigateur et tapez le code. Il vaut 5 minutes et 5 essais.
+
+Si la page de la passerelle est déjà ouverte, la demande y apparaît aussi : comparez les deux codes, puis **Accepter**.
 
 ![Code affiché sur la télé](images/code-passerelle.png)
 
