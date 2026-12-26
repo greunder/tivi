@@ -208,3 +208,10 @@ test('opened twice, the gateway says what to do', async (t) => {
   assert.equal(old.code, 1);
   assert.match(old.said, /Une autre version de la passerelle est restée ouverte/);
 });
+
+test('la passerelle, le paquet et le projet ont la même version', async () => {
+  const lire = (fichier) => readFileSync(new URL(`../${fichier}`, import.meta.url), 'utf8');
+  const {VERSION} = await import('./update.mjs');
+  assert.equal(/^version = "(.*)"/m.exec(lire('manifest.toml'))[1], VERSION);
+  assert.equal(JSON.parse(lire('package.json')).version, VERSION);
+});

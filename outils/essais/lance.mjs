@@ -28,9 +28,9 @@ for (const port of [4801, 4711])
     await new Promise(r => setTimeout(r, 100));
   }
 // Chaque groupe a son propre Chrome : ils avancent en même temps.
-const groupes = process.argv[2] === 'haut' ? [['haut.mjs']] : process.argv.length > 2
+const groupes = ['haut', 'fiches'].includes(process.argv[2]) ? [[process.argv[2] + '.mjs']] : process.argv.length > 2
   ? [['vues.mjs', ...process.argv.slice(2)]]
-  : [['haut.mjs'], ['vues.mjs', 'accueil', 'historique', 'lecteur'], ['vues.mjs', 'direct', 'films', 'series', 'favoris', 'recherche', 'film'],
+  : [['haut.mjs'], ['fiches.mjs'], ['vues.mjs', 'accueil', 'historique', 'lecteur'], ['vues.mjs', 'direct', 'films', 'series', 'favoris', 'recherche', 'film'],
      ['vues.mjs', 'reglages'], ['vues.mjs', 'menus', 'favoris2']];
 const codes = await Promise.all(groupes.map(async ([essai, ...vues], n) => {
   await new Promise(r => setTimeout(r, n * 1500));

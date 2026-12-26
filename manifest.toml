@@ -3,9 +3,9 @@ schema-version = 1
 [package]
 title = "Tivi"
 icon = "@image/icon.png"
-version = "1.2.0"
+version = "1.2.1"
 # Floor so local builds pass vpt validate; pass an increasing --build-number for every Appstore upload.
-build-number = 14
+build-number = 15
 id = "com.example.tivi"
 
 [os.version]

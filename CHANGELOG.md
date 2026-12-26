@@ -1,5 +1,14 @@
 # Versions
 
+## 1.2.1 — non publiée
+
+- Une fiche s'ouvre toujours avec la sélection sur **Regarder** ou **Reprendre**, depuis la recherche comme depuis les
+  autres pages. À partir de la deuxième fiche ouverte, elle pouvait sauter sur « Accueil », dans le menu.
+- Accueil : **Reprendre un film** et **Reprendre une série** ont chacun leur rangée, avant les chaînes récentes. Une rangée
+  vide ne s'affiche pas.
+- Films et Séries : première catégorie **Historique**, propre à chaque rubrique, du plus récent au plus ancien, avec les
+  titres commencés et terminés. Supprimer un titre dans la page Historique le retire ici aussi.
+
 ## 1.2.0 — 26 décembre 2026
 
 La mise à jour se fait par-dessus la 1.0.0 : playlists, favoris et réglages sont conservés.

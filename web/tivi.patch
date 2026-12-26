@@ -3904,17 +3904,22 @@ index 753ee10..1aafe1c 100644
      color: var(--tv-on-focus);
 diff --git a/apps/tv/src/french-home.ts b/apps/tv/src/french-home.ts
 new file mode 100644
-index 0000000..478ad25
+index 0000000..4744957
 --- /dev/null
 +++ b/apps/tv/src/french-home.ts
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,18 @@
 +/** Home and its settings, in the format of french-texts.ts. */
 +export const HOME_TEXTS = `
 +Home screen = Écran d'accueil
 +What Home shows = Rangées affichées
 +Colours = Couleurs
 +Choose the colours. = Choisissez les couleurs.
-+Home shows Continue watching and Recent channels. Add what you want below them. = L'accueil affiche Reprendre et Chaînes récentes. Ajoutez ce que vous voulez en plus.
++Continue a film = Reprendre un film
++Continue a series = Reprendre une série
++Home shows the films and series to continue, then Recent channels. Add what you want below them. = L'accueil affiche les films et séries à reprendre, puis les chaînes récentes. Ajoutez ce que vous voulez en plus.
++No film watched yet. = Aucun film regardé pour l'instant.
++No series watched yet. = Aucune série regardée pour l'instant.
++Nothing found in this history. = Aucun résultat dans cet historique.
 +Featured title = Grande bannière
 +Size of the featured title = Taille de la bannière
 +Nothing to continue yet. = Rien à reprendre pour l'instant.
@@ -8583,7 +8588,7 @@ index eae893f..4b99e15 100644
                  <h3>Project & source code</h3>
                  <p>{build.projectUrl}</p>
 diff --git a/libs/tv/feature/src/app.tsx b/libs/tv/feature/src/app.tsx
-index 238c370..aa822cc 100644
+index 238c370..376de42 100644
 --- a/libs/tv/feature/src/app.tsx
 +++ b/libs/tv/feature/src/app.tsx
 @@ -13,15 +13,14 @@ import { playerNeedsAttention, usePlayerControls } from './player-controls';
@@ -8814,7 +8819,7 @@ index 238c370..aa822cc 100644
 +                        <SearchScreen tv={tv} />
                      ) : (
 -                        <p role="status">Loading saved TV data…</p>
-+                        <CatalogScreen tv={tv} />
++                        <CatalogScreen tv={tv} openWatched={homeActions.open} />
                      )}
 -                </section>
 -            ) : null}
@@ -8967,11 +8972,12 @@ index 238c370..aa822cc 100644
  }
 diff --git a/libs/tv/feature/src/catalog-categories.tsx b/libs/tv/feature/src/catalog-categories.tsx
 new file mode 100644
-index 0000000..b414fdc
+index 0000000..e3c68d8
 --- /dev/null
 +++ b/libs/tv/feature/src/catalog-categories.tsx
-@@ -0,0 +1,110 @@
+@@ -0,0 +1,113 @@
 +import { focusFirstRow, reveal, TvIcon } from '@iptvnator/tv/ui';
++import { WATCHED } from './navigation';
 +import { useEffect, useRef } from 'preact/hooks';
 +
 +/** Some providers start every film category with the same signs. */
@@ -9046,7 +9052,10 @@ index 0000000..b414fdc
 +        chosen.current = id;
 +        choose(id);
 +    };
-+    if (!last.current.length) return null;
++    // Nothing to choose from until a source without categories has answered.
++    const ready = useRef(false);
++    if (loaded || count) ready.current = true;
++    if (!ready.current) return null;
 +    return (
 +        <nav
 +            ref={list}
@@ -9055,29 +9064,28 @@ index 0000000..b414fdc
 +            aria-label="Category"
 +            data-tv-current-first
 +        >
-+            {[{ id: '', name: 'All categories' }, ...last.current].map(
-+                ({ id, name }) => (
-+                    <button
-+                        key={id}
-+                        data-focus={`category:${id}`}
-+                        aria-current={id === active ? 'true' : undefined}
-+                        onClick={() => open(id)}
-+                        onKeyDown={(event) => {
-+                            if (
-+                                event.key !== 'ArrowRight' &&
-+                                event.keyCode !== 39
-+                            )
-+                                return;
-+                            event.preventDefault();
-+                            event.stopPropagation();
-+                            if (!event.repeat && loaded) focusTitle(left?.());
-+                        }}
-+                    >
-+                        <TvIcon name="movies" />
-+                        <span>{plainName(name)}</span>
-+                    </button>
-+                )
-+            )}
++            {[
++                { id: WATCHED, name: 'History' },
++                { id: '', name: 'All categories' },
++                ...last.current,
++            ].map(({ id, name }) => (
++                <button
++                    key={id}
++                    data-focus={`category:${id}`}
++                    aria-current={id === active ? 'true' : undefined}
++                    onClick={() => open(id)}
++                    onKeyDown={(event) => {
++                        if (event.key !== 'ArrowRight' && event.keyCode !== 39)
++                            return;
++                        event.preventDefault();
++                        event.stopPropagation();
++                        if (!event.repeat && loaded) focusTitle(left?.());
++                    }}
++                >
++                    <TvIcon name={id === WATCHED ? 'history' : 'movies'} />
++                    <span>{plainName(name)}</span>
++                </button>
++            ))}
 +        </nav>
 +    );
 +}
@@ -11065,7 +11073,7 @@ index 143b5be..210614f 100644
  }
 diff --git a/libs/tv/feature/src/home-settings.tsx b/libs/tv/feature/src/home-settings.tsx
 new file mode 100644
-index 0000000..c0691e3
+index 0000000..af20819
 --- /dev/null
 +++ b/libs/tv/feature/src/home-settings.tsx
 @@ -0,0 +1,73 @@
@@ -11104,8 +11112,8 @@ index 0000000..c0691e3
 +        <div class="source-form">
 +            <h2>Home screen</h2>
 +            <p class="muted">
-+                Home shows Continue watching and Recent channels. Add what you
-+                want below them.
++                Home shows the films and series to continue, then Recent
++                channels. Add what you want below them.
 +            </p>
 +            {homeRows.map(({ id, label }) => (
 +                <label class="check" key={id}>
@@ -11144,10 +11152,10 @@ index 0000000..c0691e3
 +}
 diff --git a/libs/tv/feature/src/home.tsx b/libs/tv/feature/src/home.tsx
 new file mode 100644
-index 0000000..73879b7
+index 0000000..ea5ce0d
 --- /dev/null
 +++ b/libs/tv/feature/src/home.tsx
-@@ -0,0 +1,209 @@
+@@ -0,0 +1,221 @@
 +import { storedMediaPoster } from '@iptvnator/tv/data-access';
 +import { Empty, Hero, HorizontalRail, Poster } from '@iptvnator/tv/ui';
 +import {
@@ -11163,7 +11171,7 @@ index 0000000..73879b7
 +import type { TvModel } from './use-tv';
 +import { ViewingCard } from './viewing-card';
 +
-+/** The rails turned on after Continue watching and Recent channels, in order. */
++/** The rails turned on after what to continue and Recent channels, in order. */
 +function homeRails(tv: TvModel): [HomeRow, string, Media[]][] {
 +    const rails: [HomeRow, string, Media[]][] = [
 +        [
@@ -11229,6 +11237,16 @@ index 0000000..73879b7
 +        select: feature.select,
 +        leave: actions.leave,
 +    });
++    const resume = [
++        [
++            'Continue a film',
++            history.filter(({ item }) => item.kind === 'movie'),
++        ],
++        [
++            'Continue a series',
++            history.filter(({ item }) => item.kind === 'episode'),
++        ],
++    ] as const;
 +    const rails = homeRails(tv);
 +    const banner = tv.data.homeRows.includes('banner');
 +    const empty =
@@ -11253,23 +11271,25 @@ index 0000000..73879b7
 +                class={`home-rows ${tv.data.homeRows.length ? '' : 'simple'}`}
 +                ref={rows}
 +            >
-+                {history.length ? (
-+                    <section>
-+                        <h2>Continue watching</h2>
-+                        <HorizontalRail label="Continue watching">
-+                            <div class="rail" data-tv-horizontal>
-+                                {history.map((p) => (
-+                                    <ViewingCard
-+                                        key={p.item.id}
-+                                        tv={tv}
-+                                        progress={p}
-+                                        actions={actions}
-+                                    />
-+                                ))}
-+                            </div>
-+                        </HorizontalRail>
-+                    </section>
-+                ) : null}
++                {resume.map(([title, list]) =>
++                    list.length ? (
++                        <section key={title}>
++                            <h2>{title}</h2>
++                            <HorizontalRail label={title}>
++                                <div class="rail" data-tv-horizontal>
++                                    {list.map((p) => (
++                                        <ViewingCard
++                                            key={p.item.id}
++                                            tv={tv}
++                                            progress={p}
++                                            actions={actions}
++                                        />
++                                    ))}
++                                </div>
++                            </HorizontalRail>
++                        </section>
++                    ) : null
++                )}
 +                <RecentChannels data={tv.data} play={actions.play} />
 +                {rails.map(([railId, title, list]) => (
 +                    <section key={railId}>
@@ -12544,7 +12564,7 @@ index 51fcf34..82f3eee 100644
          </div>
      );
 diff --git a/libs/tv/feature/src/navigation.ts b/libs/tv/feature/src/navigation.ts
-index 1950b53..89e1f84 100644
+index 1950b53..c17bc57 100644
 --- a/libs/tv/feature/src/navigation.ts
 +++ b/libs/tv/feature/src/navigation.ts
 @@ -1,3 +1,4 @@
@@ -12560,7 +12580,7 @@ index 1950b53..89e1f84 100644
      | 'settings'
      | 'person'
      | 'detail';
-@@ -19,9 +19,14 @@ export const mainNavigation: [View, string][] = [
+@@ -19,13 +19,23 @@ export const mainNavigation: [View, string][] = [
      ['favorites', 'Favorites'],
      ['history', 'History'],
      ['search', 'Search'],
@@ -12576,7 +12596,16 @@ index 1950b53..89e1f84 100644
  export const isCollectionView = (view?: View) =>
      view === 'favorites' || view === 'history';
  export const isSavedView = (view?: View) =>
-@@ -35,6 +40,8 @@ export interface Route {
+     view === 'home' || isCollectionView(view);
++/** The first category of Films and of Series: what was watched there. */
++export const WATCHED = 'tivi:watched';
++/** Pages whose titles were kept, not listed by the open source. */
++export const keepsTitles = (route: Route) =>
++    isSavedView(route.view) || route.category === WATCHED;
+ export const catalogKind = (view: View): Kind =>
+     view === 'live' || view === 'series' ? view : 'movie';
+ export interface Route {
+@@ -35,6 +45,8 @@ export interface Route {
      page: number;
      query: string;
      item?: Media;
@@ -12603,20 +12632,21 @@ index 0000000..4af7e7c
 +        : (data.sources.find(({ id }) => id === item.sourceId)?.name ??
 +          'Source unavailable');
 diff --git a/libs/tv/feature/src/page-header.tsx b/libs/tv/feature/src/page-header.tsx
-index c724288..233ee68 100644
+index c724288..d39bc8b 100644
 --- a/libs/tv/feature/src/page-header.tsx
 +++ b/libs/tv/feature/src/page-header.tsx
-@@ -1,8 +1,7 @@
+@@ -1,8 +1,8 @@
  import type { ComponentChildren } from 'preact';
 -import { TvSelect } from '@iptvnator/tv/ui';
  import { TvModel } from './use-tv';
  import { FavoriteSources, favoritesFor } from './favorites';
 -import { useCatalogSync } from './use-catalog-sync';
 +import { ClearHistory } from './history';
++import { watchedList } from './watched-titles';
  export function PageHeader({
      tv,
      cancelOpening,
-@@ -10,16 +9,10 @@ export function PageHeader({
+@@ -10,16 +10,10 @@ export function PageHeader({
  }: {
      tv: TvModel;
      cancelOpening: () => void;
@@ -12634,7 +12664,7 @@ index c724288..233ee68 100644
      const title = {
          movies: 'Movies',
          series: 'Series',
-@@ -27,7 +20,6 @@ export function PageHeader({
+@@ -27,7 +21,6 @@ export function PageHeader({
          history: 'History',
          search: 'Find your next story.',
          live: 'Live television',
@@ -12642,13 +12672,14 @@ index c724288..233ee68 100644
          settings: 'Settings',
          home: '',
          detail: '',
-@@ -36,13 +28,13 @@ export function PageHeader({
+@@ -36,13 +29,13 @@ export function PageHeader({
      const count =
          view === 'favorites'
              ? favoritesFor(tv, tv.route.kind).length
 -            : ['movies', 'series', 'search', 'live'].includes(view)
+-              ? tv.catalog.total
 +            : ['movies', 'series', 'live'].includes(view)
-               ? tv.catalog.total
++              ? (watchedList(tv)?.length ?? tv.catalog.total)
                : undefined;
      // Settings renders its own header, with its phone setup as `children`.
      if (view === 'settings' && !children) return null;
@@ -12658,7 +12689,7 @@ index c724288..233ee68 100644
              {view === 'detail' || view === 'person' ? (
                  <button
                      data-focus={
-@@ -64,42 +56,11 @@ export function PageHeader({
+@@ -64,42 +57,11 @@ export function PageHeader({
                      ) : null}
                  </div>
              )}
@@ -13314,7 +13345,7 @@ index ad9a8d6..049ad23 100644
                      ))}
                  </div>
 diff --git a/libs/tv/feature/src/screens.tsx b/libs/tv/feature/src/screens.tsx
-index cd4cee5..17e875f 100644
+index cd4cee5..ded5b12 100644
 --- a/libs/tv/feature/src/screens.tsx
 +++ b/libs/tv/feature/src/screens.tsx
 @@ -1,7 +1,5 @@
@@ -13326,7 +13357,7 @@ index cd4cee5..17e875f 100644
  import {
      Empty,
      HorizontalRail,
-@@ -10,194 +8,44 @@ import {
+@@ -10,194 +8,54 @@ import {
      VirtualCollection,
      Poster,
  } from '@iptvnator/tv/ui';
@@ -13385,12 +13416,15 @@ index cd4cee5..17e875f 100644
 -    ];
 -}
 -export function Home({
--    tv,
++import { watchedList, watchedLabel } from './watched-titles';
++export function CatalogScreen({
+     tv,
 -    feature,
 -    actions,
 -    detailsBusy,
--}: {
--    tv: TvModel;
++    openWatched,
+ }: {
+     tv: TvModel;
 -    feature: HomeFeature;
 -    actions: {
 -        open: (item: Media) => void;
@@ -13398,7 +13432,9 @@ index cd4cee5..17e875f 100644
 -        leave: () => void;
 -    };
 -    detailsBusy: boolean;
--}) {
++    /** Opens a title of History, whichever source it comes from. */
++    openWatched: (item: Media) => void;
+ }) {
 -    const sourceName = (item: Media) =>
 -        tv.data.sources.find((s) => s.id === item.sourceId)?.name ??
 -        'Source unavailable';
@@ -13513,15 +13549,18 @@ index cd4cee5..17e875f 100644
 -        </>
 -    );
 -}
- export function CatalogScreen({ tv }: { tv: TvModel }) {
+-export function CatalogScreen({ tv }: { tv: TvModel }) {
      const r = tv.route;
-     const list = tv.catalog.items;
+-    const list = tv.catalog.items;
++    const watched = watchedList(tv);
++    const list = watched?.map(({ title }) => title) ?? tv.catalog.items;
++    const listKey = watched ? `watched:${r.view}` : tv.catalogKey;
 +    // Films and series keep their categories in view beside the posters.
 +    const beside = r.view === 'movies' || r.view === 'series';
 +    /** The title last in focus, for as long as its list is shown. */
 +    const left = useRef({ list: '', title: '' });
 +    const leftTitle = () =>
-+        left.current.list === tv.catalogKey ? left.current.title : '';
++        left.current.list === listKey ? left.current.title : '';
      return (
          <>
 -            <div class="catalog-filters">
@@ -13552,7 +13591,7 @@ index cd4cee5..17e875f 100644
                  <label class="catalog-search">
                      <span class="filter-label">Search this source</span>
                      <input
-@@ -214,74 +62,82 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
+@@ -214,74 +72,100 @@ export function CatalogScreen({ tv }: { tv: TvModel }) {
                          }
                      />
                  </label>
@@ -13587,7 +13626,10 @@ index cd4cee5..17e875f 100644
                              }
                          />
                      </label>
--                ) : null}
++                )}
++                {!watched && (r.kind === 'movie' || r.kind === 'series') ? (
++                    <CatalogOrder tv={tv} kind={r.kind} />
+                 ) : null}
 -                <label>
 -                    <span class="filter-label">Category</span>
 -                    <TvSelect
@@ -13602,15 +13644,26 @@ index cd4cee5..17e875f 100644
 -                        ]}
 -                        onChange={(value) =>
 -                            tv.setRoute({ ...r, category: value, page: 0 })
--                        }
--                    />
++            </div>
++            {watched ? null : <CatalogSortNotice tv={tv} />}
++            <div class={beside ? 'catalog-body' : undefined}>
++                {beside ? (
++                    <CatalogCategories
++                        key={`${tv.data.activeId}:${r.view}`}
++                        loaded={!!list.length || !!watched}
++                        categories={tv.catalog.categories}
++                        active={r.category}
++                        left={leftTitle}
++                        choose={(category) =>
++                            tv.setRoute({ ...r, category, page: 0 })
+                         }
+                     />
 -                </label>
-+                )}
-                 {r.kind === 'movie' || r.kind === 'series' ? (
-                     <CatalogOrder tv={tv} kind={r.kind} />
+-                {r.kind === 'movie' || r.kind === 'series' ? (
+-                    <CatalogOrder tv={tv} kind={r.kind} />
                  ) : null}
-             </div>
-             <CatalogSortNotice tv={tv} />
+-            </div>
+-            <CatalogSortNotice tv={tv} />
 -            <VirtualCollection
 -                key={tv.catalogKey}
 -                layout={r.kind === 'live' ? 'stations' : 'posters'}
@@ -13627,17 +13680,46 @@ index cd4cee5..17e875f 100644
 -                        open={tv.open}
 -                        // Stalker lists series among films: those keep the badge.
 -                        plain={r.view !== 'search' && item.kind === r.kind}
-+            <div class={beside ? 'catalog-body' : undefined}>
-+                {beside ? (
-+                    <CatalogCategories
-+                        key={`${tv.data.activeId}:${r.view}`}
-+                        loaded={!!list.length}
-+                        categories={tv.catalog.categories}
-+                        active={r.category}
-+                        left={leftTitle}
-+                        choose={(category) =>
-+                            tv.setRoute({ ...r, category, page: 0 })
-+                        }
++                <div
++                    class={beside ? 'catalog-results' : undefined}
++                    data-tv-column={beside ? '' : undefined}
++                    onFocusCapture={(event) => {
++                        const { dataset } = event.target as HTMLElement;
++                        if (dataset.virtualIndex !== undefined)
++                            left.current = {
++                                list: listKey,
++                                title: dataset.focus ?? '',
++                            };
++                    }}
++                >
++                    <VirtualCollection
++                        key={listKey}
++                        layout={r.kind === 'live' ? 'stations' : 'posters'}
++                        items={list}
++                        more={!watched && tv.hasMore}
++                        busy={!watched && tv.catalogBusy}
++                        error={watched ? '' : tv.catalogError}
++                        loadMore={tv.loadMore}
++                        restoreKey={tv.restoreKey}
++                        restoreScroll={tv.restoreScroll}
++                        render={(item, index) => (
++                            <Poster
++                                item={item}
++                                open={
++                                    watched
++                                        ? () =>
++                                              openWatched(
++                                                  watched[index].progress.item
++                                              )
++                                        : tv.open
++                                }
++                                sourceName={
++                                    watched && watchedLabel(tv, watched[index])
++                                }
++                                // Stalker lists series among films: those keep the badge.
++                                plain={item.kind === r.kind}
++                            />
++                        )}
                      />
 -                )}
 -            />
@@ -13646,39 +13728,15 @@ index cd4cee5..17e875f 100644
 -                    No titles in this category. Try another category or search.
 -                </Empty>
 -            ) : null}
-+                ) : null}
-+                <div
-+                    class={beside ? 'catalog-results' : undefined}
-+                    data-tv-column={beside ? '' : undefined}
-+                    onFocusCapture={(event) => {
-+                        const { dataset } = event.target as HTMLElement;
-+                        if (dataset.virtualIndex !== undefined)
-+                            left.current = {
-+                                list: tv.catalogKey,
-+                                title: dataset.focus ?? '',
-+                            };
-+                    }}
-+                >
-+                    <VirtualCollection
-+                        key={tv.catalogKey}
-+                        layout={r.kind === 'live' ? 'stations' : 'posters'}
-+                        items={list}
-+                        more={tv.hasMore}
-+                        busy={tv.catalogBusy}
-+                        error={tv.catalogError}
-+                        loadMore={tv.loadMore}
-+                        restoreKey={tv.restoreKey}
-+                        restoreScroll={tv.restoreScroll}
-+                        render={(item) => (
-+                            <Poster
-+                                item={item}
-+                                open={tv.open}
-+                                // Stalker lists series among films: those keep the badge.
-+                                plain={item.kind === r.kind}
-+                            />
-+                        )}
-+                    />
-+                    {!tv.busy && !list.length ? (
++                    {watched && !list.length ? (
++                        <Empty>
++                            {r.query
++                                ? 'Nothing found in this history.'
++                                : r.kind === 'series'
++                                  ? 'No series watched yet.'
++                                  : 'No film watched yet.'}
++                        </Empty>
++                    ) : !tv.busy && !list.length ? (
 +                        <Empty>
 +                            No titles in this category. Try another category or
 +                            search.
@@ -15229,7 +15287,7 @@ index 0000000..f74232d
 +    };
 +}
 diff --git a/libs/tv/feature/src/use-content.ts b/libs/tv/feature/src/use-content.ts
-index 746ff61..75a2233 100644
+index 746ff61..dcd9086 100644
 --- a/libs/tv/feature/src/use-content.ts
 +++ b/libs/tv/feature/src/use-content.ts
 @@ -1,6 +1,7 @@
@@ -15241,7 +15299,15 @@ index 746ff61..75a2233 100644
      CatalogSortPreferences,
      LatestRequest,
      Media,
-@@ -16,14 +17,16 @@ export function useContent(
+@@ -9,21 +10,23 @@ import {
+ } from '@iptvnator/tv/util';
+ import { exceedsSizeLimit } from '@iptvnator/tv/data-access';
+ import { restoreFocus } from '@iptvnator/tv/ui';
+-import type { Route } from './navigation';
++import { WATCHED, type Route } from './navigation';
+ import { SIZE_LIMIT_ADVICE, useCatalog } from './use-catalog';
+ export function useContent(
+     route: Route,
      provider: { current?: ProviderClient },
      ready: number,
      selected: Media | undefined,
@@ -15369,7 +15435,17 @@ index 746ff61..75a2233 100644
      ]);
      useEffect(() => {
          const lane = guide.current;
-@@ -214,7 +227,7 @@ export function useContent(
+@@ -199,7 +212,8 @@ export function useContent(
+         };
+     }, [selected?.id, epgEnabled, ready]);
+     const catalog = useCatalog(
+-        route,
++        // What was watched is not the provider's: its categories stay beside it.
++        route.category === WATCHED ? { ...route, category: '' } : route,
+         provider,
+         ready,
+         sourceId,
+@@ -214,7 +228,7 @@ export function useContent(
          finishFocus,
          cancelBrowse: () => browse.current.cancel(),
          home,
@@ -15759,6 +15835,64 @@ index 0000000..d184c66
 +        };
 +    }, []);
 +}
+diff --git a/libs/tv/feature/src/use-home-feature.ts b/libs/tv/feature/src/use-home-feature.ts
+index c25e682..51a4e78 100644
+--- a/libs/tv/feature/src/use-home-feature.ts
++++ b/libs/tv/feature/src/use-home-feature.ts
+@@ -5,10 +5,20 @@ import {
+     seriesForEpisode,
+     withSeriesContext,
+     type Media,
++    type Progress,
+ } from '@iptvnator/tv/util';
+ import { storedMediaPoster } from '@iptvnator/tv/data-access';
+ import type { TvModel } from './use-tv';
+ 
++/** Each kind has its own row, and both keep the order of viewing. */
++const PER_ROW = 8;
++function resumeRows(history: Progress[]) {
++    const left = { movie: PER_ROW, episode: PER_ROW };
++    return history.filter(
++        ({ item }) => left[item.kind as 'movie' | 'episode']-- > 0
++    );
++}
++
+ /**
+  * The featured title follows the Home card in focus. The choice is kept by
+  * id, so it survives source activation and detail/player return; without one
+@@ -21,18 +31,20 @@ export function useHomeFeature(
+ ) {
+     const history = useMemo(
+         () =>
+-            continueWatching(tv.data, 8, lists).map((progress) => {
+-                const item = withSeriesContext(
+-                    progress.item,
+-                    seriesForEpisode(progress.item, [
+-                        ...tv.home,
+-                        ...tv.favoriteItems(),
+-                    ])
+-                );
+-                return item === progress.item
+-                    ? progress
+-                    : { ...progress, item };
+-            }),
++            resumeRows(continueWatching(tv.data, Infinity, lists)).map(
++                (progress) => {
++                    const item = withSeriesContext(
++                        progress.item,
++                        seriesForEpisode(progress.item, [
++                            ...tv.home,
++                            ...tv.favoriteItems(),
++                        ])
++                    );
++                    return item === progress.item
++                        ? progress
++                        : { ...progress, item };
++                }
++            ),
+         [
+             tv.data.history,
+             tv.data.positions,
 diff --git a/libs/tv/feature/src/use-home-focus.ts b/libs/tv/feature/src/use-home-focus.ts
 index 8c933d7..07a597b 100644
 --- a/libs/tv/feature/src/use-home-focus.ts
@@ -16277,9 +16411,15 @@ index ef6f1b5..7c252f5 100644
 +    };
  }
 diff --git a/libs/tv/feature/src/use-source-actions.ts b/libs/tv/feature/src/use-source-actions.ts
-index 4e8619a..e35fd45 100644
+index 4e8619a..a4376a9 100644
 --- a/libs/tv/feature/src/use-source-actions.ts
 +++ b/libs/tv/feature/src/use-source-actions.ts
+@@ -1,4 +1,4 @@
+-import { isCollectionView, isSavedView } from './navigation';
++import { isCollectionView, keepsTitles } from './navigation';
+ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+ import { backspaceEdits, restoreFocus } from '@iptvnator/tv/ui';
+ import { isBackKey, type Media, type Source } from '@iptvnator/tv/util';
 @@ -122,22 +122,10 @@ export function useSourceActions(
                          ? current.tv.playbackOrigin
                          : job.origin,
@@ -16303,7 +16443,15 @@ index 4e8619a..e35fd45 100644
                      if (started) {
                          playback.current = undefined;
                          if (job.intent === 'previous') {
-@@ -183,7 +171,7 @@ export function useSourceActions(
+@@ -176,14 +164,14 @@ export function useSourceActions(
+         if (
+             intent === 'previous'
+                 ? current.route.view !== 'live' || item.kind !== 'live'
+-                : !isSavedView(current.route.view) || current.fullscreen
++                : !keepsTitles(current.route) || current.fullscreen
+         )
+             return;
+         abortIntent();
          const source = current.data.sources.find((s) => s.id === item.sourceId);
          if (!source) {
              current.setError(
@@ -16312,6 +16460,54 @@ index 4e8619a..e35fd45 100644
              );
              return;
          }
+@@ -206,7 +194,7 @@ export function useSourceActions(
+                     ? 'Retry previous channel'
+                     : current.route.view === 'home'
+                       ? 'Retry Home title'
+-                      : current.route.view === 'history'
++                      : current.route.view !== 'favorites'
+                         ? 'Retry History title'
+                         : 'Retry favorite',
+         };
+@@ -299,7 +287,7 @@ export function useSourceActions(
+     const waitingDetails =
+         series.busy &&
+         !!details.current &&
+-        isSavedView(tv.route.view) &&
++        keepsTitles(tv.route) &&
+         !tv.fullscreen;
+     useEffect(() => {
+         if (!pending && !waitingDetails) return;
+@@ -348,7 +336,7 @@ export function useSourceActions(
+                 'Retry favorite',
+                 'Retry History title',
+             ].includes(tv.errorRetryLabel ?? '') &&
+-                !isSavedView(tv.route.view))
++                !keepsTitles(tv.route))
+         )
+             tv.setError('');
+     }, [tv.route.view, tv.errorRetryLabel]);
+diff --git a/libs/tv/feature/src/use-source-navigation.ts b/libs/tv/feature/src/use-source-navigation.ts
+index c1e430c..c67adc7 100644
+--- a/libs/tv/feature/src/use-source-navigation.ts
++++ b/libs/tv/feature/src/use-source-navigation.ts
+@@ -1,6 +1,6 @@
+ import { useLayoutEffect, useRef } from 'preact/hooks';
+ import { restoreFocus } from '@iptvnator/tv/ui';
+-import { firstRoute, type Route } from './navigation';
++import { firstRoute, WATCHED, type Route } from './navigation';
+ 
+ /** Server refresh can replace a source without going through the source picker. */
+ export function useSourceNavigation(
+@@ -19,7 +19,7 @@ export function useSourceNavigation(
+                 ? firstRoute()
+                 : {
+                       ...route,
+-                      category: '',
++                      category: route.category === WATCHED ? WATCHED : '',
+                       query: '',
+                       page: route.view === 'history' ? route.page : 0,
+                       item: undefined,
 diff --git a/libs/tv/feature/src/use-title-pages.ts b/libs/tv/feature/src/use-title-pages.ts
 new file mode 100644
 index 0000000..5cd9776
@@ -16475,10 +16671,10 @@ index b935f9b..bb68c82 100644
          return () => {
              removeImeGuard();
 diff --git a/libs/tv/feature/src/use-tv.ts b/libs/tv/feature/src/use-tv.ts
-index c43f507..c9235ce 100644
+index c43f507..e8e2e61 100644
 --- a/libs/tv/feature/src/use-tv.ts
 +++ b/libs/tv/feature/src/use-tv.ts
-@@ -1,28 +1,44 @@
+@@ -1,28 +1,51 @@
 +import { homeToStart } from './use-home-focus';
 +import { useNativeClosed } from './use-native-closed';
 +import { createSourceEditor } from './source-editor';
@@ -16488,12 +16684,19 @@ index c43f507..c9235ce 100644
  import { useLibrary } from './use-library';
  import { useFavoritesSync } from './use-favorites-sync';
  import { useBackend } from './use-backend';
+-import { catalogKind, firstRoute, isSavedView, type View } from './navigation';
+-import { useRouteHistory, type NavigationOrigin } from './use-route-history';
+-import { usePlaybackOrigin, type FailedPlayback } from './use-playback-origin';
 +import { useCompanion } from './use-companion';
 +import { useHidden } from './use-hidden';
 +import { useOpenSettings } from './use-open-settings';
- import { catalogKind, firstRoute, isSavedView, type View } from './navigation';
--import { useRouteHistory, type NavigationOrigin } from './use-route-history';
--import { usePlaybackOrigin, type FailedPlayback } from './use-playback-origin';
++import {
++    catalogKind,
++    firstRoute,
++    isSavedView,
++    type Route,
++    type View,
++} from './navigation';
 +import {
 +    navigationOrigin,
 +    useRouteHistory,
@@ -16509,6 +16712,7 @@ index c43f507..c9235ce 100644
  import { useSourceNavigation } from './use-source-navigation';
  import {
 +    historyEntries,
++    watchedTitles,
      LatestRequest,
 -    Media,
 -    Source,
@@ -16531,7 +16735,7 @@ index c43f507..c9235ce 100644
      const [connectionFailed, setConnectionFailed] = useState(false);
      const reportConnection = connectionNotice(
          { setError, clearError },
-@@ -33,22 +49,30 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -33,22 +56,30 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
      const [selected, setSelected] = useState<Media>();
      const [playing, setPlaying] = useState<Media>();
      const [fullscreen, setFullscreen] = useState(false);
@@ -16542,7 +16746,7 @@ index c43f507..c9235ce 100644
      const playback = useRef(new LatestRequest());
 -    const failedResolution = useRef<FailedPlayback>();
 -    const { stack, visit } = useRouteHistory(route, setRoute);
-+    const { stack, visit, section } = useRouteHistory(route, setRoute);
++    const { stack, section, ...past } = useRouteHistory(route, setRoute);
      const playerOrigin = usePlaybackOrigin();
      const playingCategory = useRef('');
      const pendingFocus = useRef('');
@@ -16565,7 +16769,7 @@ index c43f507..c9235ce 100644
      useSourceNavigation(data.activeId, route, setRoute, () => {
          stack.current = [];
          pendingFocus.current = '';
-@@ -57,6 +81,25 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -57,6 +88,25 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
      const library = useLibrary(data, storageReady, !!playing, update);
      const favoritesSync = useFavoritesSync(user, !!playing);
      const backend = useBackend(data, storageReady, update);
@@ -16591,7 +16795,7 @@ index c43f507..c9235ce 100644
      const connection = useProvider(data, storageReady, retry, {
          update,
          report: reportConnection,
-@@ -68,29 +111,43 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -68,29 +118,46 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
      });
      const { provider, ready, providerFailed, busy, connectionKey, enabled } =
          connection;
@@ -16603,6 +16807,9 @@ index c43f507..c9235ce 100644
 +            ...content.catalog.items,
 +            ...content.home,
 +            ...favoritesSync.bindings.favoriteItems(),
++            ...(['movie', 'series'] as const).flatMap((kind) =>
++                watchedTitles(data, kind).map(({ title }) => title)
++            ),
 +        ],
 +    });
      const content = useContent(
@@ -16641,7 +16848,7 @@ index c43f507..c9235ce 100644
      }, [storageReady]);
      const recovery = useReconnect({
          key: connectionKey,
-@@ -103,12 +160,11 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -103,12 +170,11 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          retry: () => setRetry((n) => n + 1),
      });
      function cancelPlayback() {
@@ -16655,7 +16862,7 @@ index c43f507..c9235ce 100644
          cancelPlayback();
          player.current?.stop();
          setPlaying(undefined);
-@@ -119,15 +175,23 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -119,17 +185,27 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          else stop();
          stack.current = [];
          pendingFocus.current = '';
@@ -16680,8 +16887,12 @@ index c43f507..c9235ce 100644
 +        if (item.sourceId !== data.activeId || titles.opening(item)) return;
          cancelPlayback();
          if (item.kind === 'live') {
++            pendingFocus.current = '';
++            pendingScroll.current = undefined;
              if (route.view !== 'live') {
-@@ -137,8 +201,16 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+                 setRoute({ ...firstRoute(), view: 'live', kind: 'live' });
+             }
+@@ -137,8 +213,22 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
              void play(item);
              return;
          }
@@ -16697,10 +16908,16 @@ index c43f507..c9235ce 100644
 +            );
 +            setSelected(title.item);
 +        });
++    }
++    /** Goes on to another page; the place left before is not on it. */
++    function visit(next: Route, focus: string, from?: NavigationOrigin) {
++        pendingFocus.current = '';
++        pendingScroll.current = undefined;
++        past.visit(next, focus, from);
      }
      function openPerson(person: { tmdbId: number; name: string }) {
          cancelPlayback();
-@@ -162,7 +234,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -162,7 +252,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          category = route.category,
          origin: string | NavigationOrigin = focusKey(),
          signal?: AbortSignal,
@@ -16708,7 +16925,7 @@ index c43f507..c9235ce 100644
          forceRestart = false
      ) {
          if (!ready || item.sourceId !== data.activeId || signal?.aborted)
-@@ -170,7 +241,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -170,7 +259,6 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          const originAtStart =
              typeof origin === 'string' ? playerOrigin.capture(origin) : origin;
          cancelPlayback();
@@ -16716,7 +16933,7 @@ index c43f507..c9235ce 100644
          if (!forceRestart && playing?.id === item.id && item.kind === 'live') {
              if (!fullscreen) {
                  playerOrigin.remember(originAtStart);
-@@ -187,8 +257,13 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -187,8 +275,13 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          };
          signal?.addEventListener('abort', cancel);
          setError('');
@@ -16731,7 +16948,7 @@ index c43f507..c9235ce 100644
              if (!lane.owns(job)) return false;
              playerOrigin.remember(originAtStart);
              setPlaying(item);
-@@ -210,43 +285,14 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -210,43 +303,14 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
              const position = resumeSeconds(
                  repo.current!.data.positions[item.id]
              );
@@ -16778,7 +16995,7 @@ index c43f507..c9235ce 100644
      async function startOver(
          item: Media,
          origin = fullscreen ? playerOrigin.current : playerOrigin.capture()
-@@ -274,6 +320,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -274,6 +338,7 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          }
      }
      function back() {
@@ -16786,7 +17003,7 @@ index c43f507..c9235ce 100644
          if (cancelConnectionOnBack(backend, connection, route.view, fullscreen))
              return;
          if (fullscreen) {
-@@ -297,78 +344,58 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -297,78 +362,58 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
                  stop();
              pendingFocus.current = previous.focus;
              pendingScroll.current = previous.scroll;
@@ -16883,7 +17100,7 @@ index c43f507..c9235ce 100644
          busy: busy || content.busy,
          connecting: busy,
          connectionEnabled: enabled,
-@@ -379,14 +406,20 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
+@@ -379,14 +424,20 @@ export function useTv(video: { current: HTMLVideoElement | null }) {
          fullscreen,
          setFullscreen,
          navigate,
@@ -17504,6 +17721,70 @@ index 0000000..59b3202
 +                <TvIcon name="forward" />
 +            </button>
 +        </div>
++    );
++}
+diff --git a/libs/tv/feature/src/watched-titles.ts b/libs/tv/feature/src/watched-titles.ts
+new file mode 100644
+index 0000000..6bf0146
+--- /dev/null
++++ b/libs/tv/feature/src/watched-titles.ts
+@@ -0,0 +1,58 @@
++import {
++    episodeCode,
++    progressLabel,
++    seriesForEpisode,
++    watchedTitles,
++    watchState,
++    type WatchedTitle,
++} from '@iptvnator/tv/util';
++import { storedMediaPoster } from '@iptvnator/tv/data-access';
++import { watchedOn } from './history';
++import { WATCHED } from './navigation';
++import { otherSource } from './other-source';
++import type { TvModel } from './use-tv';
++
++const plain = (text: string) =>
++    text
++        .normalize('NFD')
++        .replace(/[\u0300-\u036f]/g, '')
++        .toLowerCase();
++
++/** What Films or Series lists when its History is open, the latest first. */
++export function watchedList(tv: TvModel): WatchedTitle[] | undefined {
++    const { category, kind, query } = tv.route;
++    if (category !== WATCHED || (kind !== 'movie' && kind !== 'series'))
++        return undefined;
++    const known = [...tv.catalog.items, ...tv.home, ...tv.favoriteItems()];
++    const wanted = plain(query.trim());
++    return watchedTitles(tv.data, kind)
++        .map(({ title, progress }) => {
++            const { item } = progress;
++            const shown = seriesForEpisode(item, known) ?? title;
++            return {
++                progress,
++                title: {
++                    ...shown,
++                    poster: storedMediaPoster(
++                        item,
++                        tv.data.sources.find(({ id }) => id === item.sourceId),
++                        known
++                    ),
++                },
++            };
++        })
++        .filter(({ title }) => plain(title.title).includes(wanted));
++}
++
++/** Under the poster: the source if it is another one, else where it was left. */
++export function watchedLabel(tv: TvModel, { progress }: WatchedTitle) {
++    const { item } = progress;
++    return (
++        otherSource(tv.data, item) ??
++        (item.kind === 'episode'
++            ? episodeCode(item)
++            : watchState(progress) === 'in-progress'
++              ? progressLabel(progress)
++              : watchedOn(progress.updated))
 +    );
 +}
 diff --git a/libs/tv/testing/back-presses.test.ts b/libs/tv/testing/back-presses.test.ts
@@ -18185,10 +18466,10 @@ index 0000000..ad0bf54
 +});
 diff --git a/libs/tv/testing/history.test.ts b/libs/tv/testing/history.test.ts
 new file mode 100644
-index 0000000..ff55b96
+index 0000000..7c90272
 --- /dev/null
 +++ b/libs/tv/testing/history.test.ts
-@@ -0,0 +1,102 @@
+@@ -0,0 +1,130 @@
 +import { test } from 'node:test';
 +import assert from 'node:assert/strict';
 +import {
@@ -18200,6 +18481,7 @@ index 0000000..ff55b96
 +    recordProgress,
 +    removeHistory,
 +    restoreHistory,
++    watchedTitles,
 +    type Media,
 +    type Source,
 +} from '@iptvnator/tv/util';
@@ -18291,12 +18573,39 @@ index 0000000..ff55b96
 +    assert.equal(back.positions[media('movie', '1').id].seconds, 500);
 +    assert.equal(names(back)[0], 'movie 1');
 +});
++
++test('films and series list what History has of them, and lose it with it', () => {
++    const data = watched();
++    const ids = (kind: 'movie' | 'series', of = data) =>
++        watchedTitles(of, kind).map(({ title }) => title.id);
++    assert.deepEqual(ids('movie'), [
++        media('movie', '2').id,
++        media('movie', '1').id,
++    ]);
++    // One card for the series, on its last episode.
++    const [series, ...others] = watchedTitles(data, 'series');
++    assert.equal(others.length, 0);
++    assert.equal(series.title.id, 'serie');
++    assert.equal(series.title.kind, 'series');
++    assert.equal(series.progress.item.title, 'episode 2');
++    // Finished titles stay.
++    const seen = recordProgress(data, {
++        item: media('movie', '1'),
++        seconds: 1000,
++        duration: 1000,
++        updated: 5000,
++    });
++    assert.equal(ids('movie', seen)[0], media('movie', '1').id);
++    const { data: without } = removeHistory(data, media('movie', '2'));
++    assert.deepEqual(ids('movie', without), [media('movie', '1').id]);
++    assert.deepEqual(ids('series', removeHistory(data).data), []);
++});
 diff --git a/libs/tv/testing/home.test.ts b/libs/tv/testing/home.test.ts
 new file mode 100644
-index 0000000..266be01
+index 0000000..0a1d671
 --- /dev/null
 +++ b/libs/tv/testing/home.test.ts
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,214 @@
 +import assert from 'node:assert/strict';
 +import { test, type TestContext } from 'node:test';
 +import { h, render } from 'preact';
@@ -18362,7 +18671,7 @@ index 0000000..266be01
 +async function home(
 +    t: TestContext,
 +    rows: HomeRow[],
-+    { watched = true, source = true } = {}
++    { watched = true, source = true, series = false } = {}
 +) {
 +    // Hooks run in order: the page is unmounted before its window closes.
 +    t.after(() => act(() => render(null, root)));
@@ -18394,7 +18703,12 @@ index 0000000..266be01
 +    } as unknown as TvModel;
 +    const feature = {
 +        item: watched ? film : undefined,
-+        history: watched ? [progress(film)] : [],
++        history: watched
++            ? [
++                  progress(film),
++                  ...(series ? [progress(media('e1', 'episode'))] : []),
++              ]
++            : [],
 +        select: () => undefined,
 +    } as unknown as HomeFeature;
 +    const root = document.createElement('main');
@@ -18422,15 +18736,24 @@ index 0000000..266be01
 +
 +test('Home shows what to continue, then the recent channels, and nothing else', async (t) => {
 +    const p = await home(t, []);
-+    assert.deepEqual(p.titles(), ['Continue watching', 'Recent channels']);
++    assert.deepEqual(p.titles(), ['Continue a film', 'Recent channels']);
 +    assert.equal(p.document.querySelector('.hero'), null);
++});
++
++test('films and series to continue have a row each', async (t) => {
++    const p = await home(t, [], { series: true });
++    assert.deepEqual(p.titles(), [
++        'Continue a film',
++        'Continue a series',
++        'Recent channels',
++    ]);
 +});
 +
 +test('a row that was turned on comes after them', async (t) => {
 +    const p = await home(t, ['banner', 'favorite-channels', 'saved-series']);
 +    // Saved series is on but has nothing to show.
 +    assert.deepEqual(p.titles(), [
-+        'Continue watching',
++        'Continue a film',
 +        'Recent channels',
 +        'Favorite channels',
 +    ]);
@@ -19843,7 +20166,7 @@ index 470c333..580a56a 100644
                          alt=""
                          onError={(e) => {
 diff --git a/libs/tv/ui/src/focus.ts b/libs/tv/ui/src/focus.ts
-index a31b876..76e620f 100644
+index a31b876..8a6537d 100644
 --- a/libs/tv/ui/src/focus.ts
 +++ b/libs/tv/ui/src/focus.ts
 @@ -4,6 +4,7 @@ import {
@@ -19867,7 +20190,19 @@ index a31b876..76e620f 100644
  /** The element is a textarea accepting input right now (not read-only). */
  export function editingTextarea(target: Element | null): boolean {
      return (
-@@ -94,13 +101,55 @@ export function restoreFocus(
+@@ -83,6 +90,11 @@ export function restoreFocus(
+         const target =
+             elements.find((e) => e.dataset.focus === key) ??
+             elements.find((e) => e.dataset.focus === fallback) ??
++            // Never the menu when the page has something to offer.
++            firstInPage(
++                elements.filter((e) => !!e.closest('main')),
++                false
++            ) ??
+             elements[0];
+         target?.focus();
+         if (scroll !== undefined) {
+@@ -94,13 +106,55 @@ export function restoreFocus(
          }
      });
  }
@@ -19923,7 +20258,7 @@ index a31b876..76e620f 100644
      let spaceHandled = false;
      const handler = (event: KeyboardEvent) => {
          const code = event.keyCode;
-@@ -115,6 +164,7 @@ export function installRemote(
+@@ -115,6 +169,7 @@ export function installRemote(
              )[code] ?? event.key;
          if (isBackKey(event) && !backspaceEdits(event)) {
              event.preventDefault();
@@ -19931,7 +20266,7 @@ index a31b876..76e620f 100644
              back();
              return;
          }
-@@ -141,7 +191,9 @@ export function installRemote(
+@@ -141,7 +196,9 @@ export function installRemote(
          // Selects own vertical choice changes and leave horizontally.
          if (
              editingTextarea(from) ||
@@ -19942,7 +20277,7 @@ index a31b876..76e620f 100644
              (!horizontal && from?.matches('select'))
          )
              return;
-@@ -157,30 +209,69 @@ export function installRemote(
+@@ -157,30 +214,69 @@ export function installRemote(
              const target = items[index + (direction === 'ArrowRight' ? 1 : -1)];
              target?.focus();
              target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -20021,7 +20356,7 @@ index a31b876..76e620f 100644
          for (const element of candidates) {
              const r = element.getBoundingClientRect();
              const x = r.left + r.width / 2 - rect.left - rect.width / 2;
-@@ -188,11 +279,67 @@ export function installRemote(
+@@ -188,11 +284,67 @@ export function installRemote(
              const primary = horizontal ? x : y;
              const secondary = horizontal ? y : x;
              if (primary * sign <= 3) continue;
@@ -20090,7 +20425,7 @@ index a31b876..76e620f 100644
          }
          target?.focus();
          target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-@@ -214,16 +361,26 @@ export function installRemote(
+@@ -214,16 +366,26 @@ export function installRemote(
              return;
          }
          const code = event.keyCode;
@@ -20783,11 +21118,12 @@ index 0000000..0a5368d
 +}
 diff --git a/libs/tv/util/src/history.ts b/libs/tv/util/src/history.ts
 new file mode 100644
-index 0000000..db287cf
+index 0000000..b1dceca
 --- /dev/null
 +++ b/libs/tv/util/src/history.ts
-@@ -0,0 +1,76 @@
-+import type { Media, Progress, UserData } from './index';
+@@ -0,0 +1,109 @@
++import { mediaTitle, type Media, type Progress, type UserData } from './index';
++import { seriesForEpisode } from './series-context';
 +
 +/** A film, a channel, or a series with all its episodes: one line of History. */
 +const programme = (item: Media) =>
@@ -20813,6 +21149,38 @@ index 0000000..db287cf
 +            return true;
 +        })
 +        .map(({ progress }) => data.positions[progress.item.id] ?? progress);
++}
++
++/** A film or series of History, as its own section lists it. */
++export interface WatchedTitle {
++    /** What the card shows: for an episode, its series. */
++    title: Media;
++    /** What was last watched. */
++    progress: Progress;
++}
++/** The films, or the series, among what History lists, in its order. */
++export function watchedTitles(
++    data: UserData,
++    kind: 'movie' | 'series'
++): WatchedTitle[] {
++    return historyEntries(data)
++        .filter(({ item }) =>
++            kind === 'movie' ? item.kind === 'movie' : item.kind === 'episode'
++        )
++        .map((progress) => {
++            const { item } = progress;
++            if (item.kind === 'movie') return { title: item, progress };
++            const series = seriesForEpisode(item);
++            return {
++                title: {
++                    ...(series ?? item),
++                    id: item.parentId || item.id,
++                    kind: 'series' as const,
++                    title: series?.title || mediaTitle(item),
++                },
++                progress,
++            };
++        });
 +}
 +
 +/** What left History, to be able to put it back. */

@@ -25,7 +25,7 @@ Tout se passe dans **Réglages > Playlists**. La playlist en cours est marquée.
 
 ## L'accueil
 
-L'accueil affiche **Reprendre**, puis **Chaînes récentes**. Tant que vous n'avez rien regardé, il propose d'aller au
+L'accueil affiche **Reprendre un film**, **Reprendre une série**, puis **Chaînes récentes** ; une rangée vide est masquée. Tant que vous n'avez rien regardé, il propose d'aller au
 direct, aux films ou aux séries.
 
 Pour en voir plus : **Réglages > Écran d'accueil**. OK allume ou éteint la grande bannière, les favoris et les rangées de
@@ -45,6 +45,8 @@ catégories ; **droite** revient au titre quitté. Une touche maintenue s'arrêt
 
 Partout, les flèches déplacent seulement la sélection : **OK** seul ouvre une catégorie ou change un réglage. Une catégorie
 qui s'ouvre commence toujours par son premier titre.
+
+La première catégorie, **Historique**, montre les films ou les séries déjà regardés, le plus récent en premier.
 
 Pas encore de playlist ? Dans **Réglages > Playlists**, **Essayer la démonstration** ajoute quelques films libres de droits.
 
@@ -72,7 +74,7 @@ Pas encore de playlist ? Dans **Réglages > Playlists**, **Essayer la démonstra
 
 Les boutons permettent de choisir la piste audio et vidéo, les sous-titres et leur taille, et le format de l'image, de
 reprendre depuis le début ou d'ajouter aux favoris. Votre langue de sous-titres est retenue pour les films suivants.
-La lecture reprend là où vous l'aviez laissée, depuis **Reprendre** sur l'accueil.
+La lecture reprend là où vous l'aviez laissée, depuis les rangées **Reprendre** de l'accueil.
 
 La longueur des sauts, le thème et la couleur se changent dans **Réglages**.
 
@@ -83,7 +85,7 @@ Un film reprend là où il en était. La pause arrête les relances.
 
 ## L'historique
 
-Supprimer un titre l'enlève aussi de **Reprendre** et des chaînes récentes, avec sa position de lecture ; pour une série,
+Supprimer un titre l'enlève aussi des rangées **Reprendre**, des chaînes récentes et de la catégorie **Historique**, avec sa position de lecture ; pour une série,
 tous ses épisodes sont concernés. Les favoris et les playlists ne changent pas.
 
 ## Le replay
