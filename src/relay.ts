@@ -73,12 +73,22 @@ export function parseHeaders(raw: string | null): Record<string, string> {
   return headers;
 }
 
+/** The types of React Native leave these out. */
+type Request = XMLHttpRequest & {
+  onload: () => void;
+  onerror: () => void;
+  ontimeout: () => void;
+};
 interface Job {
-  request: XMLHttpRequest;
+  request: Request;
   /** What is asked: the same part of the same film is not asked twice. */
   key: string;
   done?: boolean;
   failure?: string;
+  /** When it was sent, when the server began to answer, and when it ended. */
+  sent: number;
+  answered: number;
+  loaded: number;
   ended(): void;
 }
 const keyOf = ({url, headers}: FetchMessage) =>
@@ -97,8 +107,15 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
 
   const begin = (message: FetchMessage): Job => {
     const {url, method, headers, body, binary, part} = message;
-    const request = new XMLHttpRequest();
-    const job: Job = {request, key: keyOf(message), ended: () => {}};
+    const request = new XMLHttpRequest() as Request;
+    const job: Job = {
+      request,
+      key: keyOf(message),
+      sent: Date.now(),
+      answered: 0,
+      loaded: 0,
+      ended: () => {},
+    };
     const end = (failure?: string) => {
       if (job.done) {
         return;
@@ -111,13 +128,19 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
     request.ontimeout = () => end('timeout');
     if (part) {
       request.onreadystatechange = () => {
+        if (request.readyState === 2) {
+          job.answered = Date.now();
+        }
         if (request.readyState === 2 && request.status === 200) {
           end('no parts');
           request.abort();
         }
       };
     }
-    request.onload = () => end();
+    request.onload = () => {
+      job.loaded = Date.now();
+      end();
+    };
     try {
       request.open(method, url);
       request.timeout = TIMEOUT_MS;
@@ -161,6 +184,7 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
     }
     // The page stops waiting for this way when even this does not arrive.
     reply(id, 'ack', null);
+    const wanted = Date.now();
     let job: Job | undefined;
     if (part) {
       if (early?.key === keyOf(message) && !early.failure) {
@@ -185,14 +209,26 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
       if (part) {
         goOn(message, request);
       }
-      const data: string = binary ? base64Of(request) : request.responseText;
+      const data = binary ? base64Of(request) : request.responseText ?? '';
       // Base64 length is a multiple of four, and so is CHUNK.
       const chunks = Math.ceil(data.length / CHUNK);
       reply(id, 'head', {
         status: request.status,
         statusText: '',
         url: request.responseURL || url,
-        headers: parseHeaders(request.getAllResponseHeaders()),
+        headers: {
+          ...parseHeaders(request.getAllResponseHeaders()),
+          // For the diagnostics: server, transfer, and what the page waited for.
+          ...(part
+            ? {
+                'x-vega-took': [
+                  mine.answered - mine.sent,
+                  mine.loaded - mine.answered,
+                  Math.max(0, mine.loaded - wanted),
+                ].join(),
+              }
+            : {}),
+        },
         binary,
         chunks,
       });

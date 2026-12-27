@@ -33,6 +33,7 @@ import {registerAc3Decoder} from '@mediabunny/ac3';
 import {FileReader, SourceError} from './file-reader';
 import {PictureWriter, timescaleOf} from './picture-writer';
 import {Stereo} from './stereo';
+import {Tally} from './tally';
 import {
   chooseSubtitle,
   SubtitleScanner,
@@ -369,6 +370,11 @@ function open(
     );
     video.addEventListener('waiting', waited);
   };
+  const tally = new Tally(video, () => file);
+  /** Once it has played for a while, then now and then, and at its end. */
+  const telling = [30, 120, 600, 1800].map((after) =>
+    setTimeout(() => options.onLog(tally.line), after * 1000),
+  );
   let waits = 0;
   /** The picture stopped for want of data: at what speed does the film come? */
   const waited = () => {
@@ -589,6 +595,7 @@ function open(
       const stereo = new Stereo();
       let first = NaN;
       let told = false;
+      let decoded = sound.decoding;
       // Not from the very start, when the decoder is still being prepared.
       let since: {at: number; decoding: number} | undefined;
       try {
@@ -600,7 +607,14 @@ function open(
             sample.close();
             break;
           }
+          const mixing = performance.now();
           const mixed = stereo.of(sample);
+          const mixedIn = performance.now() - mixing;
+          tally.sound.name = track.codec!;
+          // Dolby Digital has no meter of its own: its mixing alone is known.
+          tally.sound.work += mixedIn + sound.decoding - decoded;
+          decoded = sound.decoding;
+          tally.sound.seconds += mixed.duration;
           await samples.add(mixed);
           mixed.close();
           first = Number.isNaN(first) ? timestamp : first;
@@ -875,6 +889,9 @@ function open(
       return;
     }
     closed = true;
+    options.onLog(tally.line);
+    telling.forEach(clearTimeout);
+    tally.close();
     clearInterval(trim);
     clearTimeout(seekTimer);
     video.removeEventListener('seeking', seeking);

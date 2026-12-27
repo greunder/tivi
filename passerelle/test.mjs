@@ -3,7 +3,13 @@ import {spawn} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {once} from 'node:events';
 import http from 'node:http';
-import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
@@ -227,7 +233,7 @@ async function gateway(t, port) {
     });
     return reply.iv ? unseal(tvKey, `gateway ${about}`, reply) : reply;
   };
-  return {url, post, sync, open: (code) => post('/open', {}, {'x-code': code})};
+  return {url, folder, post, sync, open: (code) => post('/open', {}, {'x-code': code})};
 }
 
 test('the page opens with a code shown on a paired TV, and only then', async (t) => {
@@ -349,4 +355,48 @@ test('the page says which version it comes from', async (t) => {
   const page = await reply.text();
   assert.match(page, new RegExp(`Passerelle tivi <small class="soft">${release}<`));
   assert.doesNotMatch(page, /\{\{VERSION/);
+});
+
+const film = (id, updated, seconds = 60) => ({
+  item: {id, sourceId: 'a', kind: 'movie', title: id},
+  seconds,
+  duration: 6000,
+  updated,
+});
+const keepsake = (...films) => ({
+  favorites: films.map(({item}) => item),
+  history: films,
+  positions: Object.fromEntries(films.map((one) => [one.item.id, one])),
+  verdicts: {},
+  choices: {language: 'fr'},
+  accounts: {a: 'x'},
+});
+
+test('favourites and history of a TV are kept, and given back when asked', async (t) => {
+  const {sync, folder} = await gateway(t, 47829);
+  assert.equal((await sync({revision: 1})).keeps, true);
+  const mine = keepsake(film('f1', 10), film('f2', 20), film('f3', 30));
+  const first = await sync({revision: 1, kept: mine, offers: true});
+  assert.deepEqual(first.offers, [], 'nothing was kept before');
+
+  // The app was removed and comes back empty: what it had is still offered.
+  const back = await sync({revision: 1, kept: keepsake(), offers: true});
+  assert.equal(back.offers.length, 1);
+  assert.equal(back.offers[0].favorites, 3);
+  assert.equal(back.offers[0].titles, 3);
+  const {offers} = await sync({revision: 1, offers: true});
+  assert.equal(offers.length, 1, 'the empty one hides nothing');
+  const {kept} = await sync({revision: 1, restore: offers[0].id});
+  assert.deepEqual(kept, mine);
+  assert.equal(
+    (await sync({revision: 1, restore: '../passerelle'})).kept,
+    undefined,
+  );
+
+  const files = readdirSync(join(folder, 'sauvegardes'));
+  assert.equal(files.length, 2);
+  for (const name of files) {
+    const {mode} = statSync(join(folder, 'sauvegardes', name));
+    assert.equal(mode & 0o777, 0o600);
+  }
 });

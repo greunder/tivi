@@ -17,6 +17,7 @@ import http from 'node:http';
 import {homedir, networkInterfaces} from 'node:os';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {keepsakes} from './keepsake.mjs';
 import {categories, channels, check, checkTmdb, titles} from './provider.mjs';
 import {agree, commitment, pairingKeys, seal, unseal} from './secret.mjs';
 import {
@@ -82,6 +83,8 @@ function save(next) {
   state = next;
 }
 save(state);
+
+const kept = keepsakes(join(dirname(FILE), 'sauvegardes'));
 
 /** TVs waiting to be accepted; kept in memory only. */
 const requests = new Map();
@@ -298,10 +301,19 @@ async function forTv(path, request) {
     if (next.revision !== state.revision) {
       save(next);
     }
+    // Read first: what this TV sends must not hide what it had before.
+    const offers = message.offers ? kept.offers() : undefined;
+    const restored = message.restore ? kept.get(message.restore) : undefined;
+    if (message.kept) {
+      kept.keep(tv, message.kept);
+    }
     return {
       session,
       ...seal(tv.key, `gateway ${about}`, {
         ...answer,
+        keeps: true,
+        ...(offers ? {offers} : {}),
+        ...(restored ? {kept: restored} : {}),
         ...(message.open ? {page: openingCode()} : {}),
       }),
     };

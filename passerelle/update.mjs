@@ -227,7 +227,7 @@ export function createUpdater({done = () => {}} = {}) {
 
 /** What the files of this gateway hold now, to notice their replacement. */
 export const fingerprint = () =>
-  ['server.mjs', 'page.html', 'update.mjs', 'settings.mjs', 'provider.mjs', 'secret.mjs']
+  ['server.mjs', 'page.html', 'update.mjs', 'settings.mjs', 'provider.mjs', 'secret.mjs', 'keepsake.mjs']
     .map((name) => {
       try {
         return readFileSync(join(HERE, name), 'utf8');

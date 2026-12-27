@@ -54,6 +54,8 @@ export class FileReader {
   /** Milliseconds spent on the blocks asked through the app. */
   private asking = 0;
   private asked = 0;
+  /** What those blocks were spent on, for the log. */
+  readonly times = {blocks: 0, waited: 0, carried: 0, passed: 0};
 
   constructor(
     private url: string,
@@ -122,7 +124,18 @@ export class FileReader {
       throw new Error('The server does not tell the size of the film');
     }
     const data = new Uint8Array(await reply.arrayBuffer());
-    this.asking += performance.now() - begun;
+    const took = performance.now() - begun;
+    this.asking += took;
+    // Told by the app; what is left is the way into the page.
+    const [waited, carried, left] = (reply.headers.get('x-vega-took') ?? '')
+      .split(',')
+      .map(Number);
+    if (left >= 0) {
+      this.times.blocks++;
+      this.times.waited += waited;
+      this.times.carried += carried;
+      this.times.passed += Math.max(0, took - left);
+    }
     this.asked += data.length;
     return data;
   }

@@ -49,10 +49,10 @@ for (const port of [4801, 4802, 4711])
     await new Promise(r => setTimeout(r, 100));
   }
 // Chaque groupe a son propre Chrome : ils avancent en même temps.
-const seuls = ['haut', 'fiches', 'rubriques', 'versions', 'langue', 'barre', 'couleur', 'avertir', 'ferme', 'erreurs'], demandes = process.argv.slice(2);
+const seuls = ['haut', 'fiches', 'rubriques', 'versions', 'langue', 'barre', 'couleur', 'avertir', 'ferme', 'erreurs', 'sauvegarde', 'noms'], demandes = process.argv.slice(2);
 const groupes = demandes.length > 1 && demandes.every(d => seuls.includes(d)) ? demandes.map(d => [d + '.mjs']) : seuls.includes(process.argv[2]) ? [[process.argv[2] + '.mjs', ...process.argv.slice(3)]] : process.argv.length > 2
   ? [['vues.mjs', ...process.argv.slice(2)]]
-  : [['avertir.mjs'], ['ferme.mjs'], ['haut.mjs'], ['versions.mjs'], ['langue.mjs'], ['barre.mjs'], ['couleur.mjs'], ['rubriques.mjs', 'vides'], ['rubriques.mjs', 'listes'], ['rubriques.mjs', 'retours'], ['fiches.mjs'], ['vues.mjs', 'accueil', 'historique', 'lecteur'], ['vues.mjs', 'direct', 'films', 'series', 'favoris', 'recherche', 'film'],
+  : [['avertir.mjs'], ['ferme.mjs'], ['sauvegarde.mjs'], ['noms.mjs'], ['haut.mjs'], ['versions.mjs'], ['langue.mjs'], ['barre.mjs'], ['couleur.mjs'], ['rubriques.mjs', 'vides'], ['rubriques.mjs', 'listes'], ['rubriques.mjs', 'retours'], ['fiches.mjs'], ['vues.mjs', 'accueil', 'historique', 'lecteur'], ['vues.mjs', 'direct', 'films', 'series', 'favoris', 'recherche', 'film'],
      ['vues.mjs', 'reglages'], ['vues.mjs', 'menus', 'favoris2']];
 const joue = groupes => Promise.all(groupes.map(async ([essai, ...vues], n) => {
   await new Promise(r => setTimeout(r, n * 1500));

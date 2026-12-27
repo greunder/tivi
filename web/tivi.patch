@@ -4096,7 +4096,7 @@ z@OuWt1Yk9+lC8?=nrhv|JOj-pYOZ-aEUq$#udKt>?$^=$RNnXRz7Kyp=zej2wVPv=
 gg^=@*`+n5$Z<PvmIm{vT0ssI207*qoM6N<$f@OTQCIA2c
 
 diff --git a/apps/tv/src/detail-actions.css b/apps/tv/src/detail-actions.css
-index bb5fa54..9693f09 100644
+index bb5fa54..32c46d9 100644
 --- a/apps/tv/src/detail-actions.css
 +++ b/apps/tv/src/detail-actions.css
 @@ -7,20 +7,33 @@
@@ -4134,6 +4134,25 @@ index bb5fa54..9693f09 100644
  }
  .hero-progress {
      display: flex;
+@@ -166,11 +179,16 @@ button.more-actions {
+     display: block;
+     margin-top: var(--tv-space-2);
+     font-size: var(--tv-type-body);
+-    white-space: nowrap;
++    line-height: 1.3;
++    /* Two lines, taken or not: the rail never changes height. */
++    height: 2.6em;
+     overflow: hidden;
+-    text-overflow: ellipsis;
+ }
+ .episode-title strong {
++    display: -webkit-box;
++    -webkit-line-clamp: 2;
++    -webkit-box-orient: vertical;
++    overflow: hidden;
+     font-weight: 500;
+ }
+ .episode.watched .episode-title {
 diff --git a/apps/tv/src/focus.css b/apps/tv/src/focus.css
 index 753ee10..1aafe1c 100644
 --- a/apps/tv/src/focus.css
@@ -4177,10 +4196,10 @@ index 0000000..4744957
 +`;
 diff --git a/apps/tv/src/french-lookup.ts b/apps/tv/src/french-lookup.ts
 new file mode 100644
-index 0000000..849df58
+index 0000000..d458913
 --- /dev/null
 +++ b/apps/tv/src/french-lookup.ts
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,168 @@
 +import { HOME_TEXTS } from './french-home';
 +import { MORE_TEXTS } from './french-more';
 +import { TEXTS } from './french-texts';
@@ -4223,6 +4242,10 @@ index 0000000..849df58
 +    [/^Last updated /, 'Mis à jour le '],
 +    [/^Subtitles · /, 'Sous-titres · '],
 +    [/^(\d+) titles hidden$/, '$1 programmes masqués'],
++    [
++        /^Still on the computer, from (.+): favourites (\d+), viewing positions (\d+)\.$/,
++        'Encore sur l’ordinateur, du $1\u00a0: favoris $2, reprises $3.',
++    ],
 +    [/^Sound not readable \((.+)\)$/, 'Son illisible ($1)'],
 +    [
 +        /^This (.+) version may not play on this Fire TV\.$/,
@@ -4735,10 +4758,10 @@ index 0000000..6294861
 +`;
 diff --git a/apps/tv/src/french-texts.ts b/apps/tv/src/french-texts.ts
 new file mode 100644
-index 0000000..0aa0775
+index 0000000..a46c0e2
 --- /dev/null
 +++ b/apps/tv/src/french-texts.ts
-@@ -0,0 +1,440 @@
+@@ -0,0 +1,444 @@
 +/** English interface texts, one per line: English = French. Others stay English. */
 +export const TEXTS = `
 +From your source = De votre source
@@ -4835,6 +4858,10 @@ index 0000000..0aa0775
 +Pair again = Associer de nouveau
 +Synchronising… = Synchronisation…
 +Synchronise now = Synchroniser maintenant
++Your favourites, history and viewing positions are also kept on the computer. = Vos favoris, votre historique et vos reprises sont aussi gardés sur l’ordinateur.
++Your favourites and history are back. = Vos favoris et votre historique sont revenus.
++They could not be brought back. Try again. = Impossible de les récupérer. Réessayez.
++Bring them back = Les récupérer
 +Stop synchronising = Ne plus synchroniser
 +The web gateway answers at this address: = La passerelle répond à cette adresse :
 +On the computer where the web gateway is open, go to: = Sur l’ordinateur où la passerelle est ouverte, ouvrez :
@@ -5302,10 +5329,10 @@ index 0000000..8519ee4
 +    export default text;
 +}
 diff --git a/apps/tv/src/settings.css b/apps/tv/src/settings.css
-index 08034cc..d6f7787 100644
+index 08034cc..c187a78 100644
 --- a/apps/tv/src/settings.css
 +++ b/apps/tv/src/settings.css
-@@ -171,3 +171,71 @@
+@@ -171,3 +171,74 @@
      z-index: 20;
      background: rgba(0, 0, 0, 0.65);
  }
@@ -5357,6 +5384,9 @@ index 08034cc..d6f7787 100644
 +}
 +
 +/* The address and the code to type elsewhere: read from the sofa */
++.companion-offer {
++    margin-bottom: 24px;
++}
 +.companion-steps {
 +    margin: var(--tv-space-2) 0;
 +    padding-left: 1.2em;
@@ -6897,11 +6927,16 @@ index 0000000..4ab8766
 +}
 diff --git a/libs/tv/data-access/src/companion.ts b/libs/tv/data-access/src/companion.ts
 new file mode 100644
-index 0000000..ac5885a
+index 0000000..d58ec18
 --- /dev/null
 +++ b/libs/tv/data-access/src/companion.ts
-@@ -0,0 +1,227 @@
-+import type { CompanionLink, SyncedSettings } from '@iptvnator/tv/util';
+@@ -0,0 +1,244 @@
++import type {
++    CompanionLink,
++    Keepsake,
++    KeptOffer,
++    SyncedSettings,
++} from '@iptvnator/tv/util';
 +import {
 +    agree,
 +    pairingKeys,
@@ -7096,13 +7131,25 @@ index 0000000..ac5885a
 +/** Sends what changed here, and receives what changed there. */
 +export async function syncCompanion(
 +    { url, tv, key }: Pick<CompanionLink, 'url' | 'tv' | 'key'>,
-+    body: { revision: number; settings?: SyncedSettings; open?: boolean },
++    body: {
++        revision: number;
++        settings?: SyncedSettings;
++        open?: boolean;
++        /** To put aside for the day this TV loses it. */
++        kept?: Keepsake;
++        offers?: boolean;
++        restore?: string;
++    },
 +    signal: AbortSignal
 +): Promise<{
 +    revision: number;
 +    settings?: SyncedSettings;
 +    /** Asked with `open`; a gateway before 1.2.0 does not answer it. */
 +    page?: CompanionPage;
++    /** This gateway puts favourites and history aside; those before 1.2.3 do not. */
++    keeps?: boolean;
++    offers?: KeptOffer[];
++    kept?: Keepsake;
 +}> {
 +    for (let attempt = 0; attempt < 3; attempt++) {
 +        count = Math.max(count + 1, Date.now());
@@ -10563,11 +10610,11 @@ index 0000000..0ee071f
 +}
 diff --git a/libs/tv/feature/src/companion-settings.tsx b/libs/tv/feature/src/companion-settings.tsx
 new file mode 100644
-index 0000000..cdfde95
+index 0000000..4ff3f23
 --- /dev/null
 +++ b/libs/tv/feature/src/companion-settings.tsx
-@@ -0,0 +1,214 @@
-+import { uiLocale } from '@iptvnator/tv/util';
+@@ -0,0 +1,261 @@
++import { uiLocale, worthRestoring } from '@iptvnator/tv/util';
 +import { restoreFocus } from '@iptvnator/tv/ui';
 +import { useEffect, useState } from 'preact/hooks';
 +import type { TvModel } from './use-tv';
@@ -10710,6 +10757,7 @@ index 0000000..cdfde95
 +                                })}`
 +                              : 'Synchronising…'}
 +                    </p>
++                    <Kept tv={tv} />
 +                    <div class="actions">
 +                        <button
 +                            type="button"
@@ -10781,6 +10829,52 @@ index 0000000..cdfde95
 +        </section>
 +    );
 +}
++
++/** What the computer holds for the day this TV loses it. */
++function Kept({ tv }: { tv: TvModel }) {
++    const { kept, offers, restoring, restore } = tv.companion;
++    const offer = offers
++        .filter((offer) => worthRestoring(tv.data, offer))
++        .sort((a, b) => b.at - a.at)[0];
++    const day = (at: number) =>
++        new Date(at).toLocaleDateString(uiLocale(), {
++            day: 'numeric',
++            month: 'long',
++        });
++    return (
++        <>
++            {kept ? (
++                <p class="muted">
++                    Your favourites, history and viewing positions are also kept
++                    on the computer.
++                </p>
++            ) : null}
++            {restoring === 'done' ? (
++                <p role="status">Your favourites and history are back.</p>
++            ) : offer ? (
++                <div class="companion-offer">
++                    <p role="status">
++                        {restoring === 'failed'
++                            ? 'They could not be brought back. Try again.'
++                            : `Still on the computer, from ${day(offer.at)}: favourites ${offer.favorites}, viewing positions ${offer.titles}.`}
++                    </p>
++                    <button
++                        type="button"
++                        data-focus="companion:restore"
++                        onClick={() => {
++                            if (restoring === 'asking') return;
++                            void restore(offer.id).then(() =>
++                                restoreFocus('companion:open')
++                            );
++                        }}
++                    >
++                        Bring them back
++                    </button>
++                </div>
++            ) : null}
++        </>
++    );
++}
 diff --git a/libs/tv/feature/src/connection-alerts.tsx b/libs/tv/feature/src/connection-alerts.tsx
 index ca6e7f6..7201df2 100644
 --- a/libs/tv/feature/src/connection-alerts.tsx
@@ -10831,7 +10925,7 @@ index ca6e7f6..7201df2 100644
                  </div>
              ) : null}
 diff --git a/libs/tv/feature/src/detail.tsx b/libs/tv/feature/src/detail.tsx
-index 69d27b9..dd3c390 100644
+index 69d27b9..1d55c80 100644
 --- a/libs/tv/feature/src/detail.tsx
 +++ b/libs/tv/feature/src/detail.tsx
 @@ -1,8 +1,6 @@
@@ -10845,10 +10939,11 @@ index 69d27b9..dd3c390 100644
  import { EpisodeRail } from './episode-rail';
  import { MoreActions, WatchOptions, WatchStatus } from './watch-actions';
  import {
-@@ -13,68 +11,104 @@ import {
+@@ -13,68 +11,105 @@ import {
      resumeLabel,
      seriesAction,
      episodeCode,
++    episodeLine,
 +    titleWarning,
  } from '@iptvnator/tv/util';
  import { MetadataCredits } from './metadata-credits';
@@ -10875,7 +10970,7 @@ index 69d27b9..dd3c390 100644
 +                <img src={item.poster} alt="" decoding="sync" />
              ) : (
 -                <span>{item.title}</span>
-+                <span translate={false}>{item.title}</span>
++                <span translate={false}>{mediaTitle(item)}</span>
              )}
          </div>
      );
@@ -10985,7 +11080,7 @@ index 69d27b9..dd3c390 100644
      );
      const action = primary;
      const saved = tv.isFavorite(item);
-@@ -84,10 +118,10 @@ export function Detail({
+@@ -84,14 +119,13 @@ export function Detail({
      return (
          <>
              <section class="detail-hero">
@@ -10997,7 +11092,12 @@ index 69d27b9..dd3c390 100644
 +                    <h1 translate={false}>{mediaTitle(item)}</h1>
                      {item.kind === 'episode' ? (
                          <div class="muted">
-                             S{item.season ?? 1} · E{item.episode ?? 1} ·{' '}
+-                            S{item.season ?? 1} · E{item.episode ?? 1} ·{' '}
+-                            {item.title}
++                            {episodeLine(item)}
+                         </div>
+                     ) : null}
+                     <MetadataChips item={item} />
 @@ -105,25 +139,47 @@ export function Detail({
                      {item.kind !== 'series' ? (
                          <WatchStatus progress={position} />
@@ -11061,7 +11161,7 @@ index 69d27b9..dd3c390 100644
                              </button>
                          ) : null}
                          {item.kind !== 'series' ? (
-@@ -152,6 +208,7 @@ export function Detail({
+@@ -152,12 +208,13 @@ export function Detail({
                          >
                              {saved ? '♥ Saved' : '♡ Add to favorites'}
                          </button>
@@ -11069,6 +11169,13 @@ index 69d27b9..dd3c390 100644
                          {options ? (
                              <MoreActions
                                  title={
+                                     options === item
+                                         ? mediaTitle(item)
+-                                        : `${episodeCode(options)} · ${options.title}`
++                                        : episodeLine(options)
+                                 }
+                                 focusKey="detail-more"
+                             >
 @@ -171,43 +228,46 @@ export function Detail({
                                      />
                                  )}
@@ -11238,10 +11345,16 @@ index 2ec91e6..171b856 100644
                  <p class="muted" role="status">
                      {diagnostics.serviceNote}
 diff --git a/libs/tv/feature/src/episode-card.tsx b/libs/tv/feature/src/episode-card.tsx
-index 426c0ca..da1ac78 100644
+index 426c0ca..3dc85a9 100644
 --- a/libs/tv/feature/src/episode-card.tsx
 +++ b/libs/tv/feature/src/episode-card.tsx
-@@ -11,20 +11,26 @@ export function EpisodeCard({
+@@ -1,4 +1,5 @@
+ import {
++    episodeName,
+     progressLabel,
+     watchPercent,
+     watchState,
+@@ -11,21 +12,27 @@ export function EpisodeCard({
      tv,
      item: e,
      index,
@@ -11265,11 +11378,13 @@ index 426c0ca..da1ac78 100644
              data-focus={e.id}
              data-episode-index={index}
 -            class={`episode ${e.episodeStill ? 'with-still' : ''} ${state}`}
+-            aria-label={`Episode ${e.episode ?? 1}: ${e.title}${
 +            class={`episode ${still ? 'with-still' : ''} ${state}`}
-             aria-label={`Episode ${e.episode ?? 1}: ${e.title}${
++            aria-label={`${episodeName(e)}${
                  !progress || state === 'unwatched'
                      ? ''
-@@ -34,12 +40,13 @@ export function EpisodeCard({
+                     : ` · ${progressLabel(progress)}`
+@@ -34,12 +41,13 @@ export function EpisodeCard({
              onClick={() => tv.play(e)}
          >
              <span class="episode-frame">
@@ -11286,10 +11401,28 @@ index 426c0ca..da1ac78 100644
                          onError={(event) => {
                              event.currentTarget.style.display = 'none';
                          }}
+@@ -67,8 +75,7 @@ export function EpisodeCard({
+                 ) : null}
+             </span>
+             <span class="episode-title">
+-                <span class="episode-index">{e.episode ?? 1} · </span>
+-                <strong>{e.title}</strong>
++                <strong>{episodeName(e)}</strong>
+             </span>
+             <span class="episode-meta">
+                 {!progress || state === 'unwatched'
 diff --git a/libs/tv/feature/src/episode-rail.tsx b/libs/tv/feature/src/episode-rail.tsx
-index 639a26b..ec468d9 100644
+index 639a26b..3de98b8 100644
 --- a/libs/tv/feature/src/episode-rail.tsx
 +++ b/libs/tv/feature/src/episode-rail.tsx
+@@ -1,6 +1,6 @@
+ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
+ import { HorizontalRail } from '@iptvnator/tv/ui';
+-import { episodeCode, type Media } from '@iptvnator/tv/util';
++import { episodeName, type Media } from '@iptvnator/tv/util';
+ import type { TvModel } from './use-tv';
+ import { EpisodeCard } from './episode-card';
+ import { MoreActions, WatchOptions } from './watch-actions';
 @@ -56,10 +56,12 @@ function windowRanges(
  export function EpisodeRail({
      tv,
@@ -11311,6 +11444,27 @@ index 639a26b..ec468d9 100644
                      onFocus={() => setSelected(i)}
                  />
              );
+@@ -179,7 +182,7 @@ export function EpisodeRail({
+             <div class="episode-focus">
+                 <p>
+                     <strong>
+-                        {episodeCode(current)} · {current.title}
++                        {episodeName(current)}
+                     </strong>
+                     {current.description ? ' ' : null}
+                     {current.description ? (
+@@ -189,9 +192,9 @@ export function EpisodeRail({
+                     ) : null}
+                 </p>
+                 <MoreActions
+-                    title={`${episodeCode(current)} · ${current.title}`}
++                    title={episodeName(current)}
+                     focusKey="episode-options"
+-                    label={`Episode options · ${episodeCode(current)} · ${current.title}`}
++                    label={`Episode options · ${episodeName(current)}`}
+                     text="⋯ Episode options"
+                     className="episode-options"
+                     onKeyDown={(event) => {
 diff --git a/libs/tv/feature/src/favorites.tsx b/libs/tv/feature/src/favorites.tsx
 index fe08810..105cbf7 100644
 --- a/libs/tv/feature/src/favorites.tsx
@@ -12300,7 +12454,7 @@ index 721bab8..c6bb307 100644
                          onClick={() =>
                              navigation.focus(
 diff --git a/libs/tv/feature/src/history.tsx b/libs/tv/feature/src/history.tsx
-index 143b5be..b506ab5 100644
+index 143b5be..644c39c 100644
 --- a/libs/tv/feature/src/history.tsx
 +++ b/libs/tv/feature/src/history.tsx
 @@ -1,102 +1,361 @@
@@ -12310,7 +12464,7 @@ index 143b5be..b506ab5 100644
 +import { Empty, restoreFocus, TvDialog, TvIcon } from '@iptvnator/tv/ui';
 +import { storedMediaPoster } from '@iptvnator/tv/data-access';
 +import {
-+    episodeCode,
++    episodeLine,
 +    historyEntries,
 +    mediaTitle,
 +    progressLabel,
@@ -12376,7 +12530,7 @@ index 143b5be..b506ab5 100644
 +    const unfinished =
 +        item.kind !== 'live' && watchState(progress) === 'in-progress';
 +    const detail = [
-+        item.kind === 'episode' ? `${episodeCode(item)} · ${item.title}` : '',
++        item.kind === 'episode' ? episodeLine(item) : '',
 +        otherSource(tv.data, item) ?? '',
 +    ].filter(Boolean);
 +    return (
@@ -17072,10 +17226,19 @@ index 0000000..20d1e0c
 +    );
 +}
 diff --git a/libs/tv/feature/src/up-next-card.tsx b/libs/tv/feature/src/up-next-card.tsx
-index 9923a3c..dd0631c 100644
+index 9923a3c..678bb01 100644
 --- a/libs/tv/feature/src/up-next-card.tsx
 +++ b/libs/tv/feature/src/up-next-card.tsx
-@@ -26,6 +26,11 @@ import { PROGRESS_SAVE_RETRY_FOCUS } from './progress-save-notice';
+@@ -11,6 +11,8 @@ import { AutoplayStreak } from '@iptvnator/shared/interfaces';
+ import { focusKey, restoreFocus } from '@iptvnator/tv/ui';
+ import {
+     episodeCode,
++    episodeName,
++    episodeTitle,
+     isBackKey,
+     upNextCard,
+     upNextCountdownLabel,
+@@ -26,6 +28,11 @@ import { PROGRESS_SAVE_RETRY_FOCUS } from './progress-save-notice';
  
  const FOCUS_KEY = 'player-up-next';
  
@@ -17087,7 +17250,7 @@ index 9923a3c..dd0631c 100644
  /**
   * Episodes autoplayed in a row on this TV (#2245), shared with desktop's
   * rules: autoplay claims each one, any other start resets the run.
-@@ -240,11 +245,12 @@ export function useUpNext(
+@@ -240,11 +247,12 @@ export function useUpNext(
          if (playingId) tvAutoplayStreak.playbackStarted();
      }, [playingId]);
  
@@ -17102,6 +17265,32 @@ index 9923a3c..dd0631c 100644
          let owns = true;
          restoreFocus(
              FOCUS_KEY,
+@@ -310,6 +318,7 @@ export function UpNextCard({
+ }) {
+     const share = upNextRingShare(card);
+     const code = episodeCode(card.next);
++    const title = episodeTitle(card.next);
+     const still = card.next.episodeStill;
+     const [failedStill, setFailedStill] = useState<string>();
+     return (
+@@ -318,7 +327,7 @@ export function UpNextCard({
+             class={`tv-up-next${collapsed ? ' tv-up-next--collapsed' : ''}`}
+             data-focus={FOCUS_KEY}
+             onClick={play}
+-            aria-label={`Up next: ${code}${card.next.title ? ` – ${card.next.title}` : ''}`}
++            aria-label={`Up next: ${code}${title ? ` – ${title}` : ''}`}
+         >
+             {collapsed ? null : (
+                 <span class="tv-up-next__thumb" aria-hidden="true">
+@@ -378,7 +387,7 @@ export function UpNextCard({
+                 </span>
+                 {collapsed ? null : (
+                     <>
+-                        <span class="tv-up-next__title">{card.next.title}</span>
++                        <span class="tv-up-next__title">{title ?? episodeName(card.next)}</span>
+                         <span class="tv-up-next__hint">
+                             OK to play · Back to hide
+                         </span>
 diff --git a/libs/tv/feature/src/use-catalog.ts b/libs/tv/feature/src/use-catalog.ts
 index 8e92aa0..f4c4bfe 100644
 --- a/libs/tv/feature/src/use-catalog.ts
@@ -17279,10 +17468,10 @@ index 8e92aa0..f4c4bfe 100644
      };
 diff --git a/libs/tv/feature/src/use-companion.ts b/libs/tv/feature/src/use-companion.ts
 new file mode 100644
-index 0000000..9ddc9a8
+index 0000000..7647a64
 --- /dev/null
 +++ b/libs/tv/feature/src/use-companion.ts
-@@ -0,0 +1,333 @@
+@@ -0,0 +1,393 @@
 +import {
 +    askPairing,
 +    CompanionRefused,
@@ -17297,9 +17486,13 @@ index 0000000..9ddc9a8
 +import {
 +    applySyncedSettings,
 +    hydrateUserData,
++    keepsake,
++    type KeptOffer,
 +    LatestRequest,
++    restoreKeepsake,
 +    settingsFingerprint,
 +    syncedSettings,
++    type CompanionLink,
 +    type UserData,
 +} from '@iptvnator/tv/util';
 +import { useEffect, useRef, useState } from 'preact/hooks';
@@ -17360,6 +17553,13 @@ index 0000000..9ddc9a8
 +    const [page, setPage] = useState<
 +        CompanionPage | 'asking' | 'old' | 'failed'
 +    >();
++    /** What the gateway holds since when, and what it held before this app. */
++    const [kept, setKept] = useState<number>();
++    const [offers, setOffers] = useState<KeptOffer[]>([]);
++    const [restoring, setRestoring] = useState<
++        'asking' | 'done' | 'failed'
++    >();
++    const sent = useRef<{ data?: UserData; print: string }>({ print: '' });
 +    const link = data.companion;
 +    const [nearby, setNearby] = useState<Nearby>();
 +    const looking = useRef(new LatestRequest());
@@ -17419,6 +17619,7 @@ index 0000000..9ddc9a8
 +                        },
 +                    };
 +                });
++            if (answer.keeps) await keep({ ...companion, revision }, signal);
 +            failures.current = 0;
 +            searchDue.current = false;
 +            setPage((now) => (now === 'failed' ? undefined : now));
@@ -17432,6 +17633,50 @@ index 0000000..9ddc9a8
 +            return false;
 +        } finally {
 +            running.current = false;
++        }
++    }
++    /** Favourites, history and positions, whenever they changed. */
++    async function keep(companion: CompanionLink, signal: AbortSignal) {
++        const { data } = latest.current;
++        const { data: last, print } = sent.current;
++        if (
++            last?.favorites === data.favorites &&
++            last.history === data.history &&
++            last.positions === data.positions &&
++            last.sources === data.sources
++        )
++            return;
++        const mine = keepsake(data);
++        const next = settingsFingerprint(mine);
++        if (next !== print) {
++            const answer = await syncCompanion(
++                companion,
++                { revision: companion.revision, kept: mine, offers: !print },
++                signal
++            );
++            if (signal.aborted) return;
++            if (answer.offers) setOffers(answer.offers);
++            setKept(Date.now());
++        }
++        sent.current = { data, print: next };
++    }
++    async function restore(id: string) {
++        const { companion } = latest.current.data;
++        if (!companion) return;
++        setRestoring('asking');
++        try {
++            const { kept } = await syncCompanion(
++                companion,
++                { revision: companion.revision, restore: id },
++                new AbortController().signal
++            );
++            if (kept)
++                await latest.current.update((d) =>
++                    restoreKeepsake(d, kept, hydrateUserData)
++                );
++            setRestoring(kept ? 'done' : 'failed');
++        } catch {
++            setRestoring('failed');
 +        }
 +    }
 +    /**
@@ -17612,6 +17857,10 @@ index 0000000..9ddc9a8
 +        nearby,
 +        look: () => void look(),
 +        page,
++        kept,
++        offers,
++        restoring,
++        restore,
 +        openPage: () => void openPage(),
 +        syncNow: () => void reach(new AbortController().signal, true),
 +    };
@@ -19856,7 +20105,7 @@ index edb7abd..7b7fd24 100644
                                  }
 diff --git a/libs/tv/feature/src/vod-controls.tsx b/libs/tv/feature/src/vod-controls.tsx
 new file mode 100644
-index 0000000..f9f80a1
+index 0000000..979ac44
 --- /dev/null
 +++ b/libs/tv/feature/src/vod-controls.tsx
 @@ -0,0 +1,477 @@
@@ -19865,7 +20114,7 @@ index 0000000..f9f80a1
 +import { FilmVersions, versionTo } from './film-versions';
 +import {
 +    canFitPicture,
-+    episodeCode,
++    episodeLine,
 +    type Media,
 +    mediaTitle,
 +    replayOf,
@@ -20138,7 +20387,7 @@ index 0000000..f9f80a1
 +                            <h1 translate={false}>{mediaTitle(item)}</h1>
 +                            {item.kind === 'episode' ? (
 +                                <p class="player-episode" translate={false}>
-+                                    {`${episodeCode(item)} · ${item.title}`}
++                                    {episodeLine(item)}
 +                                </p>
 +                            ) : null}
 +                            {item.description ? (
@@ -20673,10 +20922,10 @@ index 0000000..3d01a12
 +});
 diff --git a/libs/tv/testing/companion-kept.test.ts b/libs/tv/testing/companion-kept.test.ts
 new file mode 100644
-index 0000000..ff8e538
+index 0000000..d2423b9
 --- /dev/null
 +++ b/libs/tv/testing/companion-kept.test.ts
-@@ -0,0 +1,142 @@
+@@ -0,0 +1,196 @@
 +import assert from 'node:assert/strict';
 +import { webcrypto } from 'node:crypto';
 +import { test, type TestContext } from 'node:test';
@@ -20818,6 +21067,60 @@ index 0000000..ff8e538
 +    assert.equal(next.history.length, 1);
 +    assert.equal(next.favorites.length, 1);
 +    assert.equal(next.positions.film.position, 60);
++});
++
++test('favourites go to a gateway that keeps them, once, and come back', async (t) => {
++    const media = {
++        id: 'a:movie:1',
++        sourceId: 'a',
++        providerId: '1',
++        kind: 'movie' as const,
++        title: 'Film',
++        raw: {},
++    };
++    const asked: Record<string, unknown>[] = [];
++    const offers = [
++        { id: 'k1', name: 'Fire TV', at: 1, favorites: 1, titles: 0 },
++    ];
++    const tv = pairedTv(t, async (url, body) => {
++        if (body['session'] !== 's') return { session: 's' };
++        const about = `tv1 s ${body['count']}`;
++        const message = await unseal<Record<string, unknown>>(
++            KEY,
++            `tv ${about}`,
++            { iv: body['iv'], data: body['data'] }
++        );
++        asked.push(message);
++        return {
++            session: 's',
++            ...(await seal(KEY, `gateway ${about}`, {
++                revision: 3,
++                keeps: true,
++                ...(message['offers'] ? { offers } : {}),
++                ...(message['restore']
++                    ? {
++                          kept: {
++                              favorites: [media],
++                              history: [],
++                              positions: {},
++                              verdicts: {},
++                              choices: {},
++                              accounts: {},
++                          },
++                      }
++                    : {}),
++            })),
++        };
++    });
++    await tv.settle();
++    tv.draw();
++    assert.equal(asked.filter(({ kept }) => kept).length, 1);
++    assert.deepEqual(tv.get().offers, offers);
++    tv.get().restore('k1');
++    await tv.settle();
++    tv.draw();
++    assert.equal(asked.at(-1)?.['restore'], 'k1');
++    assert.equal(tv.get().restoring, 'done');
 +});
 diff --git a/libs/tv/testing/companion-networks.test.ts b/libs/tv/testing/companion-networks.test.ts
 new file mode 100644
@@ -21133,6 +21436,89 @@ index 8a81650..2bc43ad 100644
                  }),
                  root
              );
+diff --git a/libs/tv/testing/episode-title.test.ts b/libs/tv/testing/episode-title.test.ts
+new file mode 100644
+index 0000000..63d4dc2
+--- /dev/null
++++ b/libs/tv/testing/episode-title.test.ts
+@@ -0,0 +1,77 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import {
++    episodeLine,
++    episodeName,
++    type Media,
++} from '@iptvnator/tv/util';
++
++const episode = (
++    title: string,
++    seriesTitle?: string,
++    more: Partial<Media> = {}
++): Media => ({
++    id: 'e',
++    sourceId: 'a',
++    providerId: '3',
++    kind: 'episode',
++    title,
++    seriesTitle,
++    season: 1,
++    episode: 3,
++    raw: {},
++    ...more,
++});
++const LIGHT = 'La Lumière du phare';
++const cases: [string, string, string | undefined, Partial<Media>?][] = [
++    ['La Lumière du phare - S01E03 - Marée basse', '3. Marée basse', LIGHT],
++    ['La lumiere du Phare S01 E03 Marée basse', '3. Marée basse', LIGHT],
++    ['LA LUMIÈRE DU PHARE S1.E3.Marée basse', '3. Marée basse', LIGHT],
++    ['La Lumière du phare 1x03 Marée basse', '3. Marée basse', LIGHT],
++    ['FR - La Lumière du phare (2020) S01E03', 'Episode 3', LIGHT],
++    ['|FR| La Lumière du phare (2020) [VF] S01E03 : Marée', '3. Marée', LIGHT],
++    ['La Lumière du phare 2020 S01E03 - Marée', '3. Marée', `${LIGHT} (2020)`],
++    ['La Lumière du phare - Saison 1 Épisode 3 - Marée', '3. Marée', LIGHT],
++    ['The Lighthouse - Season 1 Episode 3 - Low Tide', '3. Low Tide', 'The Lighthouse'],
++    ['The Lighthouse S01E03 (1080p) VOSTFR', 'Episode 3', 'The Lighthouse'],
++    ['S01E03 - Low Tide', '3. Low Tide', 'The Lighthouse'],
++    ['S01E03', 'Episode 3', undefined],
++    ['The Lighthouse S01E03-E04 - Low Tide', '3. Low Tide', 'The Lighthouse'],
++    ['The Lighthouse - S01E03 - ...And Then', '3. ...And Then', 'The Lighthouse'],
++    ['The Lighthouse S01E03 (Part 1)', '3. (Part 1)', 'The Lighthouse'],
++    ['The Lighthouse S01E03 24 Hours', '3. 24 Hours', 'The Lighthouse'],
++    ["Cœur d'encre - S01E03 - Pages", '3. Pages', "Coeur d'Encre"],
++    ['1923 - S01E03 - War', '3. War', '1923'],
++    ['Episode 3', 'Episode 3', 'The Lighthouse'],
++    ['Épisode 03', 'Episode 3', LIGHT],
++    ['3 - Low Tide', '3. Low Tide', 'The Lighthouse'],
++    ['', 'Episode 3', 'The Lighthouse'],
++    // The name of the series may be the title, or a part of it.
++    ['The Lighthouse', '3. The Lighthouse', 'The Lighthouse'],
++    ['The Lighthouse Keeper', '3. The Lighthouse Keeper', 'The Lighthouse'],
++    ['The Lighthouse - Part 2', '3. The Lighthouse - Part 2', 'The Lighthouse'],
++    ['Lostprophets S01E03 Low', '3. Lostprophets S01E03 Low', 'Lost'],
++    ['Back to the Lighthouse', '3. Back to the Lighthouse', 'The Lighthouse'],
++    ['Episode 9', '3. Episode 9', 'The Lighthouse'],
++    ['4x4', '3. 4x4', 'The Lighthouse'],
++    ['The Lighthouse 4x4', '3. The Lighthouse 4x4', 'The Lighthouse'],
++    ['E.T.', '3. E.T.', 'The Lighthouse'],
++    ['French', '3. French', 'The Lighthouse'],
++    ['Low Tide', '3. Low Tide', undefined],
++];
++test('an episode shows its number and its title, not the series again', () => {
++    for (const [title, shown, series, more] of cases)
++        assert.equal(episodeName(episode(title, series, more)), shown, title);
++});
++test('away from its series an episode keeps its season', () => {
++    assert.equal(
++        episodeLine(episode('Lost - S01E03 - Tabula Rasa', 'Lost')),
++        'S1 · E3 · Tabula Rasa'
++    );
++    assert.equal(episodeLine(episode('Lost - S01E03', 'Lost')), 'S1 · E3');
++});
++test('what is stored does not change', () => {
++    const item = Object.freeze(episode('Lost - S01E03 - Tabula Rasa', 'Lost'));
++    episodeName(item);
++    assert.equal(item.title, 'Lost - S01E03 - Tabula Rasa');
++});
 diff --git a/libs/tv/testing/film-versions.test.ts b/libs/tv/testing/film-versions.test.ts
 new file mode 100644
 index 0000000..5030516
@@ -21806,6 +22192,114 @@ index 0000000..0a1d671
 +    assert.deepEqual(data.homeRows, ['favorite-channels', 'catalog-live']);
 +    await act(() => boxes()[6].click());
 +    assert.deepEqual(data.homeRows, ['favorite-channels']);
++});
+diff --git a/libs/tv/testing/keepsake.test.ts b/libs/tv/testing/keepsake.test.ts
+new file mode 100644
+index 0000000..e55ca1e
+--- /dev/null
++++ b/libs/tv/testing/keepsake.test.ts
+@@ -0,0 +1,102 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import {
++    hydrateUserData,
++    initialData,
++    keepsake,
++    restoreKeepsake,
++    worthRestoring,
++    type Media,
++    type Progress,
++    type Source,
++    type UserData,
++} from '@iptvnator/tv/util';
++
++const source = (id: string, username = 'u'): Source => ({
++    id,
++    name: id,
++    provider: 'xtream',
++    url: 'http://demo.test:80',
++    username,
++    password: 'p-secret',
++});
++const media = (sourceId: string, n: string): Media => ({
++    id: `${sourceId}:movie:${n}`,
++    sourceId,
++    providerId: n,
++    kind: 'movie',
++    title: `Film ${n}`,
++    raw: { stream_id: n, details: { long: 'text' } },
++});
++const seen = (item: Media, updated: number, seconds = 60): Progress => ({
++    item,
++    seconds,
++    duration: 6000,
++    updated,
++});
++const tv = (id: string, films: Progress[], more = {}): UserData => ({
++    ...initialData(),
++    sources: [source(id)],
++    activeId: id,
++    favorites: films.map(({ item }) => item),
++    history: films,
++    positions: Object.fromEntries(films.map((one) => [one.item.id, one])),
++    ...more,
++});
++
++test('what is kept holds no password and no bulky details', () => {
++    const text = JSON.stringify(keepsake(tv('a', [seen(media('a', '1'), 5)])));
++    assert.ok(!text.includes('p-secret'));
++    assert.ok(!text.includes('demo.test'));
++    assert.ok(!text.includes('details'));
++});
++
++test('an app installed again gets everything back, under the new playlist id', () => {
++    const before = tv('old', [seen(media('old', '1'), 5, 900)], {
++        hideUnplayable: true,
++    });
++    const after = { ...initialData(), sources: [source('new')], activeId: 'new' };
++    const back = restoreKeepsake(after, keepsake(before), hydrateUserData);
++    assert.deepEqual(
++        back.favorites.map(({ id }) => id),
++        ['new:movie:1']
++    );
++    assert.equal(back.positions['new:movie:1'].seconds, 900);
++    assert.equal(back.history[0].item.sourceId, 'new');
++    assert.equal(back.hideUnplayable, true);
++    assert.equal(back.sources[0].password, 'p-secret');
++});
++
++test('nothing newer on this TV is replaced', () => {
++    const [one, two] = [media('a', '1'), media('a', '2')];
++    const kept = keepsake(
++        tv('a', [seen(one, 5, 100), seen(two, 9, 200)], { hideUnplayable: true })
++    );
++    const now = tv('a', [seen(one, 7, 700)]);
++    const back = restoreKeepsake(now, kept, hydrateUserData);
++    assert.equal(back.positions[one.id].seconds, 700);
++    assert.equal(back.positions[two.id].seconds, 200);
++    assert.deepEqual(
++        back.history.map(({ item }) => item.id),
++        [two.id, one.id]
++    );
++    assert.equal(back.favorites.length, 2);
++    assert.equal(back.hideUnplayable, false, 'a TV in use keeps its settings');
++});
++
++test('titles of a playlist this TV does not have are left out', () => {
++    const kept = keepsake(tv('a', [seen(media('a', '1'), 5)]));
++    const other = { ...initialData(), sources: [source('b', 'someone')] };
++    const back = restoreKeepsake(other, kept, hydrateUserData);
++    assert.equal(back.favorites.length, 0);
++    assert.deepEqual(back.positions, {});
++});
++
++test('an offer shows only when it holds more than this TV', () => {
++    const offer = { id: 'x', name: 'Fire TV', at: 1, favorites: 1, titles: 1 };
++    assert.equal(worthRestoring(initialData(), offer), true);
++    assert.equal(
++        worthRestoring(tv('a', [seen(media('a', '1'), 5)]), offer),
++        false
++    );
 +});
 diff --git a/libs/tv/testing/page-start.test.ts b/libs/tv/testing/page-start.test.ts
 new file mode 100644
@@ -23623,12 +24117,13 @@ index d7edee5..d3a900a 100644
              </span>
          </button>
 diff --git a/libs/tv/ui/src/components.tsx b/libs/tv/ui/src/components.tsx
-index 470c333..7cd1d9c 100644
+index 470c333..985990a 100644
 --- a/libs/tv/ui/src/components.tsx
 +++ b/libs/tv/ui/src/components.tsx
 @@ -1,5 +1,6 @@
  import { ChannelCard } from './channel-card';
- import { Media } from '@iptvnator/tv/util';
+-import { Media } from '@iptvnator/tv/util';
++import { episodeLine, type Media, mediaTitle } from '@iptvnator/tv/util';
 +import { usePoster } from './poster-lookup';
  export * from './focus';
  export function Poster({
@@ -23659,17 +24154,20 @@ index 470c333..7cd1d9c 100644
                  ) : null}
 -                <span class="poster-fallback">{item.title}</span>
 +                <span class="poster-fallback" translate={false}>
-+                    {item.title}
++                    {mediaTitle(item)}
 +                </span>
                  {plain ? null : (
                      <small>
                          {item.kind === 'series'
-@@ -58,7 +62,7 @@ export function Poster({
+@@ -58,7 +62,10 @@ export function Poster({
                      </small>
                  )}
              </span>
 -            <strong>{item.title}</strong>
-+            <strong translate={false}>{item.title}</strong>
++            <strong translate={false}>{mediaTitle(item)}</strong>
++            {item.kind === 'episode' ? (
++                <span class="muted">{episodeLine(item)}</span>
++            ) : null}
              <span class="muted">
                  {sourceName ??
                      (saved
@@ -23990,10 +24488,18 @@ index a31b876..8a6537d 100644
  }
  
 diff --git a/libs/tv/ui/src/hero.tsx b/libs/tv/ui/src/hero.tsx
-index 331add2..55dc174 100644
+index 331add2..1276301 100644
 --- a/libs/tv/ui/src/hero.tsx
 +++ b/libs/tv/ui/src/hero.tsx
-@@ -37,11 +37,15 @@ export function Hero({
+@@ -4,6 +4,7 @@ import {
+     watchState,
+     type Media,
+     type Progress,
++    episodeLine,
+ } from '@iptvnator/tv/util';
+ const kindLabel: Partial<Record<Media['kind'], string>> = {
+     live: 'Live TV',
+@@ -37,19 +38,21 @@ export function Hero({
                  <span class="eyebrow">
                      {progress
                          ? 'Continue watching'
@@ -24012,6 +24518,15 @@ index 331add2..55dc174 100644
                  ) : null}
                  {progress ? (
                      <div class="hero-position">
+                         {progress.item.kind === 'episode' ? (
+                             <span class="hero-episode">
+-                                S{progress.item.season ?? 1} · E
+-                                {progress.item.episode ?? 1} ·{' '}
+-                                {progress.item.title}
++                                {episodeLine(progress.item)}
+                             </span>
+                         ) : null}
+                         <span class="hero-progress">
 diff --git a/libs/tv/ui/src/icon.tsx b/libs/tv/ui/src/icon.tsx
 index 06972e0..e626dd1 100644
 --- a/libs/tv/ui/src/icon.tsx
@@ -24140,15 +24655,17 @@ index 0000000..c86a828
 +    };
 +}
 diff --git a/libs/tv/ui/src/resume-card.tsx b/libs/tv/ui/src/resume-card.tsx
-index ef7b27b..0698e43 100644
+index ef7b27b..049241b 100644
 --- a/libs/tv/ui/src/resume-card.tsx
 +++ b/libs/tv/ui/src/resume-card.tsx
-@@ -1,3 +1,4 @@
+@@ -1,4 +1,5 @@
+-import { Progress, mediaTitle, progressLabel } from '@iptvnator/tv/util';
 +import { uiLocale } from '@iptvnator/tv/util';
- import { Progress, mediaTitle, progressLabel } from '@iptvnator/tv/util';
++import { episodeLine, Progress, mediaTitle, progressLabel } from '@iptvnator/tv/util';
  import { TvIcon } from './icon';
  
-@@ -67,14 +68,18 @@ export function ResumeCard({
+ export function ResumeCard({
+@@ -67,14 +68,17 @@ export function ResumeCard({
                          />
                      ) : null}
                  </span>
@@ -24156,20 +24673,21 @@ index ef7b27b..0698e43 100644
 +                <strong translate={false}>{mediaTitle(item)}</strong>
                  {item.kind === 'episode' ? (
                      <span class="muted resume-episode">
-                         S{item.season ?? 1} · E{item.episode ?? 1} ·{' '}
-                         {item.title}
-                     </span>
-                 ) : null}
--                {sourceName ? <span class="muted">{sourceName}</span> : null}
+-                        S{item.season ?? 1} · E{item.episode ?? 1} ·{' '}
+-                        {item.title}
++                        {episodeLine(item)}
++                    </span>
++                ) : null}
 +                {sourceName ? (
 +                    <span class="muted" translate={false}>
 +                        {sourceName}
-+                    </span>
-+                ) : null}
+                     </span>
+                 ) : null}
+-                {sourceName ? <span class="muted">{sourceName}</span> : null}
                  <span class="resume-position">
                      {next ? 'Next episode' : progressLabel(progress)}
                  </span>
-@@ -83,7 +88,7 @@ export function ResumeCard({
+@@ -83,7 +87,7 @@ export function ResumeCard({
                          class="resume-date"
                          dateTime={new Date(date).toISOString()}
                      >
@@ -24447,7 +24965,7 @@ index 0000000..b734eb1
 +    FRAMED.test(name) || BARE_TAG.test(name);
 diff --git a/libs/tv/util/src/companion-sync.ts b/libs/tv/util/src/companion-sync.ts
 new file mode 100644
-index 0000000..413f8c8
+index 0000000..3215a07
 --- /dev/null
 +++ b/libs/tv/util/src/companion-sync.ts
 @@ -0,0 +1,124 @@
@@ -24455,7 +24973,7 @@ index 0000000..413f8c8
 +
 +/**
 + * What this TV and its web gateway keep the same. Favourites, history and
-+ * viewing positions stay on the TV.
++ * viewing positions belong to each TV: see keepsake.ts.
 + */
 +const preferenceKeys = [
 +    'layout',
@@ -24526,7 +25044,7 @@ index 0000000..413f8c8
 +}
 +
 +/** Short and stable, so no second copy of the passwords is stored. */
-+export function settingsFingerprint(settings: SyncedSettings) {
++export function settingsFingerprint(settings: object) {
 +    const text = JSON.stringify(settings);
 +    let hash = 5381;
 +    let other = 52711;
@@ -24667,6 +25185,114 @@ index 0000000..1a0990d
 +        ),
 +    ],
 +});
+diff --git a/libs/tv/util/src/episode-title.ts b/libs/tv/util/src/episode-title.ts
+new file mode 100644
+index 0000000..082ac81
+--- /dev/null
++++ b/libs/tv/util/src/episode-title.ts
+@@ -0,0 +1,102 @@
++import { hasOnlyTags, plainTitle } from './film-title';
++import type { Media } from './index';
++import { episodeCode } from './watch-state';
++
++/** Letters and digits alone, without case or accents, and where each was. */
++function letters(text: string) {
++    const plain: string[] = [];
++    const ends: number[] = [];
++    let at = 0;
++    for (const char of text) {
++        at += char.length;
++        const folded = char
++            .toLowerCase()
++            .replace('œ', 'oe')
++            .replace('æ', 'ae')
++            .normalize('NFD')
++            .replace(/[^\p{L}\p{N}]/gu, '');
++        for (const one of folded) {
++            plain.push(one);
++            ends.push(at);
++        }
++    }
++    return { plain: plain.join(''), ends };
++}
++
++/** What follows `name` at the start of `text`, only after a whole word. */
++function after(text: string, name: string) {
++    const wanted = letters(name).plain;
++    const { plain, ends } = letters(text);
++    if (!wanted || !plain.startsWith(wanted)) return undefined;
++    const rest = text.slice(ends[wanted.length - 1]);
++    return /^[\p{L}\p{N}]/u.test(rest) ? undefined : rest;
++}
++
++/** S01E03, S01 E03, S1.E3, S01E03-E04, 1x03. */
++const CODE =
++    /^(?:S(\d{1,3})\s*[-.·:_]?\s*(?:EP?|Épisode|Episode)\s*(\d{1,4})(?:\s*[-&+]\s*E?P?\d{1,4}(?=\s*[-–—:|]|\s*$)|E\d{1,4})*|(\d{1,3})x(\d{1,4}))(?![\p{L}\p{N}])/iu;
++/** Saison 1 Épisode 3, Episode 3, Ep. 3, E03. */
++const WORDS =
++    /^(?:(?:Saison|Season)\s*(\d{1,3})\s*[-,.:·|]?\s*)?(?:Épisode|Episode|EP?)\.?\s*(\d{1,4})(?![\p{L}\p{N}])/iu;
++const SEPARATORS = /^(?:[\s\-–—:|·•_/]|\.(?!\.))+/;
++/** FR - , |FR| , [VF] : before the name of the series. */
++const COUNTRY = /^(?:[[(|]\s*[A-Z0-9]{2,6}\s*[\])|]|[A-Z]{2,4}\s*[-|:])\s*/;
++/** (2020), [VOSTFR] or 2020 between the name and the code. */
++const ASIDE = /^\s*(?:[([{][^)\]}]*[)\]}]|(?:19|20)\d{2}(?![\p{L}\p{N}]))/u;
++
++/** The title of an episode alone, or nothing when it only has a number. */
++export function episodeTitle(item: Media): string | undefined {
++    const whole = item.title.normalize('NFC').trim();
++    const number = item.episode ?? 1;
++    const same = (season: string | undefined, episode: string) =>
++        +episode === number &&
++        (season === undefined || +season === (item.season ?? 1));
++    /** What follows the code; words and 1x03 have to name this episode. */
++    const past = (text: string) => {
++        const start = text.replace(SEPARATORS, '');
++        const code = CODE.exec(start);
++        if (code && (code[2] || same(code[3], code[4])))
++            return start.slice(code[0].length);
++        const words = WORDS.exec(start);
++        return words && same(words[1], words[2])
++            ? start.slice(words[0].length)
++            : undefined;
++    };
++    const series = item.seriesTitle ?? item.parentSeries?.title ?? '';
++    const starts = [whole];
++    const bare = whole.replace(COUNTRY, '');
++    if (bare !== whole) starts.push(bare);
++    let title: string | undefined;
++    for (const start of starts) {
++        title ??= past(start);
++        // Without a code behind it, the name may well be the title.
++        for (const name of [series.normalize('NFC'), plainTitle(series)]) {
++            let rest = after(start, name);
++            while (rest !== undefined && title === undefined) {
++                title = past(rest);
++                const less = rest.replace(ASIDE, '');
++                if (less === rest) break;
++                rest = less;
++            }
++        }
++    }
++    title = (title ?? whole).replace(SEPARATORS, '').trim();
++    // "3 - Title": the number is written before it anyway.
++    const numbered = /^0*(\d{1,4})\s*(?:[-–—:)]\s+|\.\s+|$)/.exec(title);
++    if (numbered && +numbered[1] === number)
++        title = title.slice(numbered[0].length).trim();
++    return !title || (title !== whole && hasOnlyTags(title))
++        ? undefined
++        : title;
++}
++/** On the page of its series: "3. Title", or "Episode 3". */
++export function episodeName(item: Media) {
++    const title = episodeTitle(item);
++    const number = item.episode ?? 1;
++    return title ? `${number}. ${title}` : `Episode ${number}`;
++}
++/** Anywhere else, under the name of the series: "S1 · E3 · Title". */
++export function episodeLine(item: Media) {
++    const title = episodeTitle(item);
++    return title ? `${episodeCode(item)} · ${title}` : episodeCode(item);
++}
 diff --git a/libs/tv/util/src/film-options.ts b/libs/tv/util/src/film-options.ts
 new file mode 100644
 index 0000000..d297706
@@ -24713,10 +25339,10 @@ index 0000000..d297706
 +    pictureFits.find(({ id }) => id === value)?.id ?? 'contain';
 diff --git a/libs/tv/util/src/film-title.ts b/libs/tv/util/src/film-title.ts
 new file mode 100644
-index 0000000..e03284b
+index 0000000..4465629
 --- /dev/null
 +++ b/libs/tv/util/src/film-title.ts
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,122 @@
 +import {
 +    extractYear,
 +    normalizeTitleKeys,
@@ -24737,6 +25363,10 @@ index 0000000..e03284b
 +};
 +const mainTitle = (item: Media) =>
 +    item.kind === 'episode' ? (item.seriesTitle ?? '') : item.title;
++
++/** "VOSTFR (1080p)" says nothing of the title itself. */
++export const hasOnlyTags = (title: string) =>
++    !/[\p{L}\p{N}]/u.test(title.replace(TAGS, ' '));
 +
 +/** "Dune (1984) (4K DV)" is "Dune", and so is "FR - Dune (1984) FHD". */
 +export function plainTitle(title: string) {
@@ -25054,7 +25684,7 @@ index 0000000..fb35441
 +    return kinds;
 +}
 diff --git a/libs/tv/util/src/index.ts b/libs/tv/util/src/index.ts
-index 39f5407..adcba5a 100644
+index 39f5407..1a4f528 100644
 --- a/libs/tv/util/src/index.ts
 +++ b/libs/tv/util/src/index.ts
 @@ -1,3 +1,4 @@
@@ -25238,7 +25868,7 @@ index 39f5407..adcba5a 100644
          sources: data.sources.filter((s) => s.id !== sourceId),
          activeId: data.activeId === sourceId ? '' : data.activeId,
          favorites: data.favorites.filter((m) => m.sourceId !== sourceId),
-@@ -359,6 +436,17 @@ export function removeSourceData(data: UserData, sourceId: string): UserData {
+@@ -359,6 +436,19 @@ export function removeSourceData(data: UserData, sourceId: string): UserData {
  }
  export { parseSourceDraft, type SourceDraft } from './source-draft';
  export * from './settings-draft';
@@ -25247,6 +25877,8 @@ index 39f5407..adcba5a 100644
 +export * from './history';
 +export * from './playable';
 +export * from './companion-sync';
++export * from './keepsake';
++export * from './episode-title';
 +export * from './back-presses';
 +export * from './channel-heading';
 +export * from './held-key';
@@ -25256,11 +25888,152 @@ index 39f5407..adcba5a 100644
  export * from './themes';
  
  export * from './catalog-sort';
-@@ -378,3 +466,4 @@ export * from './recent-channels';
+@@ -378,3 +468,4 @@ export * from './recent-channels';
  export * from './confirmed-live-channels';
  export * from './platform';
  export * from './backend-unavailable';
 +export * from './film-title';
+diff --git a/libs/tv/util/src/keepsake.ts b/libs/tv/util/src/keepsake.ts
+new file mode 100644
+index 0000000..e1c60de
+--- /dev/null
++++ b/libs/tv/util/src/keepsake.ts
+@@ -0,0 +1,135 @@
++import { settingsFingerprint } from './companion-sync';
++import type { Media, Progress, UserData } from './index';
++
++/**
++ * What only this TV knows, kept by its web gateway as well: an app that is
++ * removed from a Fire TV takes everything with it.
++ */
++export interface Keepsake {
++    favorites: Media[];
++    history: Progress[];
++    positions: Record<string, Progress>;
++    verdicts: UserData['verdicts'];
++    choices: Partial<Pick<UserData, (typeof choiceKeys)[number]>>;
++    /** Recognises an account entered again, which has another id then. */
++    accounts: Record<string, string>;
++}
++/** One the gateway holds for another TV, or for this one before. */
++export interface KeptOffer {
++    id: string;
++    name: string;
++    at: number;
++    favorites: number;
++    titles: number;
++}
++const choiceKeys = [
++    'homeRows',
++    'catalogSort',
++    'language',
++    'versionPresets',
++    'hideUnplayable',
++    'favoriteScope',
++] as const;
++/** The gateway takes 4 MB at most, and a TV has little memory. */
++const MOST = 1000;
++
++/** Details are asked for again when a page opens. */
++const light = (item: Media): Media => {
++    const raw = { ...item.raw };
++    delete raw.details;
++    return { ...item, raw };
++};
++const lightProgress = (progress: Progress): Progress => ({
++    ...progress,
++    item: light(progress.item),
++});
++const newest = (list: Progress[]) =>
++    [...list].sort((a, b) => b.updated - a.updated);
++
++const accountsOf = ({ sources }: UserData) => {
++    const accounts: Record<string, string> = {};
++    for (const { id, url, username = '' } of sources) {
++        let host = url;
++        try {
++            host = new URL(url).host;
++        } catch {
++            // A file or an unfinished address: compared as it is.
++        }
++        accounts[id] = settingsFingerprint({ host, username });
++    }
++    return accounts;
++};
++
++export function keepsake(data: UserData): Keepsake {
++    const positions: Keepsake['positions'] = {};
++    for (const progress of newest(Object.values(data.positions)).slice(0, MOST))
++        positions[progress.item.id] = lightProgress(progress);
++    const choices: Record<string, unknown> = {};
++    for (const key of choiceKeys) choices[key] = data[key];
++    return {
++        favorites: data.favorites.slice(0, MOST).map(light),
++        history: data.history.map(lightProgress),
++        positions,
++        verdicts: data.verdicts,
++        choices,
++        accounts: accountsOf(data),
++    };
++}
++
++/** Nothing of this TV is lost: what is newer stays, the rest is added. */
++export function restoreKeepsake(
++    data: UserData,
++    kept: Keepsake,
++    check: (data: UserData) => UserData
++): UserData {
++    const mine = accountsOf(data);
++    let text = JSON.stringify(kept);
++    for (const [id, account] of Object.entries(kept.accounts ?? {})) {
++        if (id in mine) continue;
++        const now = Object.keys(mine).find((key) => mine[key] === account);
++        if (now) text = text.split(id).join(now);
++    }
++    const old: Partial<Keepsake> = JSON.parse(text);
++    // A playlist this TV does not have would leave titles that never play.
++    const here = (item?: Media) =>
++        !!item?.id && data.sources.some(({ id }) => id === item.sourceId);
++    const favorites = [
++        ...data.favorites,
++        ...(old.favorites ?? []).filter(
++            (item) =>
++                here(item) && !data.favorites.some(({ id }) => id === item.id)
++        ),
++    ];
++    const latest = (lists: Progress[]) => {
++        const best: Record<string, Progress> = {};
++        for (const progress of lists)
++            if (
++                here(progress?.item) &&
++                !(best[progress.item.id]?.updated >= progress.updated)
++            )
++                best[progress.item.id] = progress;
++        return best;
++    };
++    const untouched = !data.favorites.length && !data.history.length;
++    return check({
++        ...data,
++        ...(untouched ? old.choices : {}),
++        favorites,
++        history: newest(
++            Object.values(latest([...data.history, ...(old.history ?? [])]))
++        ).slice(0, 200),
++        positions: {
++            ...data.positions,
++            ...latest([
++                ...Object.values(data.positions),
++                ...Object.values(old.positions ?? {}),
++            ]),
++        },
++        verdicts: { ...old.verdicts, ...data.verdicts },
++    });
++}
++
++/** Whether an offer holds more than this TV has. */
++export const worthRestoring = (data: UserData, offer: KeptOffer) =>
++    offer.favorites > data.favorites.length ||
++    offer.titles > Object.keys(data.positions).length;
 diff --git a/libs/tv/util/src/language.ts b/libs/tv/util/src/language.ts
 new file mode 100644
 index 0000000..a883f6b

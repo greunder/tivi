@@ -15,6 +15,11 @@
   avec l'autre version du film si elle existe. Ces pistes restent visibles, grisées, dans les réglages du son.
 - **Films 4K qui s'arrêtaient pour charger** chez les fournisseurs qui interdisent la lecture directe : l'app transmet
   maintenant les blocs du film sans les convertir deux fois, et demande le suivant aussitôt, toujours avec une seule connexion.
+- **Noms d'épisodes** : « 3. Titre » au lieu de « Série - S01E03 - Titre », sur deux lignes sous l'image, et en entier dessous.
+  Même règle dans le lecteur, les reprises et l'historique. Sans vrai titre : « Épisode 3 ».
+- **Sauvegarde** : favoris, historique et reprises sont aussi gardés par la passerelle web de l'ordinateur, sans mot de passe.
+  Après une réinstallation et une nouvelle association, Réglages > Passerelle web propose de les récupérer.
+- **Diagnostic** : une ligne « Film: » par lecture donne le débit, les pauses, les images perdues et la vitesse du son.
 - Le bouton « Caster » que le navigateur de la Fire TV ajoutait en haut à gauche des vidéos a disparu.
 - **Démarrage des films** : moins de données lues avant la première image, surtout à la reprise. Le diagnostic donne le temps
   de chaque étape.

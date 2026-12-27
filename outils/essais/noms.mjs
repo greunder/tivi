@@ -1,0 +1,30 @@
+// Un épisode montre son numéro et son titre, pas le nom de la série et son code avant.
+import {pret, wait} from './base.mjs';
+const p = await pret(+(process.env.CDP ?? 9373), 4711);
+const img = n => process.env.CAPTURES ? p.shot(`${process.env.CAPTURES}/${n}.png`) : 0;
+await p.menu('series'); await wait(700);
+await p.js(`document.querySelectorAll('.catalog-results [data-virtual-index]')[1].focus()`); await p.key('OK');
+await p.until(`document.querySelector('.detail-page')`); await wait(900);
+const serie = await p.js(`document.querySelector('.detail-page h1').textContent`);
+await p.js(`[...document.querySelectorAll('.detail-page button')].find(e => /Saison 2/.test(e.textContent)).focus()`); await p.key('OK'); await wait(900);
+const noms = await p.js(`[...document.querySelectorAll('.episode .episode-title')].map(e => e.textContent)`);
+p.ok(noms[0] === '1. La marée monte', `titre : ${noms[0]}`);
+p.ok(/^2\. Une très longue nuit/.test(noms[1]), `titre long : ${noms[1]}`);
+p.ok(noms[2] === 'Épisode 3', `sans titre : ${noms[2]}`);
+p.ok(!noms.some(n => n.includes(serie) || /S02E/.test(n)), 'ni série ni code sous les images');
+await p.js(`document.querySelectorAll('.episode')[1].focus()`); await wait(500); await img('n1-fiche');
+p.ok(/^2\. Une très longue nuit passée à attendre le retour du dernier bateau$/.test(await p.js(`document.querySelector('.episode-focus strong').textContent`)), 'titre complet sous la rangée');
+p.ok(await p.js(`(e => e.scrollHeight <= e.clientHeight + 1)(document.querySelector('.episode-focus p'))`), 'rien de coupé dans le titre complet');
+const hauts = await p.js(`[...document.querySelectorAll('.episode')].map(e => e.offsetHeight)`);
+p.ok(new Set(hauts).size === 1, `cartes de même hauteur : ${[...new Set(hauts)]}`);
+await p.key('OK'); await wait(3500); await p.key('OK'); await wait(400); await img('n2-lecteur');
+const lecteur = await p.js(`document.querySelector('.player-episode')?.textContent`);
+p.ok(/^S2 · E2 · Une très longue nuit/.test(lecteur ?? ''), `lecteur : ${lecteur}`);
+p.ok(await p.js(`document.querySelector('.player-heading h1').textContent`) === serie, 'nom de la série au-dessus');
+await wait(13000); for (let i = 0; i < 6 && await p.js(`!!document.querySelector('.native-player.fullscreen')`); i++) { await p.key('Back'); await wait(500); }
+await p.menu('history'); await wait(900); await img('n3-historique');
+const ligne = await p.js(`document.querySelector('.history-row')?.innerText`);
+p.ok(!!ligne && ligne.includes(serie) && /S2 · E2 · Une très/.test(ligne) && !/S02E/.test(ligne), `historique : ${ligne?.replace(/\s+/g, ' ')}`);
+await p.menu('home'); await wait(1200); await img('n4-accueil');
+p.ok(!/S02E/.test(await p.js(`document.querySelector('main').innerText`)), 'accueil : pas de code répété');
+p.bilan(); process.exit(process.exitCode ?? 0);
