@@ -71,6 +71,19 @@ describe('controls', () => {
   beforeEach(() => jest.useFakeTimers({doNotFake: ['Date']}));
   afterEach(() => jest.useRealTimers());
 
+  test('the definition is the decoded one, and absent until it is known', async () => {
+    render(<App />);
+    await play(1);
+    await start();
+    await key(1, 13);
+    expect(controls()).not.toBeNull();
+    expect(screen.queryByTestId('picture-size')).toBeNull();
+    last().videoWidth = 1920;
+    last().videoHeight = 800;
+    await act(async () => last().emit('resize'));
+    expect(screen.getByTestId('picture-size')).toHaveTextContent('1920 × 800');
+  });
+
   test('while it opens there is only the waiting sign, whatever is pressed', async () => {
     render(<App />);
     await play(1);

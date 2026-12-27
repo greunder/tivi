@@ -104,13 +104,23 @@ Un film reprend là où il en était. La pause arrête les relances.
 
 Un film ou un épisode qui ne démarre pas est réessayé quelques fois. Ensuite, tivi revient à sa fiche et dit pourquoi :
 format que la Fire TV ne lit pas, fournisseur qui ne répond pas, ou télé sans internet. Si votre playlist contient une autre
-version du même film, un bouton **Autre version** apparaît sur la fiche. Rien n'est lancé tout seul.
+version du même film, **Voir la version classique** apparaît sur la fiche. Rien n'est lancé tout seul.
+
+Un **cartouche orange** prévient avant la lecture. « Ne peut pas être lu » veut dire que cette télé l'a déjà essayé ;
+« pourrait ne pas être lu », que votre fournisseur ou le titre l'annonce. Vous pouvez toujours choisir **Regarder** : si la
+lecture se passe bien, l'avertissement disparaît.
+
+Pour ne plus voir les programmes 4K que cette télé n'a pas réussi à lire : **Réglages > Lecture > Masquer les programmes 4K
+incompatibles**. Seuls ceux déjà essayés sont masqués ; la liste, juste dessous, permet d'en réafficher un.
+
+Pendant la lecture, la définition réelle de l'image s'affiche au-dessus de la barre, à droite. Sur la fiche, **Supprimer de
+l'historique** oublie le film, ou toute la série, et sa reprise ; le favori reste.
 
 ## Un film sans son
 
-tivi lit le son AAC, MP3, Opus et Dolby Digital (AC-3, E-AC-3). Il ne lit pas le **DTS** ni le **Dolby TrueHD**, fréquents
-dans les films en 4K. Si le film contient un autre son, tivi le prend, d'abord dans la même langue, et prévient si la langue
-change. Sinon, l'image est lue sans son et un message le dit une fois. **Bas** mène alors à **Autre version**, si elle existe.
+tivi lit le son AAC, MP3, Opus, Dolby Digital (AC-3, E-AC-3), **DTS** et **Dolby TrueHD** des films MKV et MP4, en stéréo.
+D'autres sons plus rares, comme le MP2, ne sont pas lus. Si le film contient un autre son, tivi le prend, d'abord dans la même langue, et prévient si la langue
+change. Sinon, l'image est lue sans son et un message le dit une fois. **Bas** mène alors à **Autres versions**, en rouge, s'il y en a.
 Les pistes non lues restent visibles, grisées, dans les réglages du son.
 
 ## L'historique
@@ -187,4 +197,4 @@ pas et ne suffit pas pour entrer. Voyez aussi la
 
 - Les images 4K gardent leur format : elles ne peuvent être ni zoomées ni étirées.
 - Les sous-titres sous forme d'images et ceux des fichiers MP4 ne s'affichent pas.
-- Les sons DTS et TrueHD, et les anciens AVI (DivX, Xvid), ne sont pas lus.
+- Les anciens AVI (DivX, Xvid) ne sont pas lus.

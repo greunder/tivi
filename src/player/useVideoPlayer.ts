@@ -40,6 +40,8 @@ export const useVideoPlayer = (
   const [started, setStarted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(NaN);
+  /** The decoded picture, "1920 × 1080". */
+  const [size, setSize] = useState('');
   const ready = useRef<VideoPlayer | null>(null);
   const reporter = useRef(report);
   reporter.current = report;
@@ -119,7 +121,16 @@ export const useVideoPlayer = (
       tell('seeked');
     });
     let opened = false;
+    const measure = () =>
+      setSize(
+        video.videoWidth && video.videoHeight
+          ? `${video.videoWidth} × ${video.videoHeight}`
+          : '',
+      );
+    on('resize', measure);
+    on('playing', measure);
     const header = () => {
+      measure();
       setDuration(video.duration);
       if (!opened) {
         opened = true;
@@ -199,6 +210,7 @@ export const useVideoPlayer = (
     started,
     currentTime,
     duration,
+    size,
     play,
     pause,
     toggle,

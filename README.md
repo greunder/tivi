@@ -63,8 +63,8 @@ Voyez la [politique de confidentialité](CONFIDENTIALITE.md).
 - `src/App.tsx` affiche la page de `assets/` dans la WebView de Vega.
 - `src/relay.ts` envoie les requêtes que la WebView refuse (serveurs sans en-têtes CORS).
 - `web/remux/` lit les films et épisodes (MKV, MP4) dans la page : une seule connexion au serveur,
-  l'image est copiée telle quelle et le son Dolby (AC3, E-AC3) est décodé puis converti en Opus.
-  `web/build.sh` le compile vers `assets/remux.js`. Il permet de choisir la piste audio
+  l'image est copiée telle quelle et le son Dolby, DTS ou MP3 est décodé puis converti en Opus.
+  `web/build.sh` le compile vers `assets/remux.js`, avec `sound-dts.js` et `sound-truehd.js`, chargés au besoin. Il permet de choisir la piste audio
   et vidéo, et lit les sous-titres texte des MKV.
 - `passerelle/` est la passerelle web : playlists, catégories, TMDB et réglages, depuis un ordinateur
   ou un téléphone (voir plus bas).
@@ -139,7 +139,7 @@ Les fichiers de `build/publication/` vont dans une version GitHub : `install.sh`
 
 - Sur l'accueil de la Fire TV, tivi n'a pas de grande image quand on la survole : Amazon ne la prend que dans les fiches
   de sa boutique. `docs/images/banniere-1920x1080.png` est prête à ce format.
-- Le son Dolby est converti en stéréo. Le DTS et le TrueHD ne sont pas décodés :
+- Les sons Dolby et DTS sont convertis en stéréo, sans Atmos ni DTS:X. Le MP2 n'est pas décodé :
   un autre son du fichier est lu s'il existe, sinon l'image seule, et tivi le dit.
 - Les AVI en MPEG-4 (DivX, Xvid) ne sont pas lus : la Fire TV n'a pas le décodeur.
 - Les portails Stalker ont besoin d'un serveur IPTVnator sur le réseau local.

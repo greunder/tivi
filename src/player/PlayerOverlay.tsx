@@ -158,6 +158,7 @@ export const PlayerOverlay = forwardRef<PlayerHandle, PlayerOverlayProps>(
       started,
       currentTime,
       duration,
+      size,
       play,
       pause,
       toggle,
@@ -387,13 +388,37 @@ export const PlayerOverlay = forwardRef<PlayerHandle, PlayerOverlayProps>(
                 </Text>
               )}
               <Text
-                style={[styles.title, {fontSize: 48 * u, lineHeight: 56 * u}]}
+                style={[
+                  styles.title,
+                  {
+                    fontSize: 48 * u,
+                    lineHeight: 56 * u,
+                    // Room for the definition, over the end of the bar.
+                    marginRight: size && !request.live ? 260 * u : 0,
+                  },
+                ]}
                 numberOfLines={1}>
                 {request.title}
               </Text>
               {request.live ? null : (
                 <>
                   <View style={[styles.timeline, {height: 64 * u}]}>
+                    {size ? (
+                      <Text
+                        testID="picture-size"
+                        style={[
+                          styles.size,
+                          {
+                            color: accent,
+                            fontSize: 24 * u,
+                            borderRadius: 6 * u,
+                            paddingHorizontal: 14 * u,
+                            paddingVertical: 4 * u,
+                          },
+                        ]}>
+                        {size}
+                      </Text>
+                    ) : null}
                     <View
                       testID={
                         status === 'paused' ? 'state-paused' : 'state-playing'
@@ -516,6 +541,13 @@ const styles = StyleSheet.create({
   foot: {position: 'absolute'},
   title: {color: '#FFFFFF', fontWeight: '600'},
   text: {color: '#FFFFFF'},
+  size: {
+    position: 'absolute',
+    right: 0,
+    bottom: '100%',
+    fontWeight: '600',
+    backgroundColor: 'rgba(8, 10, 16, 0.78)',
+  },
   chosen: {color: '#0B0F17'},
   timeline: {flexDirection: 'row', alignItems: 'center'},
   state: {flexDirection: 'row', alignItems: 'center'},

@@ -7,9 +7,32 @@
 - Un film ou un épisode qui ne démarre pas est réessayé quelques fois, puis tivi **revient à sa fiche** et dit pourquoi :
   format illisible, fournisseur qui ne répond pas ou télé sans internet. Si la playlist contient une autre version du même
   film, la fiche la propose. Rien n'est lancé tout seul.
-- **Son en DTS ou en Dolby TrueHD** : tivi ne sait pas les décoder. Il prend un autre son lisible, d'abord dans la même
-  langue, et prévient si la langue change. Sans aucun son lisible, l'image est lue et tivi le dit une fois, avec l'autre
-  version du film si elle existe. Ces pistes restent visibles, grisées, dans les réglages du son.
+- **Son en DTS et en Dolby TrueHD** : tivi les lit maintenant lui-même dans les films MKV et MP4, comme le Dolby Digital,
+  et les convertit en stéréo. Du DTS-HD, seule la partie DTS commune à tous les lecteurs est lue. Le son MP3 est aussi lu dans
+  ces films. Les décodeurs ne sont chargés que si un film en a besoin.
+- Un son que tivi ne sait pas lire (MP2, par exemple), ou que la télé décode trop lentement, est remplacé par un autre, d'abord
+  dans la même langue ; tivi prévient si la langue change. Sans aucun son lisible, l'image est lue et tivi le dit une fois,
+  avec l'autre version du film si elle existe. Ces pistes restent visibles, grisées, dans les réglages du son.
+- **Films 4K qui s'arrêtaient pour charger** chez les fournisseurs qui interdisent la lecture directe : l'app transmet
+  maintenant les blocs du film sans les convertir deux fois, et demande le suivant aussitôt, toujours avec une seule connexion.
+- Le bouton « Caster » que le navigateur de la Fire TV ajoutait en haut à gauche des vidéos a disparu.
+- **Démarrage des films** : moins de données lues avant la première image, surtout à la reprise. Le diagnostic donne le temps
+  de chaque étape.
+- **Avertissement avant la lecture** : un cartouche orange sur la fiche prévient quand la Fire TV ne lit pas le son ou l'image
+  d'un film ou d'un épisode. « Ne peut pas être lu » : cette télé l'a déjà essayé. « Pourrait ne pas être lu » : le
+  fournisseur ou le titre l'annonce. **Voir la version classique** ouvre la fiche d'une autre version, de préférence en HD ;
+  s'il y a un doute, tivi propose la liste.
+- Pendant la lecture d'un film sans son, **Autres versions** est maintenant en rouge, avec un signe.
+- **Films muets chez certains fournisseurs** : quand leur serveur interdit la lecture directe, l'app lit maintenant le film
+  elle-même, par petits blocs. Le son Dolby est alors converti comme ailleurs, et le film ne perd plus une dizaine de
+  secondes en essais inutiles avant de commencer. Si le lecteur de secours sert quand même, un message prévient quand le
+  fournisseur annonce un son qu'il ne lit pas.
+- **Réglages > Lecture > Masquer les programmes 4K incompatibles** (éteint au départ) : retire des listes et de la recherche
+  les programmes 4K que cette télé a déjà essayé de lire sans succès, jamais sur un simple indice. Favoris et historique
+  gardent tout. La liste se consulte, avec « Afficher quand même » pour chacun.
+- Pendant la lecture, la **définition réelle de l'image** (« 1920 × 1080 ») s'affiche au-dessus de la barre, à droite, dans
+  la couleur du thème.
+- Fiche d'un film ou d'une série : **Supprimer de l'historique**, à droite des favoris, avec « Annuler » pendant 8 secondes.
 - **Lecteur de secours** de la Fire TV : le panneau plein et le gros bouton ont disparu. Il a la même barre de temps et les
   mêmes touches que le lecteur habituel, avec la durée de saut et la couleur choisies dans les réglages.
 - Un film qui ne montre que du noir avec du son n'est plus laissé ainsi : le lecteur suivant est essayé.

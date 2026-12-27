@@ -739,9 +739,14 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
-## Lecture des films (`remux.js`)
+## Lecture des films (`remux.js`, `sound-dts.js`, `sound-truehd.js`)
 
-- [Mediabunny](https://github.com/Vanilagy/mediabunny) et `@mediabunny/ac3` 1.66.8, MPL-2.0. Le code
-  source est publié à cette adresse.
-- `@mediabunny/ac3` contient les décodeurs AC-3 et E-AC-3 de [FFmpeg](https://ffmpeg.org/), LGPL-2.1
-  ou ultérieure, compilés en WebAssembly.
+- [Mediabunny](https://github.com/Vanilagy/mediabunny), `@mediabunny/ac3`, `@mediabunny/dts` et
+  `@mediabunny/truehd` 1.66.8, [MPL-2.0](https://www.mozilla.org/MPL/2.0/), sans modification. Le code source est
+  publié à cette adresse.
+- `@mediabunny/ac3`, `@mediabunny/dts` et `@mediabunny/truehd` contiennent les décodeurs AC-3, E-AC-3, DTS et
+  TrueHD de [FFmpeg](https://ffmpeg.org/),
+  [LGPL-2.1 ou ultérieure](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html), compilés en WebAssembly
+  sans modification (commit
+  [`60a2818`](https://github.com/FFmpeg/FFmpeg/tree/60a2818f76dcd1fee3155b1791304af104a0fc1b)). Pour les
+  remplacer par une version modifiée : `web/remux/`, puis `web/build.sh`.

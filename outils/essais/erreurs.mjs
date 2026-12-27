@@ -14,6 +14,7 @@ for(const e of l.querySelectorAll('button')){const r=e.getBoundingClientRect(),x
 const propre = async nom => p.ok((await p.js(`[...__vus].join(' | ')`)) === '', `${nom} : ni bandeau ni bouton au milieu ${await p.js(`[...__vus].join(' | ')`)}`);
 const plein = () => p.js(`!!document.querySelector('.native-player.fullscreen:not([hidden])')`);
 const phrase = () => p.js(`document.querySelector('.refusal-note')?.innerText ?? ''`);
+const cartouche = () => p.js(`document.querySelector('.title-warning p')?.innerText ?? ''`);
 const avis = () => p.js(`document.querySelector('.player-notice')?.innerText ?? ''`);
 const attend = async (f, bon, ms) => { let v; for (let t = 0; t < ms; t += 200) { v = await f(); if (bon(v)) break; await wait(200); } return v; };
 const fiche = async titre => {
@@ -28,41 +29,48 @@ const quitter = async () => { for (let i = 0; i < 3 && await plein(); i++) { awa
 
 // 1. Image illisible : retour à la fiche, le vrai motif, l'autre version proposée et rien de lancé seul.
 await ctl('mode=ok&film=image.mkv'); await fiche('Le Phare perdu (1984) (4K DV)'); await lire(); await img('1-attente');
-p.ok(/Cette version 4K Dolby Vision ne peut pas être lue sur cette Fire TV/.test(await attend(phrase, Boolean, 25000)), 'image illisible : ' + await phrase());
+p.ok(/Cette version 4K Dolby Vision ne peut pas être lue sur cette Fire TV/.test(await attend(cartouche, x => /ne peut/.test(x), 25000)), 'image illisible : ' + await cartouche());
 p.ok(!(await plein()), 'image illisible : la fiche est affichée');
-p.ok(/FHD/.test(await attend(() => p.js(`document.querySelector('[data-focus="detail-other"]')?.innerText ?? ''`), Boolean, 5000)), 'autre version proposée');
+p.ok(/Voir la version classique/.test(await p.js(`document.querySelector('[data-focus="detail-other"]')?.innerText ?? ''`)), 'autre version proposée');
 p.ok(await p.focus().then(f => /detail-play/.test(f)), 'la sélection est sur la fiche : ' + await p.focus());
 const joue = await p.js(`__joue.length`); await wait(4000); p.ok(await p.js(`__joue.length`) === joue && !(await plein()), 'plus aucun essai ensuite');
 p.ok(joue === 1, 'le lecteur de secours a été essayé une fois : ' + joue); await img('1-fiche'); await propre('image illisible');
-await ctl('mode=ok&film=film.mp4'); await p.go('detail-other'); await p.key('OK');
-p.ok(await attend(() => p.js(`document.querySelector('video').currentTime > 1`), Boolean, 15000), 'OK sur l’autre version la lance : ' + await p.js(`document.querySelector('.native-player h1')?.innerText + ' ' + document.querySelector('video').currentTime + ' ' + (document.querySelector('.refusal-note')?.innerText ?? '')`)); p.ok(!/Reprendre/.test(await p.js(`document.querySelector('[data-focus="detail-play"]')?.innerText ?? ''`)), 'rien à reprendre pour un film refusé'); await quitter();
+await ctl('mode=ok&film=film.mp4'); await p.go('detail-other'); await p.key('OK'); await wait(1200); p.ok(!(await plein()) && /FHD/.test(await p.js(`document.querySelector('main').innerText`)) && !(await cartouche()), 'OK ouvre la fiche de l’autre version, sans rien lancer'); await lire();
+p.ok(await attend(() => p.js(`document.querySelector('video').currentTime > 1`), Boolean, 15000), 'l’autre version se lit : ' + await p.js(`document.querySelector('.native-player h1')?.innerText + ' ' + document.querySelector('video').currentTime + ' ' + (document.querySelector('.refusal-note')?.innerText ?? '')`)); p.ok(!/Reprendre/.test(await p.js(`document.querySelector('[data-focus="detail-play"]')?.innerText ?? ''`)), 'rien à reprendre pour un film refusé'); await quitter();
 
 // 2. Fichier abîmé, fournisseur en erreur ou muet : retour à la fiche, avec une autre phrase.
-for (const [nom, q, bon, ms] of [['fichier abîmé', 'mode=ok&film=abime.mkv', /ne peut pas être lue?|n’a pas pu/, 30000], ['fournisseur en erreur', 'mode=500', /fournisseur ne répond pas|n’a pas pu/, 90000]]) {
+for (const [nom, q, bon, ms] of [['fichier abîmé', 'mode=ok&film=abime.mkv', /n’a pas pu/, 30000], ['fournisseur en erreur', 'mode=500', /fournisseur ne répond pas|n’a pas pu/, 90000]]) {
   await ctl(q); await fiche('La Rivière muette (2001) (4K)'); await lire();
-  p.ok(bon.test(await attend(phrase, Boolean, ms)), `${nom} : ${await phrase()}`); p.ok(!(await plein()), `${nom} : la fiche est affichée`);
+  p.ok(bon.test(await attend(phrase, Boolean, ms)), `${nom} : ${await phrase()}`); p.ok(!(await plein()), `${nom} : la fiche est affichée`); p.ok(!(await cartouche()), `${nom} : jamais dit illisible pour autant`);
   p.ok(!(await p.js(`!!document.querySelector('[data-focus="detail-other"]')`)), `${nom} : aucune autre version inventée`);
   await img('2-' + nom.split(' ')[1]); await propre(nom);
 }
-// 3. Son illisible : l'image continue, une phrase passe, une seule fois.
-for (const [film, format] of [['dts.mkv', 'DTS'], ['truehd.mkv', 'Dolby TrueHD']]) {
-  const titre = format === 'DTS' ? 'Le Phare perdu (1984) (4K DV)' : 'La Rivière muette (2001) (4K)';
-  await ctl('mode=ok&film=' + film); await fiche(titre); await lire();
-  const dit = await attend(avis, Boolean, 15000); p.ok(dit.includes(`en ${format}, que tivi ne peut pas lire`), `${format} : ${dit}`);
-  p.ok(/autre version existe/.test(dit) === (format === 'DTS'), `${format} : autre version annoncée seulement si elle existe`); await img('3-' + film.slice(0, 3));
+// 3. DTS et TrueHD : tivi les lit lui-même, sans avertir ni griser la piste.
+const entendu = () => p.js(`document.querySelector('video').webkitAudioDecodedByteCount`);
+for (const film of ['dts.mkv', 'truehd.mkv']) {
+  await ctl('mode=ok&film=' + film); await fiche('La Rivière muette (2001) (4K)'); await lire(); await p.until(`document.querySelector('video')?.currentTime > 1`, 20000);
+  const avant = await entendu(); await wait(1500); p.ok(avant > 0 && await entendu() > avant, `${film} : le son est lu`); p.ok(await avis() === '', `${film} : aucun avis`);
+  await quitter(); await wait(400); p.ok(!(await cartouche()), `${film} : aucun cartouche au retour`); await propre(film);
+}
+// 3 bis. Son illisible : l'image continue, une phrase passe, une seule fois.
+for (const [titre, autre] of [['Le Phare perdu (1984) (4K DV)', true], ['La Rivière muette (2001) (4K)', false]]) {
+  const nom = autre ? 'MP2, avec une autre version' : 'MP2, version unique';
+  await ctl('mode=ok&film=mp2.mkv'); await fiche(titre); await lire();
+  const dit = await attend(avis, Boolean, 15000); p.ok(dit.includes('en MP2, que tivi ne peut pas lire'), `${nom} : ${dit}`);
+  p.ok(/autre version existe/.test(dit) === autre, `${nom} : annoncée seulement si elle existe`); await img(autre ? '3-autre-version' : '3-unique');
   const t0 = await p.js(`document.querySelector('video').currentTime`); await wait(1500);
-  p.ok(await p.js(`document.querySelector('video').currentTime`) > t0 + 0.8, `${format} : l'image avance`);
-  if (format === 'DTS') {
+  p.ok(await p.js(`document.querySelector('video').currentTime`) > t0 + 0.8, `${nom} : l'image avance`);
+  if (autre) {
     await p.go('player-toggle'); await p.key('Down'); p.ok(/player-other/.test(await p.focus()), 'Bas mène à l’autre version : ' + await p.focus()); await img('3-autre');
-    await p.go('player-options'); await p.key('OK'); await wait(400); p.ok(await p.js(`[...document.querySelectorAll('[data-tv-modal] button:disabled')].map(e=>e.innerText).join()`).then(x => /DTS · non pris en charge/.test(x)), 'piste DTS visible et grisée'); await img('3-pistes'); await p.key('Back');
+    await p.go('player-options'); await p.key('OK'); await wait(400); p.ok(await p.js(`[...document.querySelectorAll('[data-tv-modal] button:disabled')].map(e=>e.innerText).join()`).then(x => /MP2 · non pris en charge/.test(x)), 'piste MP2 visible et grisée'); await img('3-pistes'); await p.key('Back');
     p.ok(await attend(avis, x => !x, 12000) === '', 'la phrase s’en va seule');
     await quitter(); await lire(); await wait(3000); p.ok(await avis() === '', 'elle ne revient pas à la relance');
   }
-  await quitter(); await propre(format);
+  await quitter(); await propre(nom);
 }
-// 4. Français en DTS, anglais lisible : l'anglais est lu, et c'est dit.
-await ctl('mode=ok&film=melange.mkv'); await fiche('Le Phare perdu (1984) (FHD)'); await lire();
-p.ok(/Français est en DTS.*Lecture en Anglais/i.test(await attend(avis, Boolean, 15000)), 'autre langue : ' + await avis()); await img('4-langue');
+// 4. Français en MP2, anglais lisible : l'anglais est lu, et c'est dit.
+await ctl('mode=ok&film=melange-mp2.mkv'); await fiche('Le Phare perdu (1984) (FHD)'); await lire();
+p.ok(/Français est en MP2.*Lecture en Anglais/i.test(await attend(avis, Boolean, 15000)), 'autre langue : ' + await avis()); await img('4-langue');
 p.ok(await p.js(`document.querySelector('video').webkitAudioDecodedByteCount > 0`), 'le son anglais est lu'); await quitter(); await propre('autre langue');
 // 5. Coupure en plein film, puis une chaîne en panne : un rond, puis la lecture reprend.
 await ctl('mode=ok&film=film.mp4'); await fiche('La Rivière muette (2001) (4K)'); await lire(); await p.until(`document.querySelector('video').currentTime > 1`, 15000);

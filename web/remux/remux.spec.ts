@@ -96,3 +96,46 @@ test('one connection serves both readers and goes on after a cut', async () => {
   expect([...sound]).toEqual([...film.slice(10, 40)]);
   expect(asked).toEqual(['bytes=0-', 'bytes=300-']);
 });
+
+test('a server the page may not read is read in blocks by the app', async () => {
+  const film = Uint8Array.from({length: 7_000_000}, (_, i) => i % 251);
+  const asked: string[] = [];
+  let shut = 0;
+  const ask = (async (_url: string, init: RequestInit) => {
+    const headers = init.headers as Record<string, string>;
+    if (!headers['x-vega-block']) {
+      shut++;
+      throw new TypeError('Failed to fetch');
+    }
+    const [from, to] = headers.Range.match(/\d+/g)!.map(Number);
+    asked.push(headers.Range);
+    const data = film.slice(from, to + 1);
+    return {
+      status: 206,
+      headers: new Headers({
+        'content-range': `bytes ${from}-${from + data.length - 1}/${
+          film.length
+        }`,
+      }),
+      arrayBuffer: async () => data.buffer,
+    };
+  }) as unknown as typeof fetch;
+  const url = 'http://shut.test/film.mp4';
+  const reader = new FileReader(url, ask, () => true);
+  expect(await reader.getSize()).toBe(film.length);
+  expect(shut).toBe(1);
+  const across = await reader.read(3_145_700, 3_145_800);
+  expect([...across]).toEqual([...film.slice(3_145_700, 3_145_800)]);
+  // The end of the file, then back to its beginning.
+  expect((await reader.read(6_999_990, 7_000_000))[9]).toBe(6_999_999 % 251);
+  expect((await reader.read(0, 4))[3]).toBe(3);
+  // Small steps after a jump, then larger ones; the beginning is not read again.
+  expect(asked.filter((range) => range.startsWith('bytes=0-'))).toHaveLength(1);
+  expect(asked[0]).toBe('bytes=0-262143');
+  reader.dispose();
+  // Known for the next film, which loses no time.
+  const second = new FileReader(url, ask, () => true);
+  await second.getSize();
+  expect(shut).toBe(1);
+  second.dispose();
+});

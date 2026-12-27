@@ -10,6 +10,8 @@ class FakeRequest {
   timeout = 0;
   sent: Record<string, string> = {};
   aborted = false;
+  readyState = 0;
+  onreadystatechange = () => {};
   onload = () => {};
   onerror = () => {};
   ontimeout = () => {};
@@ -90,6 +92,58 @@ test('returns video data as base64', () => {
   expect(calls[2][2]).toBe('AP9HQA==');
 });
 
+test('passes on the base64 React Native already holds', () => {
+  relay().receive(ask({binary: true, part: true}));
+  const request = FakeRequest.last as FakeRequest & {_response?: string};
+  request.status = 206;
+  request._response = 'AP9HQA==';
+  Object.defineProperty(request, 'response', {
+    get: () => {
+      throw new Error('converted for nothing');
+    },
+  });
+  request.onload();
+  expect(calls[2][2]).toBe('AP9HQA==');
+});
+
+test('the next block of a film is on its way before the page asks', () => {
+  const page = relay();
+  const part = (id: number, range: string, ahead = 4) =>
+    ask({id, binary: true, part: true, ahead, headers: {range}});
+  const arrive = (request: FakeRequest, range: string) => {
+    request.status = 206;
+    request.response = new Uint8Array([1, 2, 3, 4]).buffer;
+    request.getAllResponseHeaders = () => `Content-Range: bytes ${range}\r\n`;
+    request.onload();
+  };
+  const data = () => calls.filter(([, kind]) => kind === 'data').length;
+  page.receive(part(1, 'bytes=0-3'));
+  const first = FakeRequest.last;
+  arrive(first, '0-3/12');
+  const second = FakeRequest.last;
+  expect(second).not.toBe(first);
+  expect(second.sent.range).toBe('bytes=4-7');
+  // It came before it was asked for: no other request, and an answer at once.
+  arrive(second, '4-7/12');
+  expect(data()).toBe(1);
+  page.receive(part(2, 'bytes=4-7'));
+  expect(data()).toBe(2);
+  const third = FakeRequest.last;
+  expect(third.sent.range).toBe('bytes=8-11');
+  // A jump: the connection ahead closes before another one opens.
+  page.receive(part(3, 'bytes=0-3'));
+  expect(third.aborted).toBe(true);
+  arrive(FakeRequest.last, '0-3/12');
+  const ahead = FakeRequest.last;
+  page.receive('{"type":"halt"}');
+  expect(ahead.aborted).toBe(true);
+  // Nothing after the end of the film.
+  page.receive(part(4, 'bytes=8-11'));
+  const end = FakeRequest.last;
+  arrive(end, '8-11/12');
+  expect(FakeRequest.last).toBe(end);
+});
+
 test('reports network errors once', () => {
   relay().receive(ask());
   FakeRequest.last.onerror();
@@ -125,4 +179,21 @@ test('keeps only headers a page can use', () => {
     'a-b': 'x: y',
     'x-odd': '1',
   });
+});
+
+test('a server that sends the whole film instead of a part is stopped at once', () => {
+  const page = relay();
+  page.receive(ask({binary: true, part: true}));
+  const request = FakeRequest.last;
+  request.readyState = 2;
+  request.status = 200;
+  request.onreadystatechange();
+  expect(request.aborted).toBe(true);
+  expect(calls.filter(([, kind]) => kind === 'error')).toHaveLength(1);
+  // A part is let through.
+  page.receive(ask({id: 8, binary: true, part: true}));
+  FakeRequest.last.readyState = 2;
+  FakeRequest.last.status = 206;
+  FakeRequest.last.onreadystatechange();
+  expect(FakeRequest.last.aborted).toBe(false);
 });

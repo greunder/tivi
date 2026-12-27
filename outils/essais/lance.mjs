@@ -27,34 +27,37 @@ if (!existsSync(dossier + '/versions.mkv')) {
   ffmpeg('-i', textes[1], '-i', textes[3], '-map', '0:v', '-map', '1:a', '-map', '1:a', '-map', '2', '-map', '3', '-c:s', 'srt',
     ...langue('a:0', 'fra'), ...langue('a:1', 'eng'), ...langue('s:0', 'fra'), ...langue('s:1', 'eng'), dossier + '/versions.mkv');
 }
-// Des sons et une image que rien ne lit ici, et un fichier abîmé.
+// Des sons et une image à lire autrement, ou que rien ne lit ici, et un fichier abîmé.
 const inconnu = (nom, ...args) => existsSync(`${dossier}/${nom}`) || ffmpeg('-map', '0:v', '-map', '1:a', '-ac', '6', '-strict', '-2', ...args, `${dossier}/${nom}`);
 inconnu('dts.mkv', '-c:a', 'dca');
 inconnu('truehd.mkv', '-c:a', 'truehd');
-inconnu('melange.mkv', '-map', '1:a', '-c:a:0', 'dca', '-c:a:1', 'ac3', '-metadata:s:a:0', 'language=fra', '-metadata:s:a:1', 'language=eng');
+inconnu('mp2.mkv', '-ac', '2', '-c:a', 'mp2');
+inconnu('melange-mp2.mkv', '-map', '1:a', '-ac', '2', '-c:a:0', 'mp2', '-c:a:1', 'ac3', '-metadata:s:a:0', 'language=fra', '-metadata:s:a:1', 'language=eng');
 inconnu('image.mkv', '-c:v', 'mpeg2video');
+inconnu('hevc.mp4', '-c:v', 'libx265', '-tag:v', 'hvc1', '-c:a', 'eac3', '-movflags', '+faststart');
 if (!existsSync(dossier + '/abime.mkv')) writeFileSync(dossier + '/abime.mkv', Buffer.alloc(400000, 7));
 if (!existsSync(dossier + '/hls/live.m3u8'))
   ffmpeg('-f', 'hls', '-hls_time', '4', '-hls_list_size', '0', '-hls_segment_filename', dossier + '/hls/s%03d.ts', dossier + '/hls/live.m3u8');
 if (spawnSync('node', [racine + 'preview/build.mjs'], {stdio: 'inherit'}).status !== 0) process.exit(1);
 
 const env = {...process.env, ESSAIS: dossier, PORT: '4711', NO_OPEN: '1'};
-const serveurs = [ici + 'fournisseur.mjs', racine + 'build/tivi-apercu.mjs'].map(f => spawn('node', [f], {env, stdio: 'ignore'}));
-for (const port of [4801, 4711])
+// « avertir » change les films servis : il a son propre fournisseur.
+const serveurs = [[ici + 'fournisseur.mjs'], [ici + 'fournisseur.mjs', '4802'], [racine + 'build/tivi-apercu.mjs']].map(([f, port]) => spawn('node', [f], {env: port ? {...env, FOURNISSEUR: port} : env, stdio: 'ignore'}));
+for (const port of [4801, 4802, 4711])
   for (let i = 0; i < 100; i++) {
     if (await fetch(`http://127.0.0.1:${port}/`).then(() => true, () => false)) break;
     await new Promise(r => setTimeout(r, 100));
   }
 // Chaque groupe a son propre Chrome : ils avancent en même temps.
-const groupes = ['haut', 'fiches', 'rubriques', 'versions', 'langue', 'barre', 'couleur', 'erreurs'].includes(process.argv[2]) ? [[process.argv[2] + '.mjs', ...process.argv.slice(3)]] : process.argv.length > 2
+const groupes = ['haut', 'fiches', 'rubriques', 'versions', 'langue', 'barre', 'couleur', 'avertir', 'ferme', 'erreurs'].includes(process.argv[2]) ? [[process.argv[2] + '.mjs', ...process.argv.slice(3)]] : process.argv.length > 2
   ? [['vues.mjs', ...process.argv.slice(2)]]
-  : [['haut.mjs'], ['versions.mjs'], ['langue.mjs'], ['barre.mjs'], ['couleur.mjs'], ['rubriques.mjs', 'vides'], ['rubriques.mjs', 'listes'], ['rubriques.mjs', 'retours'], ['fiches.mjs'], ['vues.mjs', 'accueil', 'historique', 'lecteur'], ['vues.mjs', 'direct', 'films', 'series', 'favoris', 'recherche', 'film'],
+  : [['avertir.mjs'], ['ferme.mjs'], ['haut.mjs'], ['versions.mjs'], ['langue.mjs'], ['barre.mjs'], ['couleur.mjs'], ['rubriques.mjs', 'vides'], ['rubriques.mjs', 'listes'], ['rubriques.mjs', 'retours'], ['fiches.mjs'], ['vues.mjs', 'accueil', 'historique', 'lecteur'], ['vues.mjs', 'direct', 'films', 'series', 'favoris', 'recherche', 'film'],
      ['vues.mjs', 'reglages'], ['vues.mjs', 'menus', 'favoris2']];
 const joue = groupes => Promise.all(groupes.map(async ([essai, ...vues], n) => {
   await new Promise(r => setTimeout(r, n * 1500));
   return new Promise(fin => {
   let texte = '';
-  const c = spawn('node', [ici + essai, ...vues], {env: {...env, CDP: String(9360 + n)}});
+  const c = spawn('node', [ici + essai, ...vues], {env: {...env, CDP: String(9360 + n), ...(essai === 'avertir.mjs' ? {FOURNISSEUR: '4802'} : {})}});
   for (const s of [c.stdout, c.stderr]) s.on('data', d => (texte += d));
   c.on('close', code => { console.log(`\n=== ${essai} ${vues.join(' ')}\n${texte}`); fin(code); });
   });

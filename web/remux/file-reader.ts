@@ -7,6 +7,26 @@ const KEEP = 20 * 1024 * 1024;
 /** Closer than this it is quicker to read on than to open a connection. */
 const NEAR = 6 * 1024 * 1024;
 const RETRIES = 5;
+/** Asked for at once through the app: small enough for a TV's memory. */
+const BLOCK = 3 * 1024 * 1024;
+/** After a jump a little is often enough, such as the index of the film. */
+const FIRST_BLOCK = 256 * 1024;
+/** The start of the file is needed again once its index was read. */
+const HEAD = 4 * 1024 * 1024;
+/**
+ * Servers the page may not read, as they do not allow other origins. The app
+ * reads them instead, in blocks. True once known, false when the page can.
+ */
+const refused = new Map<string, boolean>();
+const originOf = (url: string) => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return url;
+  }
+};
+const hasShell = () =>
+  typeof window !== 'undefined' && 'ReactNativeWebView' in window;
 
 /** The film did not arrive: its server or the network is at fault, not its format. */
 export class SourceError extends Error {}
@@ -19,7 +39,9 @@ export class FileReader {
   private from = 0;
   private to = 0;
   private size = 0;
-  private stream?: ReadableStreamDefaultReader<Uint8Array>;
+  /** The beginning of the file, kept while the reader is elsewhere. */
+  private head: Uint8Array[] = [];
+  private stream?: Pick<ReadableStreamDefaultReader<Uint8Array>, 'read'>;
   private request?: AbortController;
   private turn: Promise<unknown> = Promise.resolve();
   private closed = false;
@@ -27,33 +49,121 @@ export class FileReader {
   watch?: (offset: number, data: Uint8Array) => void;
   /** Connections opened so far, for the log. */
   opened = 0;
+  /** Bytes received so far, for the log. */
+  received = 0;
+  /** Milliseconds spent on the blocks asked through the app. */
+  private asking = 0;
+  private asked = 0;
 
   constructor(
     private url: string,
     private ask: typeof fetch = (input, init) => fetch(input, init),
+    private shell = hasShell,
   ) {}
 
   async getSize() {
     await this.enter(() => (this.size ? undefined : this.open(0)));
     return this.size;
   }
+  /** How fast the app itself brings the film, when the page cannot read it. */
+  get relayed() {
+    return this.asking
+      ? `, by the app at ${((this.asked * 8) / this.asking / 1000).toFixed(
+          1,
+        )} Mb/s`
+      : '';
+  }
   read(start: number, end: number) {
     return this.enter(() => this.take(start, end));
   }
   dispose() {
     this.closed = true;
-    this.request?.abort();
+    this.halt();
     this.chunks = [];
+    this.head = [];
   }
 
+  private halt() {
+    this.request?.abort();
+    if (refused.get(originOf(this.url)) && this.stream) {
+      // The app may be reading ahead: one connection at a time.
+      void this.ask(this.url, {headers: {'x-vega-block': 'stop'}}).catch(
+        () => undefined,
+      );
+    }
+  }
   /** One read at a time: they all move the same window. */
   private enter<T>(task: () => T | Promise<T>): Promise<T> {
     const next = this.turn.then(task, task);
     this.turn = next.catch(() => undefined);
     return next;
   }
-  private async open(at: number) {
-    this.request?.abort();
+  /** One block of the file, read by the app. */
+  private async block(
+    at: number,
+    length: number,
+    ahead: number,
+    signal: AbortSignal,
+  ) {
+    const begun = performance.now();
+    const reply = await this.ask(this.url, {
+      headers: {
+        Range: `bytes=${at}-${at + length - 1}`,
+        'x-vega-block': String(ahead),
+      },
+      signal,
+    });
+    const range = reply.headers.get('content-range') ?? '';
+    if (reply.status !== 206) {
+      throw new Error(`The server answered ${reply.status}`);
+    }
+    this.size = Number(/\/(\d+)$/.exec(range)?.[1]) || this.size;
+    if (!this.size) {
+      throw new Error('The server does not tell the size of the film');
+    }
+    const data = new Uint8Array(await reply.arrayBuffer());
+    this.asking += performance.now() - begun;
+    this.asked += data.length;
+    return data;
+  }
+  /** Blocks one after the other, larger and larger while the film is read on. */
+  private async blocks(at: number, need: number, signal: AbortSignal) {
+    let length = Math.min(BLOCK, Math.max(FIRST_BLOCK, need));
+    const ask = () => {
+      const following = Math.min(BLOCK, length * 2);
+      // The app goes straight on with the next block, on the same connection.
+      const block = this.block(at, length, reads > 0 ? following : 0, signal);
+      length = following;
+      return block;
+    };
+    let reads = 0;
+    let next: Promise<Uint8Array> | undefined = Promise.resolve(await ask());
+    return {
+      read: async () => {
+        if (!next && at < this.size) {
+          next = ask();
+        }
+        const value = await next;
+        next = undefined;
+        if (!value?.length) {
+          return {done: true as const, value: undefined};
+        }
+        at += value.length;
+        // Ahead of its use, once it is clear that the film is read on.
+        if (++reads > 1 && at < this.size) {
+          next = ask();
+          next.catch(() => undefined);
+        }
+        return {done: false as const, value};
+      },
+    };
+  }
+  private async open(at: number, need = 0) {
+    const origin = originOf(this.url);
+    this.halt();
+    if (this.from === 0 && this.to > 0 && this.to <= HEAD) {
+      this.head = this.chunks;
+    }
     this.chunks = [];
     this.from = this.to = at;
     for (let attempt = 0; ; attempt++) {
@@ -63,6 +173,10 @@ export class FileReader {
       const request = (this.request = new AbortController());
       try {
         this.opened++;
+        if (refused.get(origin) && this.shell()) {
+          this.stream = await this.blocks(at, need, request.signal);
+          return;
+        }
         const reply = await this.ask(this.url, {
           // The mark asks the page's network bridge for a plain, direct read.
           headers: {Range: `bytes=${at}-`, 'x-vega-stream': '1'},
@@ -77,13 +191,28 @@ export class FileReader {
           if (!this.size || !reply.body) {
             throw new Error('The server does not tell the size of the film');
           }
+          refused.set(origin, false);
           this.stream = reply.body.getReader();
           return;
         }
         request.abort();
         throw new Error(`The server answered ${reply.status}`);
       } catch (error) {
+        // The page never read this server: ask through the app, at once.
+        if (
+          !this.closed &&
+          error instanceof TypeError &&
+          !refused.has(origin) &&
+          this.shell()
+        ) {
+          refused.set(origin, true);
+          continue;
+        }
         if (this.closed || attempt >= RETRIES) {
+          // Perhaps the network was down: the page has its chance next time.
+          if (refused.get(origin) && !this.size) {
+            refused.delete(origin);
+          }
           throw new SourceError(
             error instanceof Error ? error.message : String(error),
           );
@@ -96,6 +225,7 @@ export class FileReader {
     try {
       const {done, value} = await this.stream!.read();
       if (!done) {
+        this.received += value.length;
         this.watch?.(this.to, value);
         this.chunks.push(value);
         this.to += value.length;
@@ -114,9 +244,28 @@ export class FileReader {
     }
     return false;
   }
+  /** Goes on after data that is already here. */
+  private async resume(
+    chunks: Uint8Array[],
+    from: number,
+    to: number,
+    need: number,
+  ) {
+    if (to < this.size || !this.size) {
+      await this.open(to, need);
+    }
+    this.chunks = [...chunks];
+    this.from = from;
+    this.to = to;
+  }
   private async take(start: number, end: number): Promise<Uint8Array> {
     if (!this.stream || start < this.from || start > this.to + NEAR) {
-      await this.open(start);
+      const known = this.head.reduce((sum, chunk) => sum + chunk.length, 0);
+      if (start < known) {
+        await this.resume(this.head, 0, known, end - known);
+      } else {
+        await this.open(start, end - start);
+      }
     }
     let idle = 0;
     while (this.to < end) {
@@ -126,10 +275,7 @@ export class FileReader {
         throw new SourceError('The film stopped arriving');
       } else {
         // Cut short, as servers do with a paused film: go on from there.
-        const {chunks, from, to} = this;
-        await this.open(to);
-        this.chunks = chunks;
-        this.from = from;
+        await this.resume(this.chunks, this.from, this.to, end - this.to);
       }
     }
     const data = new Uint8Array(end - start);

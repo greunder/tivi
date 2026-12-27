@@ -28,7 +28,7 @@ rm -rf "$root/assets"
 mkdir -p "$root/assets"
 cp -R "$src/dist/apps/tv/." "$root/assets/"
 (cd "$root/web/remux" && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npm run -s build)
-cp "$root/web/remux/remux.js" "$root/assets/remux.js"
+cp "$root"/web/remux/{remux,sound-dts,sound-truehd}.js "$root/assets/"
 mkdir -p "$root/assets/image"
 cp "$root/web/icon.png" "$root/assets/image/icon.png"
 rm -f "$root/assets/appinfo.json"

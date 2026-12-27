@@ -1,6 +1,6 @@
 import {spawn} from 'node:child_process'; import {mkdtempSync, writeFileSync} from 'node:fs'; import {tmpdir} from 'node:os';
 export const wait = ms => new Promise(r => setTimeout(r, ms));
-export async function pilote(port, url, view = [1920, 1080]) {
+export async function pilote(port, url, view = [1920, 1080], avant = undefined) {
   const c = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(tmpdir()+'/essai-')}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output', '--no-first-run', '--lang=fr', `--window-size=${view}`, 'about:blank'], {stdio: 'ignore'}); process.on('exit', () => c.kill());
   let t; for (let i = 0; i < 60 && !t; i++) { await wait(200); try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); } catch {} }
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
@@ -8,6 +8,7 @@ export async function pilote(port, url, view = [1920, 1080]) {
   const send = (method, params = {}) => new Promise(r => { w.set(++n, r); ws.send(JSON.stringify({id: n, method, params})); });
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', {width: view[0], height: view[1], deviceScaleFactor: 1, mobile: false});
+  await avant?.({send, oreilles});
   await send('Page.navigate', {url});
   const js = async e => { const {result} = await send('Runtime.evaluate', {expression: e, awaitPromise: true, returnByValue: true}); if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description); return result.result.value; };
   const codes = {Left: ['ArrowLeft', 37], Up: ['ArrowUp', 38], Right: ['ArrowRight', 39], Down: ['ArrowDown', 40], OK: ['Enter', 13], Back: ['Escape', 27], Play: ['MediaPlayPause', 179]};

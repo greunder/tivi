@@ -15,11 +15,16 @@ interface FetchMessage {
   headers: Record<string, string>;
   body?: string;
   binary: boolean;
+  /** Only a part is wanted: a server that sends the whole file is refused. */
+  part?: boolean;
+  /** Bytes to fetch right after this part, before the page asks for them. */
+  ahead?: number;
 }
 
 type Message =
   | FetchMessage
   | {type: 'cancel'; id: number}
+  | {type: 'halt'}
   | {type: 'exit'}
   | ({type: 'play'} & PlayRequest)
   | ({type: 'player'} & PlayerCommand);
@@ -39,6 +44,19 @@ const literal = (value: unknown) =>
     .replace(/\u2028/g, '\\u2028')
     .replace(/\u2029/g, '\\u2029');
 
+/**
+ * The bytes received, in base64. React Native already holds them that way:
+ * converting them twice took a Fire TV seconds for each block of a film.
+ */
+export function base64Of(request: XMLHttpRequest): string {
+  const {_response: held} = request as unknown as {_response?: unknown};
+  return typeof held === 'string' &&
+    held &&
+    /^[\w+/]+={0,2}$/.test(held.slice(-8))
+    ? held
+    : fromByteArray(new Uint8Array(request.response as ArrayBuffer));
+}
+
 export function parseHeaders(raw: string | null): Record<string, string> {
   const headers: Record<string, string> = {};
   for (const line of (raw ?? '').split(/\r?\n/)) {
@@ -55,8 +73,21 @@ export function parseHeaders(raw: string | null): Record<string, string> {
   return headers;
 }
 
+interface Job {
+  request: XMLHttpRequest;
+  /** What is asked: the same part of the same film is not asked twice. */
+  key: string;
+  done?: boolean;
+  failure?: string;
+  ended(): void;
+}
+const keyOf = ({url, headers}: FetchMessage) =>
+  `${headers.range ?? headers.Range} ${url}`;
+
 export function createRelay(run: (script: string) => void, shell: Shell) {
-  const open = new Map<number, XMLHttpRequest>();
+  const open = new Map<number, Job>();
+  /** The block after the last one, on its way before the page asks for it. */
+  let early: Job | undefined;
   const reply = (id: number, kind: string, value: unknown, index = 0) =>
     run(
       `window.__vegaReply&&window.__vegaReply(${id},"${kind}",${literal(
@@ -64,30 +95,97 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
       )},${index});true;`,
     );
 
+  const begin = (message: FetchMessage): Job => {
+    const {url, method, headers, body, binary, part} = message;
+    const request = new XMLHttpRequest();
+    const job: Job = {request, key: keyOf(message), ended: () => {}};
+    const end = (failure?: string) => {
+      if (job.done) {
+        return;
+      }
+      job.done = true;
+      job.failure = failure;
+      job.ended();
+    };
+    request.onerror = () => end('network');
+    request.ontimeout = () => end('timeout');
+    if (part) {
+      request.onreadystatechange = () => {
+        if (request.readyState === 2 && request.status === 200) {
+          end('no parts');
+          request.abort();
+        }
+      };
+    }
+    request.onload = () => end();
+    try {
+      request.open(method, url);
+      request.timeout = TIMEOUT_MS;
+      request.responseType = binary ? 'arraybuffer' : 'text';
+      Object.keys(headers).forEach((name) =>
+        request.setRequestHeader(name, headers[name]),
+      );
+      request.send(body);
+    } catch {
+      end('not sent');
+    }
+    return job;
+  };
+  const stop = (job?: Job) => {
+    if (job && !job.done) {
+      job.done = true;
+      job.request.abort();
+    }
+  };
+  /** Goes straight on in the film, where the last block ended. */
+  const goOn = (message: FetchMessage, request: XMLHttpRequest) => {
+    const range = /(\d+)-(\d+)\/(\d+)/.exec(
+      parseHeaders(request.getAllResponseHeaders())['content-range'] ?? '',
+    );
+    const at = Number(range?.[2]) + 1;
+    if (message.ahead && request.status === 206 && at < Number(range?.[3])) {
+      const headers: Record<string, string> = {};
+      Object.keys(message.headers).forEach((name) => {
+        headers[name.toLowerCase()] = message.headers[name];
+      });
+      headers.range = `bytes=${at}-${at + message.ahead - 1}`;
+      early = begin({...message, headers});
+    }
+  };
+
   const send = (message: FetchMessage) => {
-    const {id, url, method, headers, body, binary} = message;
+    const {id, url, binary, part} = message;
     if (!/^https?:\/\//i.test(url)) {
       reply(id, 'error', null);
       return;
     }
     // The page stops waiting for this way when even this does not arrive.
     reply(id, 'ack', null);
-    const request = new XMLHttpRequest();
-    open.set(id, request);
-    const fail = (reason: string) => {
-      if (open.delete(id)) {
-        reply(id, 'error', reason);
+    let job: Job | undefined;
+    if (part) {
+      if (early?.key === keyOf(message) && !early.failure) {
+        job = early;
+      } else {
+        // One connection at a time for a film.
+        stop(early);
       }
-    };
-    request.onerror = () => fail('network');
-    request.ontimeout = () => fail('timeout');
-    request.onload = () => {
+      early = undefined;
+    }
+    const mine = job ?? begin(message);
+    open.set(id, mine);
+    mine.ended = () => {
       if (!open.delete(id)) {
         return;
       }
-      const data: string = binary
-        ? fromByteArray(new Uint8Array(request.response as ArrayBuffer))
-        : request.responseText;
+      const {request, failure} = mine;
+      if (failure) {
+        reply(id, 'error', failure);
+        return;
+      }
+      if (part) {
+        goOn(message, request);
+      }
+      const data: string = binary ? base64Of(request) : request.responseText;
       // Base64 length is a multiple of four, and so is CHUNK.
       const chunks = Math.ceil(data.length / CHUNK);
       reply(id, 'head', {
@@ -102,16 +200,8 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
         reply(id, 'data', data.slice(i * CHUNK, (i + 1) * CHUNK), i);
       }
     };
-    try {
-      request.open(method, url);
-      request.timeout = TIMEOUT_MS;
-      request.responseType = binary ? 'arraybuffer' : 'text';
-      Object.keys(headers).forEach((name) =>
-        request.setRequestHeader(name, headers[name]),
-      );
-      request.send(body);
-    } catch {
-      fail('not sent');
+    if (mine.done) {
+      mine.ended();
     }
   };
 
@@ -126,9 +216,12 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
       if (message.type === 'fetch') {
         send(message);
       } else if (message.type === 'cancel') {
-        const request = open.get(message.id);
+        const job = open.get(message.id);
         open.delete(message.id);
-        request?.abort();
+        stop(job);
+      } else if (message.type === 'halt') {
+        stop(early);
+        early = undefined;
       } else if (message.type === 'exit') {
         shell.exit();
       } else if (message.type === 'play') {
@@ -154,9 +247,10 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
       );
     },
     close() {
-      const requests = [...open.values()];
+      const jobs = [...open.values(), early];
       open.clear();
-      requests.forEach((request) => request.abort());
+      early = undefined;
+      jobs.forEach(stop);
     },
   };
 }
