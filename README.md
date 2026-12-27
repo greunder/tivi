@@ -139,7 +139,8 @@ Les fichiers de `build/publication/` vont dans une version GitHub : `install.sh`
 
 - Sur l'accueil de la Fire TV, tivi n'a pas de grande image quand on la survole : Amazon ne la prend que dans les fiches
   de sa boutique. `docs/images/banniere-1920x1080.png` est prête à ce format.
-- Le son Dolby est converti en stéréo. Le DTS et le TrueHD ne sont pas décodés.
+- Le son Dolby est converti en stéréo. Le DTS et le TrueHD ne sont pas décodés :
+  un autre son du fichier est lu s'il existe, sinon l'image seule, et tivi le dit.
 - Les AVI en MPEG-4 (DivX, Xvid) ne sont pas lus : la Fire TV n'a pas le décodeur.
 - Les portails Stalker ont besoin d'un serveur IPTVnator sur le réseau local.
 - Les images 4K gardent leur format : la Fire TV ne sait ni les zoomer ni les étirer sans saccades.

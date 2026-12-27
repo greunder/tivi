@@ -4,8 +4,10 @@ import * as kepler from '@amazon-devices/react-native-kepler';
 import {App} from '../src/App';
 
 // The mock in test/__mocks__ also exports its spies.
-const {exitApp, hideSplash, pressBack} = kepler as unknown as Record<string, jest.Mock>;
-
+const {exitApp, hideSplash, pressBack} = kepler as unknown as Record<
+  string,
+  jest.Mock
+>;
 
 test('shows the packaged page with the settings the player needs', () => {
   render(<App />);

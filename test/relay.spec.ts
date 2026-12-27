@@ -43,7 +43,7 @@ function relay() {
   };
   // Runs the injected script the way the page does.
   // eslint-disable-next-line no-new-func
-  return createRelay(script => new Function('window', script)(page), {
+  return createRelay((script) => new Function('window', script)(page), {
     exit,
     play: jest.fn(),
     command: jest.fn(),
@@ -77,7 +77,7 @@ test('returns a long text in ordered chunks', () => {
   expect(head[1]).toBe('head');
   expect(head[2]).toMatchObject({status: 200, chunks: parts.length});
   expect(parts.length).toBeGreaterThan(1);
-  expect(parts.map(part => part[2]).join('')).toBe(text);
+  expect(parts.map((part) => part[2]).join('')).toBe(text);
   expect(FakeRequest.last.sent).toEqual({accept: '*/*'});
 });
 

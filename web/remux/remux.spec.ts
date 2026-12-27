@@ -47,9 +47,9 @@ test('a long group of pictures is written in pieces of about a second', () => {
   fragments.push(...writer.end());
   expect(early).toBeGreaterThan(0);
   const parts = fragments.map(read);
-  const samples = parts.flatMap(part => part.samples);
+  const samples = parts.flatMap((part) => part.samples);
   expect(samples).toHaveLength(order.length);
-  expect(samples.map(({shown}) => shown)).toEqual(order.map(n => n * 40));
+  expect(samples.map(({shown}) => shown)).toEqual(order.map((n) => n * 40));
   expect(samples.filter(({key}) => key)).toHaveLength(1);
   parts.slice(1).forEach((part, i) => {
     expect(part.samples[0].decode).toBe(parts[i].end);

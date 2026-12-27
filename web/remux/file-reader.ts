@@ -8,7 +8,11 @@ const KEEP = 20 * 1024 * 1024;
 const NEAR = 6 * 1024 * 1024;
 const RETRIES = 5;
 
-const sleep = (ms: number) => new Promise<void>(done => setTimeout(() => done(), ms));
+/** The film did not arrive: its server or the network is at fault, not its format. */
+export class SourceError extends Error {}
+
+const sleep = (ms: number) =>
+  new Promise<void>((done) => setTimeout(() => done(), ms));
 
 export class FileReader {
   private chunks: Uint8Array[] = [];
@@ -80,7 +84,9 @@ export class FileReader {
         throw new Error(`The server answered ${reply.status}`);
       } catch (error) {
         if (this.closed || attempt >= RETRIES) {
-          throw error;
+          throw new SourceError(
+            error instanceof Error ? error.message : String(error),
+          );
         }
         await sleep(400 * 2 ** attempt);
       }
@@ -117,7 +123,7 @@ export class FileReader {
       if (await this.pull()) {
         idle = 0;
       } else if (++idle > RETRIES) {
-        throw new Error('The film stopped arriving');
+        throw new SourceError('The film stopped arriving');
       } else {
         // Cut short, as servers do with a paused film: go on from there.
         const {chunks, from, to} = this;

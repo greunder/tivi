@@ -39,7 +39,6 @@ test('opens a file over the page and follows its commands', async () => {
   await play(1);
   expect(last().src).toBe('http://tv.example/1.mkv');
   expect(last().paused).toBe(false);
-  expect(screen.getByText('Film 1')).toBeTruthy();
 
   last().duration = 100;
   await post({type: 'player', action: 'seek', id: 1, value: 40});
@@ -50,45 +49,116 @@ test('opens a file over the page and follows its commands', async () => {
   expect(last().paused).toBe(false);
 });
 
-test('answers the remote once per press', async () => {
-  render(<App />);
-  await play(1);
-  last().duration = 100;
-  await key(1, 228);
-  // The same press, also delivered by React Native, must not count twice.
-  await key(1, 228);
-  expect(last().currentTime).toBe(10);
-  now += 500;
-  await key(1, 37);
-  expect(last().currentTime).toBe(0);
-  fireEvent.press(screen.getByTestId('player-surface'));
-  expect(last().paused).toBe(true);
-});
+/** Two small steps of the clock: only then does the film really play. */
+const start = (duration = 100) =>
+  act(async () => {
+    last().duration = duration;
+    last().emit('loadedmetadata');
+    last().emit('playing');
+    for (const time of [0.2, 0.4]) {
+      last().currentTime = time;
+      last().emit('timeupdate');
+    }
+  });
+const controls = () => screen.queryByTestId('player-controls');
+const wait = (ms: number) =>
+  act(async () => {
+    now += ms;
+    jest.advanceTimersByTime(ms);
+  });
 
-test('OK shows hidden controls without pausing, then presses the button', async () => {
-  jest.useFakeTimers({doNotFake: ['Date']});
-  try {
+describe('controls', () => {
+  beforeEach(() => jest.useFakeTimers({doNotFake: ['Date']}));
+  afterEach(() => jest.useRealTimers());
+
+  test('while it opens there is only the waiting sign, whatever is pressed', async () => {
     render(<App />);
     await play(1);
-    act(() => last().emit('playing'));
-    await act(async () => jest.advanceTimersByTime(4100));
-    expect(screen.queryByTestId('player-button')).toBeNull();
+    for (const code of [13, 37, 38, 39, 40, 179]) {
+      now += 1000;
+      await key(1, code);
+      expect(controls()).toBeNull();
+      expect(screen.queryByText('Film 1')).toBeNull();
+      expect(screen.getByTestId('player-waiting')).toBeTruthy();
+    }
+    expect(last().paused).toBe(false);
+    // Said to play, though nothing moves: as in the photo of a black screen.
+    await act(async () => last().emit('playing'));
+    expect(screen.getByTestId('player-waiting')).toBeTruthy();
+    await start();
+    expect(screen.queryByTestId('player-waiting')).toBeNull();
+    expect(controls()).toBeNull();
+  });
+
+  test('the first key only shows the bar, OK then pauses', async () => {
+    render(<App />);
+    await play(1);
+    await start();
     await key(1, 13);
     // The same press, delivered twice.
     now += 200;
     fireEvent.press(screen.getByTestId('player-surface'));
     expect(last().paused).toBe(false);
-    expect(screen.getByTestId('player-button')).toBeTruthy();
+    expect(controls()).toBeTruthy();
+    expect(screen.getByText('Film 1')).toBeTruthy();
     now += 1000;
     await key(1, 13);
     expect(last().paused).toBe(true);
+    await wait(9000);
+    expect(screen.getByTestId('state-paused')).toBeTruthy();
     // The remote's own key works whatever the screen shows.
-    now += 1000;
     await key(1, 179);
     expect(last().paused).toBe(false);
-  } finally {
-    jest.useRealTimers();
-  }
+    await wait(5100);
+    expect(controls()).toBeNull();
+  });
+
+  test('the arrows choose a place, by the step of the settings, then the film goes there', async () => {
+    render(<App />);
+    await post({
+      type: 'play',
+      id: 1,
+      url: 'http://tv.example/1.avi',
+      title: 'Film 1',
+      live: false,
+      seekStep: 30,
+      accent: '#ff0000',
+    });
+    await start(1000);
+    await key(1, 39);
+    expect(last().currentTime).toBe(0.4);
+    await wait(1000);
+    await key(1, 39);
+    // The same press, also delivered by React Native, must not count twice.
+    await key(1, 39);
+    await wait(300);
+    await key(1, 39);
+    expect(last().currentTime).toBe(0.4);
+    expect(screen.getByText('1:00 / 16:40')).toBeTruthy();
+    await wait(700);
+    expect(last().currentTime).toBeCloseTo(60.4);
+  });
+
+  test('Down leads to what is under the bar, Up back to it', async () => {
+    render(<App />);
+    await play(1);
+    await start();
+    await key(1, 40);
+    now += 1000;
+    await key(1, 40);
+    expect(screen.getByTestId('player-restart').props['aria-selected']).toBe(
+      true,
+    );
+    now += 1000;
+    await key(1, 13);
+    expect(last().currentTime).toBe(0);
+    expect(last().paused).toBe(false);
+    now += 1000;
+    await key(1, 38);
+    now += 1000;
+    await key(1, 13);
+    expect(last().paused).toBe(true);
+  });
 });
 
 test('Back leaves the player and releases it', async () => {

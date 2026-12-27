@@ -24,7 +24,7 @@ import {
   type InputVideoTrack,
 } from 'mediabunny';
 import {registerAc3Decoder} from '@mediabunny/ac3';
-import {FileReader} from './file-reader';
+import {FileReader, SourceError} from './file-reader';
 import {PictureWriter, timescaleOf} from './picture-writer';
 import {
   chooseSubtitle,
@@ -56,7 +56,16 @@ export interface RemuxOptions {
   subtitles?: string | null;
   /** Seconds; reading begins there instead of at the start. */
   start: number;
-  onTracks(tracks: AudioChoice[], active: number): void;
+  /**
+   * `unread` are the tracks no decoder here can play; `wanted` is one of them
+   * when it would have been chosen, had it been readable.
+   */
+  onTracks(
+    tracks: AudioChoice[],
+    active: number,
+    unread: AudioChoice[],
+    wanted?: AudioChoice,
+  ): void;
   onPictures(tracks: VideoChoice[], active: number): void;
   /** `unreadable` counts tracks made of pictures, which are not shown. */
   onSubtitles?(
@@ -65,7 +74,7 @@ export interface RemuxOptions {
     unreadable: number,
   ): void;
   onLog(text: string): void;
-  onFail(reason: string): void;
+  onFail(reason: string, cause: 'format' | 'source'): void;
 }
 export interface RemuxHandle {
   source: string;
@@ -88,17 +97,15 @@ const APART = 1;
 /** Codecs an MP4 may carry and the web view plays: copied without a change. */
 const COPIED = new Set(['aac', 'mp3', 'opus', 'flac']);
 
-const sleep = (ms: number) => new Promise<void>(done => setTimeout(() => done(), ms));
+const sleep = (ms: number) =>
+  new Promise<void>((done) => setTimeout(() => done(), ms));
 
 /** Appends and removes one at a time, as a SourceBuffer demands. */
 class Lane {
   /** Key frames received since the last beginning; only for the picture. */
   private keys: number[] = [];
   private work: Promise<unknown> = Promise.resolve();
-  constructor(
-    readonly buffer: SourceBuffer,
-    private video: HTMLVideoElement,
-  ) {}
+  constructor(readonly buffer: SourceBuffer, private video: HTMLVideoElement) {}
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
     const next = this.work.then(task, task);
@@ -146,7 +153,7 @@ class Lane {
         end = Math.max(end, key);
       }
     }
-    this.keys = this.keys.filter(key => key >= end);
+    this.keys = this.keys.filter((key) => key >= end);
     return end - 0.001;
   }
   append(data: Uint8Array<ArrayBuffer>, live: () => boolean) {
@@ -211,18 +218,18 @@ export function chooseAudio<
   },
 >(tracks: T[], languages: string[]): T | undefined {
   const main = tracks.filter(
-    track =>
+    (track) =>
       !track.disposition.commentary &&
       !/comment|audio.?desc|\bAD\b/i.test(track.name ?? ''),
   );
   const pool = main.length ? main : tracks;
   for (const language of languages) {
-    const match = pool.find(track => track.languageCode === language);
+    const match = pool.find((track) => track.languageCode === language);
     if (match) {
       return match;
     }
   }
-  return pool.find(track => track.disposition.default) ?? pool[0];
+  return pool.find((track) => track.disposition.default) ?? pool[0];
 }
 
 function open(
@@ -252,6 +259,9 @@ function open(
   let videoTrack: InputVideoTrack | undefined;
   let audioTrack: InputAudioTrack | undefined;
   let playable: InputAudioTrack[] = [];
+  let unread: InputAudioTrack[] = [];
+  /** The best sound of the film, when nothing here can decode it. */
+  let wanted: InputAudioTrack | undefined;
   let pictures: {track: InputVideoTrack; type: string}[] = [];
   let videoRun = 0;
   let audioRun = 0;
@@ -267,7 +277,7 @@ function open(
     }
     const reason = error instanceof Error ? error.message : String(error);
     destroy();
-    options.onFail(reason);
+    options.onFail(reason, error instanceof SourceError ? 'source' : 'format');
   };
   const finish = () => {
     if (videoDone && audioDone && media.readyState === 'open') {
@@ -305,7 +315,7 @@ function open(
       }),
       target: new StreamTarget(
         new WritableStream({
-          write: chunk =>
+          write: (chunk) =>
             live()
               ? lane.append(chunk.data as Uint8Array<ArrayBuffer>, live)
               : undefined,
@@ -314,7 +324,10 @@ function open(
     });
 
   /** The start of an MP4 for this picture track: codec, size, time scale. */
-  const pictureHeader = async (track: InputVideoTrack, first: EncodedPacket) => {
+  const pictureHeader = async (
+    track: InputVideoTrack,
+    first: EncodedPacket,
+  ) => {
     const parts: Uint8Array[] = [];
     const keep = (data: Uint8Array) => void parts.push(data.slice());
     const output = new Output({
@@ -473,7 +486,7 @@ function open(
       return;
     }
     if (both) {
-      runVideo(from).catch(error => {
+      runVideo(from).catch((error) => {
         fail(error);
       });
     }
@@ -531,36 +544,44 @@ function open(
         (COPIED.has(track.codec) || (await track.canDecode()))
       ) {
         playable.push(track);
+      } else {
+        unread.push(track);
       }
     }
     options.onLog(
       `Film: ${picture.codec}, sound ${
         sounds
-          .map(t => `${t.languageCode} ${describe(t).codec}`)
+          .map((t) => `${t.languageCode} ${describe(t).codec}`)
           .join(', ') || 'none'
       }`,
     );
-    if (sounds.length && !playable.length) {
-      throw new Error('No sound track can be decoded');
-    }
     const duration =
-      (await input.getDurationFromMetadata()) ?? (await input.computeDuration());
+      (await input.getDurationFromMetadata()) ??
+      (await input.computeDuration());
     if (closed) {
       return;
     }
     videoTrack = shown.track;
-    audioTrack = chooseAudio(playable, options.languages);
+    const best = chooseAudio(sounds, options.languages);
+    // The same language in another format first; without any, the picture alone.
+    audioTrack = chooseAudio(playable, [
+      ...(best?.languageCode && best.languageCode !== 'und'
+        ? [best.languageCode]
+        : []),
+      ...options.languages,
+    ]);
+    wanted = best && unread.includes(best) ? best : undefined;
     media.duration = duration;
     videoLane = new Lane(media.addSourceBuffer(shown.type), video);
     if (audioTrack) {
       audioLane = new Lane(media.addSourceBuffer(await audioType()), video);
     }
-    options.onTracks(playable.map(describe), audioTrack?.id ?? -1);
+    showSounds();
     showPictures();
     const written = scanner.choices.filter(SubtitleScanner.readable);
     options.onLog(
       `Subtitles: ${
-        scanner.choices.map(t => `${t.language} ${t.codec}`).join(', ') ||
+        scanner.choices.map((t) => `${t.language} ${t.codec}`).join(', ') ||
         'none'
       }`,
     );
@@ -582,6 +603,13 @@ function open(
     runVideo(start).catch(fail);
     runAudio(start).catch(fail);
   };
+  const showSounds = () =>
+    options.onTracks(
+      playable.map(describe),
+      audioTrack?.id ?? -1,
+      unread.map(describe),
+      wanted && describe(wanted),
+    );
   const showPictures = () =>
     options.onPictures(
       pictures.map(({track}) => ({
@@ -606,6 +634,7 @@ function open(
     clearTimeout(seekTimer);
     video.removeEventListener('seeking', seeking);
     playable = [];
+    unread = [];
     input.dispose();
     URL.revokeObjectURL(source);
   }
@@ -618,12 +647,12 @@ function open(
   return {
     source,
     setAudio(id) {
-      const next = playable.find(track => track.id === id);
+      const next = playable.find((track) => track.id === id);
       if (!next || next === audioTrack || !audioLane || closed) {
         return;
       }
       audioTrack = next;
-      options.onTracks(playable.map(describe), id);
+      showSounds();
       const lane = audioLane;
       const change = async () => {
         audioRun++;

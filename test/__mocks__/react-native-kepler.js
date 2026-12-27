@@ -15,7 +15,7 @@ module.exports = {
   hideSplash,
   /** Like the system: the app closes unless a listener takes the press. */
   pressBack: () => {
-    if (!backListeners.some(listener => listener() === true)) {
+    if (!backListeners.some((listener) => listener() === true)) {
       exitApp();
     }
   },

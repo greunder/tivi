@@ -36,6 +36,8 @@ export const useVideoPlayer = (
 ) => {
   const [player, setPlayer] = useState<VideoPlayer | null>(null);
   const [status, setStatus] = useState<PlayerStatus>('loading');
+  /** The film was seen to advance: 'playing' alone also comes when it does not. */
+  const [started, setStarted] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(NaN);
   const ready = useRef<VideoPlayer | null>(null);
@@ -100,6 +102,7 @@ export const useVideoPlayer = (
       const step = video.currentTime - lastTime;
       lastTime = video.currentTime;
       if (step > 0 && step < 2) {
+        setStarted(true);
         unwatch();
       }
       setCurrentTime(video.currentTime);
@@ -182,14 +185,6 @@ export const useVideoPlayer = (
     video.currentTime = target;
     setCurrentTime(target);
   }, []);
-  const seekBy = useCallback(
-    (seconds: number) => {
-      if (ready.current) {
-        seekTo(ready.current.currentTime + seconds);
-      }
-    },
-    [seekTo],
-  );
   const position = useCallback(
     () => ({
       time: finite(ready.current?.currentTime ?? 0) ?? 0,
@@ -201,13 +196,13 @@ export const useVideoPlayer = (
   return {
     player,
     status,
+    started,
     currentTime,
     duration,
     play,
     pause,
     toggle,
     seekTo,
-    seekBy,
     position,
   };
 };

@@ -1,5 +1,6 @@
 import {fromByteArray} from 'base64-js';
 import type {PlayerCommand, PlayRequest} from './player/PlayerOverlay';
+import {seekSteps} from './player/seek';
 import type {Report} from './player/useVideoPlayer';
 
 /**
@@ -105,7 +106,7 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
       request.open(method, url);
       request.timeout = TIMEOUT_MS;
       request.responseType = binary ? 'arraybuffer' : 'text';
-      Object.keys(headers).forEach(name =>
+      Object.keys(headers).forEach((name) =>
         request.setRequestHeader(name, headers[name]),
       );
       request.send(body);
@@ -134,7 +135,11 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
         const {id, url, title, live} = message;
         const language = message.language === 'en' ? 'en' : 'fr';
         if (/^https?:\/\//i.test(url)) {
-          shell.play({id, url, title, live, language});
+          const seekStep = seekSteps.find((step) => step === message.seekStep);
+          const accent = /^#[\da-f]{3,8}$/i.test(message.accent ?? '')
+            ? message.accent
+            : undefined;
+          shell.play({id, url, title, live, language, seekStep, accent});
         }
       } else if (message.type === 'player') {
         shell.command(message);
@@ -151,7 +156,7 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
     close() {
       const requests = [...open.values()];
       open.clear();
-      requests.forEach(request => request.abort());
+      requests.forEach((request) => request.abort());
     },
   };
 }

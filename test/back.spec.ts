@@ -15,7 +15,7 @@ function page() {
       stopped = true;
     };
     if (e.type === 'keydown') {
-      watchers.forEach(watch => watch(e));
+      watchers.forEach((watch) => watch(e));
     }
     if (!stopped) {
       seen.push(e.type);
@@ -72,5 +72,5 @@ test('two separate presses both count', () => {
   p.fromApp();
   p.wait(600);
   p.fromApp();
-  expect(p.seen.filter(type => type === 'keydown')).toHaveLength(2);
+  expect(p.seen.filter((type) => type === 'keydown')).toHaveLength(2);
 });

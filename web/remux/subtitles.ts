@@ -186,7 +186,7 @@ export function plainText(raw: string, codec: string) {
     .replace(/&(amp|lt|gt|nbsp|lrm|rlm);/g, (_all, name) => ENTITIES[name])
     .replace(/\r\n?/g, '\n')
     .split('\n')
-    .map(line => line.trim())
+    .map((line) => line.trim())
     .filter(Boolean)
     .join('\n');
   return {text, italic, top};
@@ -217,7 +217,7 @@ export class SubtitleScanner {
   /** What is said at this moment, the oldest first. */
   at(id: number, time: number): Cue[] {
     const cues: Cue[] = [];
-    this.tracks.get(id)?.cues.forEach(cue => {
+    this.tracks.get(id)?.cues.forEach((cue) => {
       if (cue.start <= time && cue.end > time) {
         cues.push(cue);
       }
@@ -280,7 +280,11 @@ export class SubtitleScanner {
     return this.choices.some(SubtitleScanner.readable);
   }
   private findCluster(data: Uint8Array) {
-    for (let at = data.indexOf(0x1f); at >= 0; at = data.indexOf(0x1f, at + 1)) {
+    for (
+      let at = data.indexOf(0x1f);
+      at >= 0;
+      at = data.indexOf(0x1f, at + 1)
+    ) {
       if (idAt(data, at)?.id === CLUSTER) {
         const size = sizeAt(data, at + 4);
         const first = size && idAt(data, at + 4 + size.width);
@@ -329,9 +333,7 @@ export class SubtitleScanner {
           at = end;
           continue;
         }
-      } else if (
-        ![INFO, TRACKS, TIMESTAMP, BLOCK_DURATION].includes(id.id)
-      ) {
+      } else if (![INFO, TRACKS, TIMESTAMP, BLOCK_DURATION].includes(id.id)) {
         at = end;
         continue;
       }
@@ -389,14 +391,13 @@ export class SubtitleScanner {
     if (!track || group.data.length < width + 3) {
       return;
     }
-    const relative =
-      ((group.data[width] << 24) >> 16) | group.data[width + 1];
+    const relative = ((group.data[width] << 24) >> 16) | group.data[width + 1];
     const start = ((this.cluster + relative) * this.scale) / 1e9;
     const length = group.duration
       ? (group.duration * this.scale) / 1e9
       : UNTIMED;
     unpack(group.data.subarray(width + 3), track)
-      .then(data => {
+      .then((data) => {
         const cue = plainText(textOf(data), track.codec);
         if (cue.text) {
           track.cues.set(`${start}:${cue.text}`, {
@@ -422,10 +423,10 @@ export function chooseSubtitle(
   if (wanted === 'off') {
     return -1;
   }
-  const inWanted = tracks.filter(track => track.language === wanted);
-  const full = inWanted.find(track => !track.forced) ?? inWanted[0];
+  const inWanted = tracks.filter((track) => track.language === wanted);
+  const full = inWanted.find((track) => !track.forced) ?? inWanted[0];
   const forced = tracks.find(
-    track => track.forced && track.language === sound,
+    (track) => track.forced && track.language === sound,
   );
   return (full ?? forced)?.id ?? -1;
 }

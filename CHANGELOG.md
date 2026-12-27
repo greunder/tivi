@@ -1,6 +1,21 @@
 # Versions
 
-## 1.2.2 — 27 décembre 2026
+## 1.2.3 — 27 décembre 2026
+
+- Films et séries : **plus de bandeau d'erreur ni de bouton « Relancer la lecture »** sur la lecture. Un message utile
+  passe quelques secondes en haut de l'écran, sans rien à fermer.
+- Un film ou un épisode qui ne démarre pas est réessayé quelques fois, puis tivi **revient à sa fiche** et dit pourquoi :
+  format illisible, fournisseur qui ne répond pas ou télé sans internet. Si la playlist contient une autre version du même
+  film, la fiche la propose. Rien n'est lancé tout seul.
+- **Son en DTS ou en Dolby TrueHD** : tivi ne sait pas les décoder. Il prend un autre son lisible, d'abord dans la même
+  langue, et prévient si la langue change. Sans aucun son lisible, l'image est lue et tivi le dit une fois, avec l'autre
+  version du film si elle existe. Ces pistes restent visibles, grisées, dans les réglages du son.
+- **Lecteur de secours** de la Fire TV : le panneau plein et le gros bouton ont disparu. Il a la même barre de temps et les
+  mêmes touches que le lecteur habituel, avec la durée de saut et la couleur choisies dans les réglages.
+- Un film qui ne montre que du noir avec du son n'est plus laissé ainsi : le lecteur suivant est essayé.
+- Un film qui n'a jamais avancé ne laisse plus « Reprendre à 0:00 » sur sa fiche.
+
+## 1.2.2 — non publiée, comprise dans la 1.2.3
 
 - **Langue de l'application** : Français (au départ) ou English, dans **Réglages > Langue**. Toute l'interface change
   aussitôt. Les noms envoyés par le fournisseur ne sont pas traduits, et les descriptions TMDB gardent leur propre langue.

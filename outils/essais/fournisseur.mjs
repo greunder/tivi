@@ -8,6 +8,8 @@ const A = ['Le Phare','La Rivière','Les Lanternes','Un Été','Le Dernier Train
 const title = n => `${A[n % 15]} ${B[(n * 3 + Math.floor(n / 15)) % 7]}`;
 const count = [147, 220, 333, 14, 6, 175, 1, 131, 262, 90];
 const films = count.flatMap((c, k) => Array.from({length: c}, (_, i) => ({k, i}))).map(({k}, n) => ({num: n+1, name: title(n), stream_type: 'movie', stream_id: 1000+n, stream_icon: `http://127.0.0.1:${P}/p/${n}.svg`, rating: '7', added: String(1700000000 - n*1000), category_id: String(k+1), container_extension: 'mp4'}));
+// Un même film en plusieurs versions, et un film seul, pour les erreurs de lecture.
+for (const [n, name] of ['Le Phare perdu (1984) (4K DV)', 'Le Phare perdu (1984) (FHD)', 'La Rivière muette (2001) (4K)'].entries()) films.push({num: 9000+n, name, stream_type: 'movie', stream_id: 8000+n, stream_icon: '', rating: '7', added: '1700000000', category_id: '4', container_extension: 'mkv'});
 const chans = Array.from({length: 1440}, (_, n) => ({num: n+1, name: `Chaîne démo ${n+1}`, stream_type: 'live', stream_id: 5000+n, stream_icon: '', epg_channel_id: `d${n}`, category_id: String(Math.floor(n/60)+1), tv_archive: n % 2, tv_archive_duration: n % 2 ? 3 : 0}));
 const series = Array.from({length: 1400}, (_, n) => ({num: n+1, name: `Série ${title(n+3)}`, series_id: 9000+n, cover: `http://127.0.0.1:${P}/p/${n+50}.svg`, category_id: String(n%14+1), last_modified: '1700000000'}));
 const b = s => Buffer.from(s).toString('base64');
@@ -23,9 +25,9 @@ http.createServer(async (q, r) => {
   if (/^\/p\/.*fond/.test(q.url) && img) await new Promise(x => setTimeout(x, img));
   if (q.url.startsWith('/ctl')) { const x = new URL(q.url, 'http://x').searchParams; if (x.has('epg')) epg = +x.get('epg'); if (x.has('lent')) lent = +x.get('lent'); if (x.has('liste')) liste = +x.get('liste'); if (x.has('img')) img = +x.get('img'); if (x.get('film')) film = x.get('film'); mode = x.get('mode') ?? mode; if (mode === 'fige') arret = Date.now(); else if (mode === 'ok' && arret) { t0 += Date.now() - arret; arret = 0; } if (x.get('coupe')) for (const s of ouverts.keys()) s.destroy(); r.writeHead(200, {'access-control-allow-origin': '*'}); return r.end('ok'); }
   if (q.url.startsWith('/journal')) { r.writeHead(200, {'access-control-allow-origin': '*'}); const j = JSON.stringify({journal, max}); if (/vide/.test(q.url)) { journal = []; max = 0; } return r.end(j); }
-  if (/\.(m3u8|ts|mp4)/.test(q.url)) {
+  if (/\.(m3u8|ts|mp4|mkv)/.test(q.url)) {
     journal.push({t: Date.now(), u: q.url.split('/').pop().slice(0, 24), mode, r: q.headers.range});
-    if (/\.ts|\.mp4/.test(q.url)) { ouverts.set(q.socket, 1); max = Math.max(max, ouverts.size); r.on('close', () => ouverts.delete(q.socket)); }
+    if (/\.ts|\.mp4|\.mkv/.test(q.url)) { ouverts.set(q.socket, 1); max = Math.max(max, ouverts.size); r.on('close', () => ouverts.delete(q.socket)); }
     if (mode === '500' || mode === '403') { r.writeHead(+mode, {'access-control-allow-origin': '*'}); return r.end(); }
     if (mode === 'refus') return q.socket.destroy();
     if (mode === 'muet') return;

@@ -27,6 +27,13 @@ if (!existsSync(dossier + '/versions.mkv')) {
   ffmpeg('-i', textes[1], '-i', textes[3], '-map', '0:v', '-map', '1:a', '-map', '1:a', '-map', '2', '-map', '3', '-c:s', 'srt',
     ...langue('a:0', 'fra'), ...langue('a:1', 'eng'), ...langue('s:0', 'fra'), ...langue('s:1', 'eng'), dossier + '/versions.mkv');
 }
+// Des sons et une image que rien ne lit ici, et un fichier abîmé.
+const inconnu = (nom, ...args) => existsSync(`${dossier}/${nom}`) || ffmpeg('-map', '0:v', '-map', '1:a', '-ac', '6', '-strict', '-2', ...args, `${dossier}/${nom}`);
+inconnu('dts.mkv', '-c:a', 'dca');
+inconnu('truehd.mkv', '-c:a', 'truehd');
+inconnu('melange.mkv', '-map', '1:a', '-c:a:0', 'dca', '-c:a:1', 'ac3', '-metadata:s:a:0', 'language=fra', '-metadata:s:a:1', 'language=eng');
+inconnu('image.mkv', '-c:v', 'mpeg2video');
+if (!existsSync(dossier + '/abime.mkv')) writeFileSync(dossier + '/abime.mkv', Buffer.alloc(400000, 7));
 if (!existsSync(dossier + '/hls/live.m3u8'))
   ffmpeg('-f', 'hls', '-hls_time', '4', '-hls_list_size', '0', '-hls_segment_filename', dossier + '/hls/s%03d.ts', dossier + '/hls/live.m3u8');
 if (spawnSync('node', [racine + 'preview/build.mjs'], {stdio: 'inherit'}).status !== 0) process.exit(1);
@@ -39,11 +46,11 @@ for (const port of [4801, 4711])
     await new Promise(r => setTimeout(r, 100));
   }
 // Chaque groupe a son propre Chrome : ils avancent en même temps.
-const groupes = ['haut', 'fiches', 'rubriques', 'versions', 'langue', 'barre', 'couleur'].includes(process.argv[2]) ? [[process.argv[2] + '.mjs', ...process.argv.slice(3)]] : process.argv.length > 2
+const groupes = ['haut', 'fiches', 'rubriques', 'versions', 'langue', 'barre', 'couleur', 'erreurs'].includes(process.argv[2]) ? [[process.argv[2] + '.mjs', ...process.argv.slice(3)]] : process.argv.length > 2
   ? [['vues.mjs', ...process.argv.slice(2)]]
   : [['haut.mjs'], ['versions.mjs'], ['langue.mjs'], ['barre.mjs'], ['couleur.mjs'], ['rubriques.mjs', 'vides'], ['rubriques.mjs', 'listes'], ['rubriques.mjs', 'retours'], ['fiches.mjs'], ['vues.mjs', 'accueil', 'historique', 'lecteur'], ['vues.mjs', 'direct', 'films', 'series', 'favoris', 'recherche', 'film'],
      ['vues.mjs', 'reglages'], ['vues.mjs', 'menus', 'favoris2']];
-const codes = await Promise.all(groupes.map(async ([essai, ...vues], n) => {
+const joue = groupes => Promise.all(groupes.map(async ([essai, ...vues], n) => {
   await new Promise(r => setTimeout(r, n * 1500));
   return new Promise(fin => {
   let texte = '';
@@ -52,5 +59,8 @@ const codes = await Promise.all(groupes.map(async ([essai, ...vues], n) => {
   c.on('close', code => { console.log(`\n=== ${essai} ${vues.join(' ')}\n${texte}`); fin(code); });
   });
 }));
+const codes = await joue(groupes);
+// Il met le fournisseur en panne, que les autres partagent : seul, à la fin.
+if (process.argv.length === 2) codes.push(...(await joue([['erreurs.mjs']])));
 serveurs.forEach(s => s.kill());
 process.exit(codes.some(Boolean) ? 1 : 0);

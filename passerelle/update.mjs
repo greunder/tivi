@@ -6,7 +6,7 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 /** The version this gateway came with; the same as in manifest.toml. */
-export const VERSION = '1.2.2';
+export const VERSION = '1.2.3';
 
 const RELEASE =
   process.env.TIVI_VERSION_URL ||
