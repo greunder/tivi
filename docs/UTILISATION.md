@@ -102,6 +102,17 @@ réglages complets avec OK.
 Tivi relance la lecture sans rien demander : un petit indicateur tourne pendant ce temps, et vous pouvez changer de chaîne.
 Un film reprend là où il en était. La pause arrête les relances.
 
+Un film ou un épisode qui ne démarre pas est réessayé quelques fois. Ensuite, tivi revient à sa fiche et dit pourquoi :
+format que la Fire TV ne lit pas, fournisseur qui ne répond pas, ou télé sans internet. Si votre playlist contient une autre
+version du même film, un bouton **Autre version** apparaît sur la fiche. Rien n'est lancé tout seul.
+
+## Un film sans son
+
+tivi lit le son AAC, MP3, Opus et Dolby Digital (AC-3, E-AC-3). Il ne lit pas le **DTS** ni le **Dolby TrueHD**, fréquents
+dans les films en 4K. Si le film contient un autre son, tivi le prend, d'abord dans la même langue, et prévient si la langue
+change. Sinon, l'image est lue sans son et un message le dit une fois. **Bas** mène alors à **Autre version**, si elle existe.
+Les pistes non lues restent visibles, grisées, dans les réglages du son.
+
 ## L'historique
 
 Supprimer un titre l'enlève aussi des rangées **Reprendre**, des chaînes récentes et de la catégorie **Historique**, avec sa position de lecture ; pour une série,
