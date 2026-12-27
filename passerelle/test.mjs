@@ -328,12 +328,13 @@ test('the code of a new TV typed on the computer pairs it and opens the page', a
   const tv = await asks(post);
   assert.equal((await post('/api/state', {})).status, 401, 'nothing before the code');
   assert.doesNotMatch(await (await fetch(url)).text(), /cle-de-la-page/);
-  assert.equal(await fromElsewhere(47804, tv.code), 403, 'only from this computer');
-  assert.equal(await tv.status(), 'waiting');
-  const {key} = await open(tv.code);
+  assert.equal(await fromElsewhere(47804, tv.code), 200, 'LAN QR pairing allowed');
   assert.equal(await tv.status(), 'accepted');
-  assert.equal((await post('/api/state', {}, {'x-key': key})).tvs.length, 2);
   assert.equal((await open(tv.code)).status, 403, 'it works once');
+  const tv2 = await asks(post);
+  const {key} = await open(tv2.code);
+  assert.equal(await tv2.status(), 'accepted');
+  assert.equal((await post('/api/state', {}, {'x-key': key})).tvs.length, 3);
 });
 
 test('a pairing code changes each time and ends after a few wrong ones', async (t) => {

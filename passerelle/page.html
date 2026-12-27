@@ -51,6 +51,7 @@ input[type=checkbox].pick:indeterminate::after{display:block;top:7px;left:3px;wi
 .bar strong{flex:1;min-width:150px;font-weight:600}
 .notice{min-height:24px;margin:10px 0 0}.notice.bad{color:var(--bad)}.notice.good{color:var(--good)}
 .pair{border-color:var(--accent)}input.code{width:min(100%,8em);text-align:center}.code{font-size:40px;font-weight:700;letter-spacing:.2em}
+.qr{display:inline-block;background:#fff;padding:12px;border-radius:12px;margin:0 0 12px}.qr svg{display:block;width:200px;height:200px;shape-rendering:crispEdges}
 [hidden]{display:none!important}
 @media(max-width:600px){.bar{position:static}.titles{padding-left:0}}
 </style>
@@ -67,7 +68,10 @@ input[type=checkbox].pick:indeterminate::after{display:block;top:7px;left:3px;wi
 <script>
 'use strict';
 const stored = () => { try { return sessionStorage.getItem('key') || ''; } catch { return ''; } };
-let key = location.hash.slice(1) || stored();
+const rawHash = location.hash.slice(1);
+const codeMatch = /^code=(\d{6})$/.exec(rawHash);
+let autoCode = codeMatch ? codeMatch[1] : '';
+let key = codeMatch ? '' : (rawHash || stored());
 const keep = () => { try { sessionStorage.setItem('key', key); } catch {} };
 keep();
 history.replaceState(null, '', location.pathname);
@@ -422,9 +426,60 @@ views.preferences = () => {
     })), said);
 };
 
+/* QR encoder (byte mode, level M, versions 1-10) after Project Nayuki (MIT License). */
+function qrSvg(text){
+  const data=new TextEncoder().encode(text),ECC=[0,10,16,26,18,24,16,18,22,22,26],BLK=[0,1,1,1,2,2,4,4,4,5,5];
+  const raw=v=>{let n=(16*v+128)*v+64;if(v>=2){const a=(v/7|0)+2;n-=(25*a-10)*a-55;if(v>=7)n-=36}return n};
+  const dlen=v=>(raw(v)>>3)-ECC[v]*BLK[v];
+  let v=1;while(data.length>dlen(v)-(v<10?2:3))if(++v>10)return null;
+  const sz=v*4+17,m=Array.from({length:sz},()=>new Uint8Array(sz)),fn=Array.from({length:sz},()=>new Uint8Array(sz));
+  const set=(x,y,d)=>{m[y][x]=d?1:0;fn[y][x]=1};
+  const finder=(x,y)=>{for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const xx=x+dx,yy=y+dy,d=Math.max(Math.abs(dx),Math.abs(dy));if(xx>=0&&xx<sz&&yy>=0&&yy<sz)set(xx,yy,d!==2&&d!==4)}};
+  const fmt=mk=>{let r=mk;for(let i=0;i<10;i++)r=(r<<1)^((r>>>9)*0x537);const b=((mk<<10)|r)^0x5412;
+    for(let i=0;i<=5;i++)set(8,i,(b>>>i)&1);set(8,7,(b>>>6)&1);set(8,8,(b>>>7)&1);set(7,8,(b>>>8)&1);
+    for(let i=9;i<15;i++)set(14-i,8,(b>>>i)&1);for(let i=0;i<8;i++)set(sz-1-i,8,(b>>>i)&1);
+    for(let i=8;i<15;i++)set(8,sz-15+i,(b>>>i)&1);set(8,sz-8,1)};
+  for(let i=0;i<sz;i++){set(6,i,i%2===0);set(i,6,i%2===0)}
+  finder(3,3);finder(sz-4,3);finder(3,sz-4);
+  if(v>1){const n=(v/7|0)+2,st=((v*4+n*2+1)/(n*2-2)|0)*2,al=[];al[0]=6;for(let i=n-1,p=v*4+10;i>=1;i--,p-=st)al[i]=p;
+    for(let i=0;i<n;i++)for(let j=0;j<n;j++)if((i||j)&&(i||j!==n-1)&&(i!==n-1||j))for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(al[i]+dx,al[j]+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1)}
+  fmt(0);
+  if(v>=7){let r=v;for(let i=0;i<12;i++)r=(r<<1)^((r>>>11)*0x1F25);const b=(v<<12)|r;
+    for(let i=0;i<18;i++){const d=(b>>>i)&1,a=sz-11+i%3,c=i/3|0;set(a,c,d);set(c,a,d)}}
+  const dc=new Uint8Array(dlen(v));let at=0;
+  const app=(val,bits)=>{for(let i=bits-1;i>=0;i--,at++)if((val>>>i)&1)dc[at>>>3]|=0x80>>>(at&7)};
+  app(4,4);app(data.length,v<10?8:16);for(const b of data)app(b,8);
+  const cap=dc.length*8;app(0,Math.min(4,cap-at));app(0,(8-at%8)%8);for(let p=0xEC;at<cap;p^=0xFD)app(p,8);
+  const gf=(x,y)=>{let z=0;for(let i=7;i>=0;i--){z=(z<<1)^((z>>>7)*0x11D);z^=((y>>>i)&1)*x}return z};
+  const blocks=BLK[v],ecc=ECC[v],rt=raw(v)>>3,sb=blocks-rt%blocks,sl=rt/blocks|0;
+  const div=new Uint8Array(ecc);div[ecc-1]=1;for(let i=0,rt0=1;i<ecc;i++){for(let j=0;j<ecc;j++){div[j]=gf(div[j],rt0);if(j+1<ecc)div[j]^=div[j+1]}rt0=gf(rt0,2)}
+  const all=[];for(let i=0,k=0;i<blocks;i++){const len=sl-ecc+(i<sb?0:1),blk=new Uint8Array(sl+1),rem=new Uint8Array(ecc);
+    blk.set(dc.subarray(k,k+len));for(let p=k;p<k+len;p++){const f=dc[p]^rem[0];rem.copyWithin(0,1);rem[ecc-1]=0;for(let j=0;j<ecc;j++)rem[j]^=gf(div[j],f)}
+    blk.set(rem,sl+1-ecc);k+=len;all.push(blk)}
+  const cw=[];for(let i=0;i<=sl;i++)for(let j=0;j<blocks;j++)if(i!==sl-ecc||j>=sb)cw.push(all[j][i]);
+  for(let r=sz-1,i=0;r>=1;r-=2){if(r===6)r=5;for(let vt=0;vt<sz;vt++)for(let j=0;j<2;j++){
+    const x=r-j,y=((r+1)&2)===0?sz-1-vt:vt;if(!fn[y][x]&&i<cw.length*8){m[y][x]=(cw[i>>>3]>>>(7-(i&7)))&1;i++}}}
+  const inv=(mk,x,y)=>[()=>((x+y)%2===0),()=>y%2===0,()=>x%3===0,()=>(x+y)%3===0,()=>((x/3|0)+(y/2|0))%2===0,()=>x*y%2+x*y%3===0,()=>(x*y%2+x*y%3)%2===0,()=>((x+y)%2+x*y%3)%2===0][mk]();
+  const xor=mk=>{for(let y=0;y<sz;y++)for(let x=0;x<sz;x++)if(!fn[y][x]&&inv(mk,x,y))m[y][x]^=1};
+  const F='10111010000',FR='00001011101';
+  const pen=()=>{let s=0,dk=0;for(let p=0;p<2;p++)for(let a=0;a<sz;a++){let run=1,str='';
+    for(let b=0;b<sz;b++){const c=p?m[b][a]:m[a][b];str+=c;if(b){if(c===(p?m[b-1][a]:m[a][b-1]))run++;else{if(run>=5)s+=run-2;run=1}}}
+    if(run>=5)s+=run-2;for(let b=0;b+11<=sz;b++){const sub=str.slice(b,b+11);if(sub===F||sub===FR)s+=40}}
+    for(let y=0;y<sz;y++)for(let x=0;x<sz;x++){dk+=m[y][x];if(x+1<sz&&y+1<sz&&m[y][x]===m[y][x+1]&&m[y][x]===m[y+1][x]&&m[y][x]===m[y+1][x+1])s+=3}
+    const t=sz*sz;return s+(Math.ceil(Math.abs(dk*20-t*10)/t)-1)*10};
+  let best=1e9,bm=0;for(let mk=0;mk<8;mk++){xor(mk);fmt(mk);const s=pen();if(s<best){best=s;bm=mk}xor(mk)}
+  xor(bm);fmt(bm);
+  const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox',`0 0 ${sz} ${sz}`);svg.setAttribute('role','img');svg.setAttribute('aria-label','QR code de connexion');
+  let d='';for(let y=0;y<sz;y++)for(let x=0;x<sz;x++)if(m[y][x])d+=`M${x},${y}h1v1h-1z`;
+  const path=document.createElementNS(NS,'path');path.setAttribute('d',d);path.setAttribute('fill','#000');
+  svg.append(path);return svg;
+}
+
 views.tvs = () => {
   const said = notice();
   const address = new URL(state.address);
+  const qr = qrSvg(state.address);
   return [el('section', {}, el('h2', {}, 'Mes télés'),
     state.tvs.length ? state.tvs.map(tv => el('div', {className: 'source'}, el('div', {}, el('strong', {}, tv.name),
       el('div', {className: 'small soft'}, tv.seen ? `Vue à ${new Date(tv.seen).toLocaleTimeString('fr-FR')}` : 'Pas encore vue depuis l’ouverture de la passerelle')),
@@ -433,7 +488,8 @@ views.tvs = () => {
     el('p', {style: 'margin-top:12px'}, 'Pour associer une télé : dans tivi, ouvrez Réglages, Passerelle web, puis « Associer la passerelle web ». Le code apparaîtra ici.'),
     el('p', {className: 'soft small'}, `Si la télé ne trouve pas la passerelle, saisissez l’adresse ${address.hostname}`)),
   el('section', {}, el('h2', {}, 'Ouvrir cette page sur un téléphone'),
-    el('p', {className: 'soft'}, 'Le téléphone doit être sur le même Wi-Fi. Ce lien donne accès à vos réglages : ne le partagez pas.'),
+    el('p', {className: 'soft'}, 'Le téléphone doit être sur le même Wi-Fi. Scannez ce QR code ou ouvrez le lien (la clé est déjà incluse : ne le partagez pas).'),
+    qr ? el('div', {className: 'qr'}, qr) : null,
     el('input', {readOnly: true, value: state.address, 'aria-label': 'Lien pour le téléphone', onfocus: event => event.currentTarget.select()}))];
 };
 
@@ -472,6 +528,14 @@ views.update = () => {
 };
 
 async function refresh() {
+  if (autoCode) {
+    const code = autoCode; autoCode = '';
+    try {
+      const reply = await fetch('/open', {method: 'POST', headers: {'x-code': code}});
+      const value = await reply.json();
+      if (reply.ok && value.key) { key = value.key; keep(); }
+    } catch {}
+  }
   if (!key) askCode();
   if (asking) return;
   try {
