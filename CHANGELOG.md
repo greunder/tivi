@@ -1,6 +1,6 @@
 # Versions
 
-## 1.2.2 — en préparation
+## 1.2.2 — 27 décembre 2026
 
 - **Langue de l'application** : Français (au départ) ou English, dans **Réglages > Langue**. Toute l'interface change
   aussitôt. Les noms envoyés par le fournisseur ne sont pas traduits, et les descriptions TMDB gardent leur propre langue.
@@ -15,7 +15,7 @@
   cherche plus que dans les réseaux qui existent chez vous.
 - Environ 300 textes restés en anglais sont traduits : serveur domestique, bibliothèque partagée, diagnostic, messages d'erreur.
 
-## 1.2.1 — non publiée
+## 1.2.1 — non publiée, comprise dans la 1.2.2
 
 - Une fiche s'ouvre toujours avec la sélection sur **Regarder** ou **Reprendre**, depuis la recherche comme depuis les
   autres pages. À partir de la deuxième fiche ouverte, elle pouvait sauter sur « Accueil », dans le menu.
