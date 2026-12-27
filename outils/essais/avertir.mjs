@@ -21,13 +21,13 @@ const fiche = async (cherche, exact) => {
   p.ok(await p.js(`(document.querySelector('.title-warning')?.innerText??'')===__premier`), `${exact} : la fiche s'affiche en une fois`);
 };
 // Contraste réel du texte et de son fond, hors transparence.
-const contraste = s => p.js(`(()=>{const e=document.querySelector(${JSON.stringify(s)}),l=c=>{const [r,g,b]=c.match(/[\\d.]+/g).map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b},c=getComputedStyle(e),a=l(c.color),b=l(c.backgroundColor);return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)})()`);
+const contraste = s => p.js(`(()=>{const e=document.querySelector(${JSON.stringify(s)}),l=c=>{const [r,g,b]=c.match(/[\\d.]+/g).map(v=>(v/=255)<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b},c=getComputedStyle(e),fond=x=>/, 0\\)|transparent/.test(getComputedStyle(x).backgroundColor)&&x.parentElement?fond(x.parentElement):getComputedStyle(x).backgroundColor,a=l(c.color),b=l(fond(e));return (Math.max(a,b)+.05)/(Math.min(a,b)+.05)})()`);
 
 // 1. Un simple indice : « pourrait », et la version classique.
 await fiche('Le Phare perdu', 'Le Phare perdu (1984) (4K DV)');
 p.ok(/4K Dolby Vision pourrait ne pas être lue sur cette Fire TV.*Voir la version classique/.test(await cartouche()), await cartouche());
 p.ok(/detail-play/.test(await p.focus()), 'la sélection reste sur Regarder : ' + await p.focus());
-p.ok(await p.js(`!!document.querySelector('.title-warning svg')`), 'un signe en plus de la couleur'); p.ok(await contraste('.title-warning') > 4.5, 'contraste du cartouche : ' + (await contraste('.title-warning')).toFixed(1)); await img('a1-indice');
+p.ok(await p.js(`!!document.querySelector('.title-warning svg')`), 'un signe en plus de la couleur'); p.ok(await contraste('.title-warning p') > 4.5 && await contraste('.title-warning') > 4.5, 'contraste du cartouche : ' + (await contraste('.title-warning p')).toFixed(1)); await img('a1-indice');
 await p.key('Up'); p.ok(/detail-other/.test(await p.focus()), 'Haut mène au bouton : ' + await p.focus()); p.ok(await contraste('.title-warning button') > 4.5, 'contraste du bouton choisi'); await img('a2-bouton');
 await p.key('OK'); await wait(1000); p.ok(/FHD/.test(await titre()) && !(await cartouche()) && !(await plein()), 'la fiche de la version classique : ' + await titre()); await img('a3-classique');
 await p.key('Back'); await wait(800); p.ok(/4K DV/.test(await titre()), 'Retour revient à la fiche d’avant : ' + await titre());
@@ -41,7 +41,7 @@ await lire('mp2.mkv'); await quitter(); p.ok(/\(MP2\) ne peut pas être lu /.tes
 await fiche('Le Phare perdu', 'Le Phare perdu (1984) (4K DV)'); await lire('mp2.mkv', 1500);
 await p.key('Up'); await p.go('player-toggle'); await wait(300);
 p.ok(/Autres versions/.test(await p.js(`document.querySelector('[data-focus=player-other]')?.innerText ?? ''`)), 'bouton « Autres versions »');
-const rouge = await p.js(`getComputedStyle(document.querySelector('[data-focus=player-other]')).backgroundColor`); p.ok(rouge === 'rgb(198, 40, 40)' && await contraste('[data-focus=player-other]') > 4.5 && await p.js(`!!document.querySelector('[data-focus=player-other] svg')`), `rouge, lisible, avec un signe : ${rouge} ${(await contraste('[data-focus=player-other]')).toFixed(1)}`); await img('a5-rouge');
+const rouge = await p.js(`getComputedStyle(document.querySelector('[data-focus=player-other]')).backgroundColor`); p.ok(rouge === 'rgb(198, 40, 40)' && await contraste('[data-focus=player-other]') > 4.5 && await p.js(`!!document.querySelector('[data-focus=player-other] svg')`), `rouge, lisible, avec un signe : ${rouge} ${(await contraste('[data-focus=player-other]')).toFixed(1)}`); p.ok(await contraste('[data-focus=player-other] small') > 4.5, 'titre de l’autre version lisible sur le rouge : ' + (await contraste('[data-focus=player-other] small')).toFixed(1)); await img('a5-rouge');
 const taille = () => p.js(`(()=>{const e=document.querySelector('.vod-controls .picture-size'),v=document.querySelector('video'),b=document.querySelector('.vod-seek'),r=e?.getBoundingClientRect(),h=document.querySelector('.player-about h1').getBoundingClientRect();return e?{texte:e.innerText,vrai:v.videoWidth+' × '+v.videoHeight,accent:getComputedStyle(e).color,theme:getComputedStyle(document.documentElement).getPropertyValue('--tv-accent').trim(),dessus:r.bottom<=b.getBoundingClientRect().top+30,droite:Math.abs(r.right-e.parentElement.getBoundingClientRect().right)<2,choix:e.matches('button,[tabindex]'),touche:h.right>r.left&&h.bottom>r.top}:null})()`);
 const s = await taille(); const hex = c => '#' + c.match(/\d+/g).slice(0, 3).map(x => (+x).toString(16).padStart(2, '0')).join('');
 p.ok(s?.texte === s?.vrai && /^\d+ × \d+$/.test(s.texte), 'définition réelle : ' + s?.texte); p.ok(hex(s.accent) === s.theme.toLowerCase() && s.droite && s.dessus && !s.choix && !s.touche, 'à droite au-dessus de la barre, couleur du thème ' + JSON.stringify(s));

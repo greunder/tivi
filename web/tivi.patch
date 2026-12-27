@@ -5905,10 +5905,10 @@ index 0000000..46a61be
 +}
 diff --git a/apps/tv/src/vod.css b/apps/tv/src/vod.css
 new file mode 100644
-index 0000000..3bfb7d2
+index 0000000..a7e8179
 --- /dev/null
 +++ b/apps/tv/src/vod.css
-@@ -0,0 +1,718 @@
+@@ -0,0 +1,727 @@
 +/* Categories beside the posters of films and series. */
 +.catalog-body {
 +    display: flex;
@@ -6557,6 +6557,13 @@ index 0000000..3bfb7d2
 +    background: #c62828;
 +    color: #fff;
 +}
++.vod-next.vod-other small {
++    color: inherit;
++}
++button.vod-next.vod-other svg {
++    margin: 0 14px 0 0;
++    fill: none;
++}
 +.vod-next.vod-other:focus {
 +    background: #fff;
 +    color: #b3140f;
@@ -6581,8 +6588,10 @@ index 0000000..3bfb7d2
 +    width: 40px;
 +    height: 40px;
 +}
-+.title-warning p {
++.title-warning p,
++.detail-hero .title-warning p {
 +    margin: 0;
++    color: inherit;
 +}
 +.title-warning strong {
 +    margin-right: 12px;
