@@ -197,3 +197,45 @@ test('a server that sends the whole film instead of a part is stopped at once', 
   FakeRequest.last.onreadystatechange();
   expect(FakeRequest.last.aborted).toBe(false);
 });
+
+test('hands a film to the page, and ends only the one being read', () => {
+  const film = {
+    open: jest.fn((url: string, _headers: string) =>
+      url.startsWith('http:') ? `http://127.0.0.1:1/${url.slice(-1)}` : '',
+    ),
+    close: jest.fn(),
+    status: () => '{}',
+  };
+  const run = (script: string) => {
+    // eslint-disable-next-line no-eval
+    eval(script);
+  };
+  const said: unknown[][] = [];
+  // eslint-disable-next-line no-undef
+  (globalThis as any).window = {
+    __vegaReply: (...args: unknown[]) => said.push(args),
+  };
+  const page = createRelay(run, {exit() {}, play() {}, command() {}, film});
+  const open = (id: number, url: string) =>
+    page.receive(JSON.stringify({type: 'film', id, url, agent: 'TV'}));
+  open(1, 'http://tv.test/a');
+  open(2, 'http://tv.test/b');
+  expect(film.open).toHaveBeenLastCalledWith(
+    'http://tv.test/b',
+    'User-Agent: TV',
+  );
+  expect(said.filter(([, kind]) => kind === 'data')).toEqual([
+    [1, 'data', 'http://127.0.0.1:1/a', 0],
+    [2, 'data', 'http://127.0.0.1:1/b', 0],
+  ]);
+  const end = (address: string) =>
+    page.receive(JSON.stringify({type: 'filmEnd', address}));
+  end('http://127.0.0.1:1/a');
+  expect(film.close).not.toHaveBeenCalled();
+  end('http://127.0.0.1:1/b');
+  expect(film.close).toHaveBeenCalledTimes(1);
+  open(3, 'https://tv.test/c');
+  expect(
+    (said.find(([id, kind]) => id === 3 && kind === 'head')![2] as any).status,
+  ).toBe(404);
+});

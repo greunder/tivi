@@ -18,6 +18,11 @@ const HEAD = 4 * 1024 * 1024;
  * reads them instead, in blocks. True once known, false when the page can.
  */
 const refused = new Map<string, boolean>();
+/**
+ * Whether the app can hand the film of such a server straight to the page, at
+ * an address of this device: far quicker than blocks. Unknown until tried.
+ */
+const handed = new Map<string, boolean>();
 const originOf = (url: string) => {
   try {
     return new URL(url).origin;
@@ -51,11 +56,15 @@ export class FileReader {
   opened = 0;
   /** Bytes received so far, for the log. */
   received = 0;
+  /** Where the app hands this film to the page. */
+  private address = '';
   /** Milliseconds spent on the blocks asked through the app. */
   private asking = 0;
   private asked = 0;
   /** What those blocks were spent on, for the log. */
   readonly times = {blocks: 0, waited: 0, carried: 0, passed: 0};
+  /** How long the server took to begin, each time it was asked anew. */
+  readonly answers: number[] = [];
 
   constructor(
     private url: string,
@@ -69,6 +78,9 @@ export class FileReader {
   }
   /** How fast the app itself brings the film, when the page cannot read it. */
   get relayed() {
+    if (this.address && !this.asking) {
+      return ', handed on by the app';
+    }
     return this.asking
       ? `, by the app at ${((this.asked * 8) / this.asking / 1000).toFixed(
           1,
@@ -81,13 +93,22 @@ export class FileReader {
   dispose() {
     this.closed = true;
     this.halt();
+    this.leave();
     this.chunks = [];
     this.head = [];
   }
 
+  private leave() {
+    if (this.address) {
+      const headers = {'x-vega-film': this.address};
+      this.address = '';
+      void this.ask(this.url, {headers}).catch(() => undefined);
+    }
+  }
+
   private halt() {
     this.request?.abort();
-    if (refused.get(originOf(this.url)) && this.stream) {
+    if (refused.get(originOf(this.url)) && this.stream && !this.address) {
       // The app may be reading ahead: one connection at a time.
       void this.ask(this.url, {headers: {'x-vega-block': 'stop'}}).catch(
         () => undefined,
@@ -186,15 +207,34 @@ export class FileReader {
       const request = (this.request = new AbortController());
       try {
         this.opened++;
-        if (refused.get(origin) && this.shell()) {
+        const relayed = refused.get(origin) && this.shell();
+        if (relayed && handed.get(origin) !== false && !this.address) {
+          const reply = await this.ask(this.url, {
+            headers: {'x-vega-film': 'open'},
+            signal: request.signal,
+          });
+          this.address = reply.ok ? await reply.text() : '';
+          if (this.closed) {
+            this.leave();
+            throw new Error('Closed');
+          }
+          if (!this.address) {
+            handed.set(origin, false);
+          }
+        }
+        if (relayed && !this.address) {
           this.stream = await this.blocks(at, need, request.signal);
           return;
         }
-        const reply = await this.ask(this.url, {
+        const begun = performance.now();
+        const reply = await this.ask(this.address || this.url, {
           // The mark asks the page's network bridge for a plain, direct read.
           headers: {Range: `bytes=${at}-`, 'x-vega-stream': '1'},
           signal: request.signal,
         });
+        this.answers.push(
+          Number(reply.headers.get('x-vega-took')) || performance.now() - begun,
+        );
         const total = /\/(\d+)$/.exec(reply.headers.get('content-range') ?? '');
         if (reply.status === 206 || (reply.ok && at === 0)) {
           this.size =
@@ -204,13 +244,26 @@ export class FileReader {
           if (!this.size || !reply.body) {
             throw new Error('The server does not tell the size of the film');
           }
-          refused.set(origin, false);
+          if (this.address) {
+            handed.set(origin, true);
+          } else {
+            refused.set(origin, false);
+          }
           this.stream = reply.body.getReader();
           return;
         }
         request.abort();
         throw new Error(`The server answered ${reply.status}`);
       } catch (error) {
+        if (this.address && !this.closed) {
+          // Another film may have taken its place: a new address, next time.
+          this.leave();
+          if (!handed.get(origin)) {
+            // It never worked for this server: the old way, at once.
+            handed.set(origin, false);
+            continue;
+          }
+        }
         // The page never read this server: ask through the app, at once.
         if (
           !this.closed &&

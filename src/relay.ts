@@ -25,11 +25,21 @@ type Message =
   | FetchMessage
   | {type: 'cancel'; id: number}
   | {type: 'halt'}
+  | {type: 'film'; id: number; url: string; agent?: string}
+  | {type: 'filmEnd'; address: string}
   | {type: 'exit'}
   | ({type: 'play'} & PlayRequest)
   | ({type: 'player'} & PlayerCommand);
 
+/** Hands a film to the page, on this device alone. See natif/film. */
+interface FilmServer {
+  open(url: string, headers: string): string;
+  close(): void;
+  status(): string;
+}
+
 interface Shell {
+  film?: FilmServer | null;
   exit(): void;
   play(request: PlayRequest): void;
   command(command: PlayerCommand): void;
@@ -98,6 +108,37 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
   const open = new Map<number, Job>();
   /** The block after the last one, on its way before the page asks for it. */
   let early: Job | undefined;
+  /** Where the page reads its film at the moment. */
+  let film = '';
+  const openFilm = (id: number, url: string, agent = '') => {
+    let address = '';
+    try {
+      // Its own reader may still hold the provider's only connection.
+      stop(early);
+      early = undefined;
+      address = shell.film?.open(url, agent && `User-Agent: ${agent}`) ?? '';
+    } catch {
+      // The page then asks for blocks.
+    }
+    film = address || film;
+    reply(id, 'ack', null);
+    reply(id, 'head', {
+      status: address ? 200 : 404,
+      statusText: '',
+      url,
+      headers: {},
+      binary: false,
+      chunks: 1,
+    });
+    reply(id, 'data', address);
+  };
+  const closeFilm = (address: string) => {
+    // A film that ends late does not end the next one.
+    if (film && address === film) {
+      film = '';
+      shell.film?.close();
+    }
+  };
   const reply = (id: number, kind: string, value: unknown, index = 0) =>
     run(
       `window.__vegaReply&&window.__vegaReply(${id},"${kind}",${literal(
@@ -258,6 +299,10 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
       } else if (message.type === 'halt') {
         stop(early);
         early = undefined;
+      } else if (message.type === 'film') {
+        openFilm(message.id, message.url, message.agent);
+      } else if (message.type === 'filmEnd') {
+        closeFilm(message.address);
       } else if (message.type === 'exit') {
         shell.exit();
       } else if (message.type === 'play') {
@@ -287,6 +332,7 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
       open.clear();
       early = undefined;
       jobs.forEach(stop);
+      closeFilm(film);
     },
   };
 }

@@ -20,6 +20,10 @@
 - **Sauvegarde** : favoris, historique et reprises sont aussi gardés par la passerelle web de l'ordinateur, sans mot de passe.
   Après une réinstallation et une nouvelle association, Réglages > Passerelle web propose de les récupérer.
 - **Diagnostic** : une ligne « Film: » par lecture donne le débit, les pauses, les images perdues et la vitesse du son.
+- **Fournisseurs qui interdisent la lecture directe** : un petit relais dans l'app passe maintenant le film à la page en continu,
+  au lieu de blocs convertis en texte. Il n'écoute que sur la télé elle-même, à une adresse tirée au hasard pour chaque film,
+  n'ouvre qu'une connexion vers le fournisseur et la ferme dès que le film s'arrête. Il ne sert qu'aux adresses `http` ; les
+  blocs restent en dernier secours.
 - Le bouton « Caster » que le navigateur de la Fire TV ajoutait en haut à gauche des vidéos a disparu.
 - **Démarrage des films** : moins de données lues avant la première image, surtout à la reprise. Le diagnostic donne le temps
   de chaque étape.

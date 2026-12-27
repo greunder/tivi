@@ -1,7 +1,9 @@
-// Un serveur qui interdit la lecture à la page : l'app lit le film par blocs, et le son Dolby est converti.
+// Un serveur qui interdit la lecture à la page : le relais de l'app (natif/film, compilé ici) lui passe le film, et le son
+// Dolby est converti. Avec BLOCS=1, l'app n'a pas ce relais : elle lit le film par blocs, en dernier secours.
 // Le fichier d'essai est un MP4 en H.265 avec un son E-AC-3 5.1, comme beaucoup de films HD.
-import {execFileSync} from 'node:child_process';
+import {execFileSync, spawn} from 'node:child_process';
 import http from 'node:http';
+import {createInterface} from 'node:readline';
 import {fileURLToPath} from 'node:url';
 import {pret, wait} from './base.mjs';
 const recus = {demandes: 0, octets: 0, plusGros: 0, natif: 0};
@@ -25,11 +27,24 @@ globalThis.XMLHttpRequest = class {
   }
   abort() { this.fini = true; this.q?.destroy(); }
 };
+const blocs = !!(process.env.BLOCS || process.argv[2] === 'blocs'), natif = racine + 'natif/film/', hote = racine + 'build/essais/film';
+let demander = async () => '', adresse = '';
+if (!blocs) {
+  execFileSync('c++', ['-std=c++17', '-O1', '-pthread', natif + 'test/hote.cpp', natif + 'kepler/Film.cpp', '-o', hote]);
+  const c = spawn(hote, {stdio: ['pipe', 'pipe', 'inherit']}); process.on('exit', () => c.kill());
+  const lignes = createInterface({input: c.stdout})[Symbol.asyncIterator](); let tour = Promise.resolve();
+  demander = t => tour = tour.then(async () => { c.stdin.write(t + '\n'); return (await lignes.next()).value; });
+}
+const film = {open: () => adresse, close: () => void demander('close'), status: () => '{}'};
 const coque = async ({send, oreilles}) => {
   await send('Runtime.addBinding', {name: '__coque'});
   await send('Page.addScriptToEvaluateOnNewDocument', {source: `{let f=window.fetch.bind(window),n=0;/* pas le relais de l'aperçu : la vraie règle du navigateur */Object.defineProperty(window,'fetch',{configurable:true,get:()=>f,set:v=>{if(n++)f=v}})}{const coque={postMessage:t=>__coque(t)};Object.defineProperty(window,'ReactNativeWebView',{get:()=>coque,set(){}})}window.__vegaNative=true;`});
-  const page = createRelay(expression => void send('Runtime.evaluate', {expression}), {exit() {}, play() { recus.natif++; }, command() {}});
-  oreilles['Runtime.bindingCalled'] = ({payload}) => page.receive(payload);
+  const page = createRelay(expression => void send('Runtime.evaluate', {expression}), {exit() {}, play() { recus.natif++; }, command() {}, film});
+  oreilles['Runtime.bindingCalled'] = async ({payload}) => {
+    // Dans l'app la réponse est immédiate ; ici le relais est un autre programme.
+    const m = JSON.parse(payload); if (m.type === 'film') adresse = await demander('open ' + m.url);
+    page.receive(payload);
+  };
 };
 const p = await pret(+(process.env.CDP ?? 9340), 4711, 'ferme', coque);
 const video = e => p.js(`document.querySelector('video')?.${e}`);
@@ -45,14 +60,17 @@ await wait(3000); const t1 = await video('currentTime'), s1 = await video('webki
 p.ok(s1 > 0, `le son Dolby est décodé : ${s1} octets`); p.ok(await video('videoWidth') > 0, 'l’image H.265 est là'); await wait(2000);
 p.ok(await video('currentTime') > t1 + 1.5 && await video('webkitAudioDecodedByteCount') > s1, 'image et son avancent ensemble');
 p.ok(await p.js(`!document.querySelector('.player-notice')?.innerText`), 'aucun avertissement de son');
-p.ok(recus.natif === 0, 'le lecteur de secours n’a pas servi'); p.ok(recus.plusGros <= 3 * 1024 * 1024 && recus.demandes > 0, `${recus.demandes} blocs, le plus gros ${(recus.plusGros / 1048576).toFixed(1)} Mo`);
+p.ok(recus.natif === 0, 'le lecteur de secours n’a pas servi'); if (blocs) p.ok(recus.plusGros <= 3 * 1024 * 1024 && recus.demandes > 0, `${recus.demandes} blocs, le plus gros ${(recus.plusGros / 1048576).toFixed(1)} Mo`);
+else { const e = JSON.parse(await demander('status')); p.ok(recus.demandes === 0 && e.bytes > 0, `aucun bloc par l’app, ${(e.bytes / 1048576).toFixed(1)} Mo par le relais`); }
 // Une seule connexion à la fois : l'abonnement peut n'en autoriser qu'une.
 const enMemeTemps = () => fetch(`http://127.0.0.1:${process.env.FOURNISSEUR ?? 4801}/journal`).then(r => r.json()).then(j => j.max);
-if (process.env.LONG) { const n = recus.octets, t = Date.now(), v = await video('currentTime'); await wait(15000);
-  console.log(`film long : ${((recus.octets - n) * 8 / (Date.now() - t) / 1000).toFixed(0)} Mb/s, lu ${(await video('currentTime') - v).toFixed(1)} s en 15 s, tampon ${await p.js(`(()=>{const v=document.querySelector('video');return (v.buffered.end(v.buffered.length-1)-v.currentTime).toFixed(1)})()`)} s`);
+if (process.env.LONG) { const n = recus.octets + (blocs ? 0 : JSON.parse(await demander('status')).bytes), t = Date.now(), v = await video('currentTime'); await wait(15000);
+  console.log(`film long : ${((recus.octets + (blocs ? 0 : JSON.parse(await demander('status')).bytes) - n) * 8 / (Date.now() - t) / 1000).toFixed(0)} Mb/s, lu ${(await video('currentTime') - v).toFixed(1)} s en 15 s, tampon ${await p.js(`(()=>{const v=document.querySelector('video');return (v.buffered.end(v.buffered.length-1)-v.currentTime).toFixed(1)})()`)} s`);
   for (const t of [300, 120, 500, 30]) { await p.js(`document.querySelector('video').currentTime = ${t}`); await wait(400); } await p.until(`document.querySelector('video').currentTime > 31`, 12000); }
 // Un saut loin dans le film.
 await p.js(`document.querySelector('video').currentTime = 45`); await p.until(`document.querySelector('video').currentTime > 45.8`, 12000); p.ok(true, 'un saut à 45 s repart');
 p.ok(await video('webkitAudioDecodedByteCount') > s1, 'le son suit après le saut');
 p.ok(await enMemeTemps() === 1, `connexions en même temps : ${await enMemeTemps()}`);
+if (!blocs) { await p.key('Back'); await wait(1200); const e = JSON.parse(await demander('status')); p.ok(e.open === 0, 'quitter le film ferme la connexion'); }
 p.bilan();
+process.exit();

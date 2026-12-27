@@ -5632,10 +5632,10 @@ index 46a8f90..a0c92cb 100644
      width: 100%;
 diff --git a/apps/tv/src/vega-bridge.ts b/apps/tv/src/vega-bridge.ts
 new file mode 100644
-index 0000000..46a61be
+index 0000000..978ee52
 --- /dev/null
 +++ b/apps/tv/src/vega-bridge.ts
-@@ -0,0 +1,297 @@
+@@ -0,0 +1,328 @@
 +/**
 + * Vega shell bridge. The page is packaged as file://, where providers without
 + * CORS headers cannot be read, so the React Native shell sends the requests.
@@ -5695,6 +5695,8 @@ index 0000000..46a61be
 +const BINARY = 'x-vega-binary';
 +/** A piece of a film: never the whole of it, whatever the server answers. */
 +const BLOCK = 'x-vega-block';
++/** Asks the app for an address on this device where the page may read a film. */
++const FILM = 'x-vega-film';
 +/** How long the page asks alone, and how long the shell may take to answer at all. */
 +const PAGE_MS = 2500;
 +const ACK_MS = 6000;
@@ -5825,6 +5827,29 @@ index 0000000..46a61be
 +            });
 +        });
 +
++    /** Not found when this app cannot: an older one, or a secure server. */
++    const filmAddress = (url: string, signal?: AbortSignal | null) =>
++        new Promise<Response>((resolve) => {
++            const id = ++next;
++            const none = () => {
++                clearTimeout(silent);
++                pending.delete(id);
++                resolve(new Response(null, { status: 404 }));
++            };
++            const silent = setTimeout(none, 1500);
++            signal?.addEventListener('abort', none, { once: true });
++            pending.set(id, {
++                parts: [],
++                received: 0,
++                resolve: (response) => {
++                    clearTimeout(silent);
++                    resolve(response);
++                },
++                reject: none,
++            });
++            send({ type: 'film', id, url, agent: navigator.userAgent });
++        });
++
 +    /**
 +     * The page asks first. When it is refused, or stays silent, the shell asks
 +     * too, and the first answer wins: neither way may hold the other up.
@@ -5896,6 +5921,12 @@ index 0000000..46a61be
 +        if (asked.has('x-vega-stream')) {
 +            asked.delete('x-vega-stream');
 +            return pageFetch(input, { ...init, headers: asked });
++        }
++        const film = asked.get(FILM);
++        if (film === 'open') return filmAddress(url, init.signal);
++        if (film) {
++            send({ type: 'filmEnd', address: film });
++            return Response.error();
 +        }
 +        if (asked.get(BLOCK) === 'stop') {
 +            send({ type: 'halt' });

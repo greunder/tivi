@@ -5,6 +5,7 @@ import {
   useKeplerBackHandler,
   usePreventHideSplashScreen,
 } from '@amazon-devices/react-native-kepler';
+import {RelaisFilm} from '@amazon-devices/relaisfilm';
 import {WebView} from '@amazon-devices/webview';
 import type {WebViewMethods} from '@amazon-devices/webview/dist/types/WebViewTypes';
 import {SEND_BACK, WATCH_BACK} from './back';
@@ -27,6 +28,7 @@ export const App = () => {
   const [relay] = useState(() =>
     createRelay(script => web.current?.injectJavaScript(script), {
       exit: exitApp,
+      film: RelaisFilm,
       play: setRequest,
       command: command => {
         if (command.action === 'stop') {

@@ -7,6 +7,10 @@ export interface Work {
   received: number;
   /** Milliseconds: for the server to begin, for its data, and to the page. */
   times: {blocks: number; waited: number; carried: number; passed: number};
+  /** Milliseconds before each answer of the server. */
+  answers: number[];
+  /** How the film comes, when not straight to the page. */
+  relayed: string;
 }
 const TICK = 250;
 /** Later than this, the page was held up long enough to be seen. */
@@ -73,7 +77,7 @@ export class Tally {
       return `Film: no picture after ${seconds(now - this.begun)} s`;
     }
     const span = Math.max(1, now - this.shown);
-    const {received, times} = this.work();
+    const {received, times, answers, relayed} = this.work();
     const {lost, drawn} = this.pictures();
     const paused = this.paused + (this.pausedAt ? now - this.pausedAt : 0);
     const parts = [
@@ -87,6 +91,13 @@ export class Tally {
         this.longest,
       )} s at most`,
     ];
+    if (answers.length) {
+      parts.push(
+        `${answers.length} openings, answered in ${seconds(
+          answers.reduce((sum, ms) => sum + ms, 0) / answers.length,
+        )} s, ${seconds(Math.max(...answers))} s at most${relayed}`,
+      );
+    }
     const {name, work, seconds: heard} = this.sound;
     if (work > 0 && heard > 0) {
       parts.push(`sound ${name} at ${((heard * 1000) / work).toFixed(1)}x`);

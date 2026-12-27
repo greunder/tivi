@@ -27,7 +27,8 @@
     "react-native": "0.83.0",
     "@amazon-devices/webview": "~4.0.0",
     "base64-js": "^1.5.1",
-    "@amazon-devices/react-native-w3cmedia": "~2.3.0"
+    "@amazon-devices/react-native-w3cmedia": "~2.3.0",
+    "@amazon-devices/relaisfilm": "file:./natif/film"
   },
   "engines": {
     "node": ">=20"

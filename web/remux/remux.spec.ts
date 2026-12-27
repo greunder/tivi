@@ -103,6 +103,9 @@ test('a server the page may not read is read in blocks by the app', async () => 
   let shut = 0;
   const ask = (async (_url: string, init: RequestInit) => {
     const headers = init.headers as Record<string, string>;
+    if (headers['x-vega-film']) {
+      return {ok: false};
+    }
     if (!headers['x-vega-block']) {
       shut++;
       throw new TypeError('Failed to fetch');
@@ -138,4 +141,114 @@ test('a server the page may not read is read in blocks by the app', async () => 
   await second.getSize();
   expect(shut).toBe(1);
   second.dispose();
+});
+
+/** A server closed to the page, and an app that hands its films on, or tries to. */
+const handing = (host: string, works: () => boolean, open = true) => {
+  const film = Uint8Array.from({length: 400_000}, (_, i) => i % 251);
+  const log: string[] = [];
+  let given = 0;
+  const ask = (async (url: string, init: RequestInit) => {
+    const headers = init.headers as Record<string, string>;
+    const from = Number(/\d+/.exec(headers.Range ?? '')?.[0]);
+    const head = new Headers({
+      'content-range': `bytes ${from}-399999/400000`,
+    });
+    if (headers['x-vega-film'] === 'open') {
+      log.push('open');
+      return {ok: open, text: async () => `http://127.0.0.1:1/${++given}`};
+    }
+    if (headers['x-vega-film']) {
+      log.push(`close ${headers['x-vega-film'].slice(-1)}`);
+      throw new TypeError('Failed to fetch');
+    }
+    if (headers['x-vega-block']) {
+      log.push('block');
+      const data = film.slice(
+        from,
+        Number(/-(\d+)/.exec(headers.Range)![1]) + 1,
+      );
+      return {status: 206, headers: head, arrayBuffer: async () => data.buffer};
+    }
+    if (url.includes(host)) {
+      log.push('page');
+      throw new TypeError('Failed to fetch');
+    }
+    log.push(`local ${from}`);
+    if (!works()) {
+      return {ok: false, status: 404, headers: new Headers()};
+    }
+    let left: Uint8Array | undefined = film.slice(from);
+    const read = async () => {
+      const value = left;
+      left = undefined;
+      return {done: !value, value};
+    };
+    return {
+      ok: true,
+      status: 206,
+      headers: head,
+      body: {getReader: () => ({read})},
+    };
+  }) as unknown as typeof fetch;
+  return {
+    log,
+    film,
+    reader: () => new FileReader(`http://${host}/a.mkv`, ask, () => true),
+  };
+};
+
+test('the app hands on the film of a server closed to the page, without blocks', async () => {
+  const {log, film, reader} = handing('handed.test', () => true);
+  const first = reader();
+  expect(await first.getSize()).toBe(400_000);
+  expect([...(await first.read(390_000, 390_005))]).toEqual([
+    ...film.slice(390_000, 390_005),
+  ]);
+  expect(first.relayed).toBe(', handed on by the app');
+  first.dispose();
+  expect(log).toEqual(['page', 'open', 'local 0', 'close 1']);
+  const second = reader();
+  await second.getSize();
+  second.dispose();
+  expect(log.slice(4)).toEqual(['open', 'local 0', 'close 2']);
+});
+
+test('blocks still serve when the app cannot hand the film on', async () => {
+  const older = handing('older.test', () => true, false);
+  const one = older.reader();
+  expect(await one.getSize()).toBe(400_000);
+  one.dispose();
+  expect(older.log.slice(0, 3)).toEqual(['page', 'open', 'block']);
+  const broken = handing('broken.test', () => false);
+  const two = broken.reader();
+  expect(await two.getSize()).toBe(400_000);
+  two.dispose();
+  expect(broken.log.slice(0, 5)).toEqual([
+    'page',
+    'open',
+    'local 0',
+    'close 1',
+    'block',
+  ]);
+});
+
+test('a film whose address was taken asks for a new one', async () => {
+  let works = true;
+  const {log, reader} = handing('taken.test', () => works);
+  const film = reader();
+  await film.getSize();
+  works = false;
+  const again = film.read(0, 10).then(() => film.read(300_000, 300_010));
+  await again;
+  film.dispose();
+  // The rest of the film was already here: only a new film asks anew.
+  works = false;
+  const next = reader();
+  const size = next.getSize();
+  setTimeout(() => (works = true), 100);
+  expect(await size).toBe(400_000);
+  next.dispose();
+  expect(log.filter((what) => what === 'open').length).toBeGreaterThan(2);
+  expect(log).not.toContain('block');
 });

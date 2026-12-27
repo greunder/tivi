@@ -62,6 +62,8 @@ Voyez la [politique de confidentialité](CONFIDENTIALITE.md).
 
 - `src/App.tsx` affiche la page de `assets/` dans la WebView de Vega.
 - `src/relay.ts` envoie les requêtes que la WebView refuse (serveurs sans en-têtes CORS).
+- `natif/film/` passe à la page, sur la télé même, les films de ces serveurs. À compiler avant l'app :
+  `(cd natif/film && npm run build)`.
 - `web/remux/` lit les films et épisodes (MKV, MP4) dans la page : une seule connexion au serveur,
   l'image est copiée telle quelle et le son Dolby, DTS ou MP3 est décodé puis converti en Opus.
   `web/build.sh` le compile vers `assets/remux.js`, avec `sound-dts.js` et `sound-truehd.js`, chargés au besoin. Il permet de choisir la piste audio
