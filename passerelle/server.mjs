@@ -179,16 +179,18 @@ function pairWith(code) {
   return false;
 }
 /** The page's key for the right code. A few wrong ones end the code. */
-function openWith(typed) {
+function openWith(typed, here) {
   const code = String(typed).replace(/\s/g, '');
-  if (pairWith(code)) {
+  if (here && pairWith(code)) {
     return {key: state.key};
   }
   if (!opening || Date.now() > opening.until) {
     opening = undefined;
     throw new Refusal(
       403,
-      'Ce code n’est pas valable. Affichez-en un nouveau sur la télé.',
+      here
+        ? 'Ce code n’est pas valable. Affichez-en un nouveau sur la télé.'
+        : 'Ce code n’est pas valable ici. Affichez-en un nouveau sur la télé. Pour associer une télé, ouvrez cette page sur l’ordinateur où la passerelle est ouverte.',
     );
   }
   if (!equal(code, opening.code)) {
