@@ -1,5 +1,11 @@
 # Versions
 
+## À venir
+
+- **Installateur Fire TV** : une version de tivi plus ancienne que la 1.2.4 est installée avec sa propre passerelle, car elle ne
+  sert pas encore sa page. L'installateur le dit au lieu d'annoncer le contraire.
+- **Guide PDF** : la commande est la même que dans le README, et se copie sans être coupée.
+
 ## 1.2.4 — pré-version
 
 - **Sécurité : quittez la 1.2.3.** Avec sa passerelle ouverte sur l'ordinateur, un appareil du même réseau pouvait s'associer
