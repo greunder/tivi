@@ -29,7 +29,9 @@ puis double-cliquez sur « Installer Tivi ». Le [guide illustré](docs/INSTALLA
 **Avec une commande**, sur Mac ou Linux, au même réseau que la Fire TV :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/greunder/tivi/v1.2.4/install.sh | TIVI_DEPOT=https://github.com/greunder/tivi/releases/download/v1.2.4 bash
+curl -fsSL https://raw.githubusercontent.com/greunder/tivi/v1.2.4/install.sh |
+TIVI_DEPOT=https://github.com/greunder/tivi/releases/download/v1.2.4 \
+bash
 ```
 
 La commande installe ce qui manque, trouve la Fire TV, et y installe tivi. La première fois,

@@ -23,6 +23,8 @@ rm -rf "$sortie"
 mkdir -p "$sortie"
 cp build/armv7-release/tivi_armv7.vpkg build/aarch64-release/tivi_aarch64.vpkg "$sortie/"
 COPYFILE_DISABLE=1 tar --no-xattrs -czf "$sortie/passerelle.tar.gz" --no-mac-metadata --exclude '*test.mjs' --exclude '._*' passerelle
-outils/installation/paquet.sh "$sortie/Installer-Tivi.zip"
-(cd "$sortie" && shasum -a 256 tivi_* passerelle.tar.gz Installer-Tivi.zip >SHA256SUMS)
+# Refait à chaque fois : un ancien PDF garderait une ancienne commande.
+python3 outils/installation/guide.py "$sortie/Guide-installation.pdf"
+outils/installation/paquet.sh "$sortie/Installer-Tivi.zip" "$sortie" "$sortie/Guide-installation.pdf"
+(cd "$sortie" && shasum -a 256 tivi_* passerelle.tar.gz Installer-Tivi.zip Guide-installation.pdf >SHA256SUMS)
 ls -l "$sortie"

@@ -22,10 +22,11 @@ case "$*" in
     if [ -s "$E/reponses" ]; then
       r="$(head -1 "$E/reponses")"; sed -i '' 1d "$E/reponses"; echo "$r"; case "$r" in *successfully*) ;; *) exit 1;; esac
     else echo "Using vendor: Demo"; echo "✓ Device enabled successfully"; fi;;
-  "exec vpt info "*) echo "tivi com.example.tivi v1.2.4 b69 1";;
+  "exec vpt info "*) lu="$(sed -n 's/^paquet //p' "$4")"; echo "tivi com.example.tivi ${lu:-v1.2.4 b69} 1";;
   "exec vda -s "*"vpm info"*) [ ! -e "$E/version" ] || printf 'version: %s\nbuild number: %s\n' $(cat "$E/version");;
   "device install-app "*)
-    if [ -e "$E/refus" ]; then rm "$E/refus"; echo "Error: install failed (storage)"; else echo 1.2.4 69 > "$E/version"; fi;;
+    if [ -e "$E/refus" ]; then rm "$E/refus"; echo "Error: install failed (storage)"; else
+      lu="$(sed -n 's/^paquet v\(.*\) b\(.*\)/\1 \2/p' "$6")"; echo "${lu:-1.2.4 69}" > "$E/version"; fi;;
   "device installed-apps "*) [ ! -e "$E/version" ] || echo com.example.tivi.main;;
 esac
 '''
@@ -38,7 +39,13 @@ CURL = r'''#!/bin/bash
 case "$*" in
   *127.0.0.1:4780*) [ -e "$ETAT/passerelle-ouverte" ];;
   *file://*) exec /usr/bin/curl "$@";;
-  *releases/latest*) exit 22;;
+  *github.com/greunder/tivi/releases/*)
+    # Les publications inventées par l'essai, aux vraies adresses.
+    for a in "$@"; do case "$a" in https://*) u="${a#*/releases/}";; esac; done
+    echo "publication $u" >> "$ETAT/journal"
+    case "$u" in latest/download/*) u="$(cat "$ETAT/latest" 2>/dev/null)/${u##*/}";; download/*) u="${u#download/}";; *) exit 22;; esac
+    [ -f "$ETAT/publications/$u" ] || exit 22
+    while [ $# -gt 0 ]; do [ "$1" != -o ] || exec cp "$ETAT/publications/$u" "$2"; shift; done; exit 2;;
   *) echo "curl $*" >> "$ETAT/journal"; [ ! -e "$ETAT/sans-internet" ];;
 esac
 '''
@@ -96,6 +103,7 @@ class Essai:
         debut, sortie = time.time(), b''
         pid, fd = pty.fork()
         if pid == 0:
+            signal.signal(signal.SIGINT, signal.SIG_DFL)  # lancé en arrière-plan, l'essai ferait ignorer Ctrl + C
             os.execve('/bin/bash', ['bash', str(self.livre / 'Installer Tivi.command')], self.env)
         lu, suite, code = 0, list(suite), None
         try:
@@ -130,6 +138,31 @@ class Essai:
     def journal(self):
         f = self.etat / 'journal'
         return f.read_text() if f.exists() else ''
+
+
+def publier(e, version, build, passerelle=True):
+    """Une publication GitHub inventée : le nom des fichiers ne dit jamais leur version."""
+    d = e.etat / 'publications' / f'v{version}'; d.mkdir(parents=True)
+    noms = ['tivi_armv7.vpkg', 'tivi_aarch64.vpkg']
+    for n in noms:
+        (d / n).write_text(f'paquet v{version} b{build}\n')
+    if passerelle:
+        p = e.dossier / f'source-{version}' / 'passerelle'; p.mkdir(parents=True)
+        (p / 'server.mjs').write_text(f'passerelle {version}'); (p / 'Passerelle tivi.command').write_text('')
+        (p / 'update.mjs').write_text(age(version, build if version == '1.2.4' else None))
+        subprocess.run(['tar', '-czf', d / 'passerelle.tar.gz', '-C', p.parent, 'passerelle'], check=True)
+        noms.append('passerelle.tar.gz')
+    (d / 'SHA256SUMS').write_text(''.join(f'{hashlib.sha256((d / n).read_bytes()).hexdigest()}  {n}\n' for n in noms))
+
+
+def commande(e, *options, depot=None):
+    """« curl … | bash » : le script arrive par l'entrée, sans dossier autour de lui."""
+    e.ecrire('cle', CLE); e.ecrire('latest', 'v1.2.0')
+    env = {**e.env, **({'TIVI_DEPOT': depot} if depot else {})}
+    r = subprocess.run(['/bin/bash', '-s', '--', *options], input=(RACINE / 'install.sh').read_bytes(), env=env, cwd=e.dossier,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=LIMITE)
+    e.texte = nettoyer(r.stdout)
+    return r.returncode
 
 
 def nettoyer(b):
@@ -322,6 +355,65 @@ def essai_version_perso(e):
     e.ecrire('cle', CLE); e.ecrire('version', '1.2.4 1071')
     assert e.lancer([(ALLUMEE, ''), (LIBRE, '')]) == 0
     voir(e, 'version personnelle', 'DTS', absent=('Tivi est installée',)); assert 'install-app' not in e.journal()
+
+
+OUVRE_ELLE_MEME = "La télé l'ouvre elle-même"
+TAG = 'https://github.com/greunder/tivi/releases/download/v1.2.4'
+
+
+def lire_passerelle(e):
+    f = e.maison / 'tivi/passerelle/server.mjs'
+    return f.read_text() if f.exists() else None
+
+
+def essai_commande_latest(e):
+    """« latest » est la 1.2.0 : sa passerelle arrive avec elle, et rien ne dit que la télé sert la page."""
+    publier(e, '1.2.0', 14); publier(e, '1.2.4', 72)
+    assert commande(e) == 0
+    voir(e, 'tivi 1.2.0 ne sert pas encore sa page', "Elle s'ouvre", absent=(OUVRE_ELLE_MEME, 'QR code'))
+    assert (e.etat / 'version').read_text().split() == ['1.2.0', '14'] and lire_passerelle(e) == 'passerelle 1.2.0'
+
+
+def essai_commande_latest_avec_passerelle(e):
+    """Une passerelle plus ancienne est mise à niveau ; une plus récente est gardée."""
+    publier(e, '1.2.0', 14)
+    for presente, attendue in (('1.1.0', 'passerelle 1.2.0'), ('1.2.4', 'en place')):
+        (e.etat / 'version').unlink(missing_ok=True); shutil.rmtree(e.maison / 'tivi', ignore_errors=True)
+        avec_passerelle(e, presente, 72 if presente == '1.2.4' else None); (e.etat / 'version').unlink()
+        assert commande(e) == 0
+        voir(e, 'tivi 1.2.0 ne sert pas encore sa page', absent=(OUVRE_ELLE_MEME,)); assert lire_passerelle(e) == attendue
+
+
+def essai_commande_sans_passerelle(e):
+    """Refusée ou introuvable : c'est dit, et l'app est installée quand même."""
+    publier(e, '1.2.0', 14, passerelle=False)
+    assert commande(e) == 0
+    voir(e, "n'a pas pu être téléchargée", 'avec la télécommande', absent=(OUVRE_ELLE_MEME, 'QR code')); assert lire_passerelle(e) is None
+    (e.etat / 'version').unlink(); assert commande(e, '--sans-passerelle') == 0
+    voir(e, "Elle n'est pas installée, comme demandé", absent=(OUVRE_ELLE_MEME, 'QR code')); assert lire_passerelle(e) is None
+
+
+def essai_commande_tag(e):
+    """La commande du README : la 1.2.4 sert sa page, l'ordinateur ne reçoit rien."""
+    publier(e, '1.2.0', 14); publier(e, '1.2.4', 72)
+    assert commande(e, depot=TAG) == 0
+    voir(e, OUVRE_ELLE_MEME, 'QR code', absent=('ne sert pas encore',)); assert lire_passerelle(e) is None
+    assert (e.etat / 'version').read_text().split() == ['1.2.4', '72']
+
+
+def essai_commande_tag_avec_passerelle(e):
+    """Une passerelle déjà là est tenue à jour, comme avant."""
+    publier(e, '1.2.4', 72); avec_passerelle(e, '1.2.3', 67)
+    assert commande(e, depot=TAG) == 0
+    voir(e, 'Passerelle dans', absent=('ne sert pas encore',)); assert lire_passerelle(e) == 'passerelle 1.2.4'
+
+
+def essai_commande_paquet_ancien(e):
+    """Un vieux paquet donné à la main, avec les fichiers de la 1.2.4 : la passerelle vient de la version du paquet."""
+    publier(e, '1.2.0', 14); publier(e, '1.2.4', 72)
+    p = e.dossier / 'tivi 1.2.4.vpkg'; p.write_text('paquet v1.2.0 b14\n')  # le nom ment
+    assert commande(e, '--paquet', str(p), depot=TAG) == 0
+    voir(e, 'tivi 1.2.0 ne sert pas encore sa page'); assert lire_passerelle(e) == 'passerelle 1.2.0'
 
 
 def essai_a_jour(e):

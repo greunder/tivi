@@ -118,7 +118,9 @@ est gardée telle quelle.
 Pour ceux qui connaissent le Terminal :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/greunder/tivi/v1.2.4/install.sh | TIVI_DEPOT=https://github.com/greunder/tivi/releases/download/v1.2.4 bash
+curl -fsSL https://raw.githubusercontent.com/greunder/tivi/v1.2.4/install.sh |
+TIVI_DEPOT=https://github.com/greunder/tivi/releases/download/v1.2.4 \
+bash
 ```
 
 | Option | Effet |
@@ -133,7 +135,9 @@ curl -fsSL https://raw.githubusercontent.com/greunder/tivi/v1.2.4/install.sh | T
 Les options s'ajoutent ainsi :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/greunder/tivi/v1.2.4/install.sh | TIVI_DEPOT=https://github.com/greunder/tivi/releases/download/v1.2.4 bash -s -- --tv 192.168.1.20
+curl -fsSL https://raw.githubusercontent.com/greunder/tivi/v1.2.4/install.sh |
+TIVI_DEPOT=https://github.com/greunder/tivi/releases/download/v1.2.4 \
+bash -s -- --tv 192.168.1.20
 ```
 
 ## Android TV et Google TV

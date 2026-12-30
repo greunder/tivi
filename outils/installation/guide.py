@@ -10,7 +10,7 @@ STYLE = '''@page{size:A4;margin:17mm 16mm}body{font:12.5pt/1.5 -apple-system,Hel
 h2{font-size:17pt;margin-top:1.5em}h3{font-size:13.5pt}h1,h2,h3{break-after:avoid;color:#4a2a8f}img{display:block;max-width:88%;margin:8px auto;border-radius:6px;break-inside:avoid}
 p:has(+p>img:only-child){break-after:avoid}p,li,tr,blockquote{break-inside:avoid}table{border-collapse:collapse;width:100%}td,th{border:1px solid #cdc8dc;padding:7px 9px;text-align:left;vertical-align:top}
 th{background:#efebf8}td:first-child{width:36%}blockquote{margin:12px 0;padding:8px 16px;background:#fff3d6;border-left:5px solid #d99a00}code{font:10.5pt Menlo;background:#f2f0f6;padding:1px 4px}
-pre{white-space:pre-wrap;background:#f2f0f6;padding:10px;border-radius:6px}pre code{padding:0}.page{break-before:page}a{color:#4a2a8f}'''
+pre{white-space:pre-wrap;background:#f2f0f6;padding:10px;border-radius:6px}pre code{padding:0;font-size:9pt}.page{break-before:page}a{color:#4a2a8f}'''
 
 
 def page(nom):
@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as d:
     chrome = subprocess.Popen([CHROME, '--headless=new', f'--user-data-dir={d}/c', '--no-first-run', '--no-pdf-header-footer',
                                '--disable-background-networking', f'--print-to-pdf={sortie}', f.as_uri()],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    fin = time.time() + 40
+    fin = time.time() + 120
     while time.time() < fin and not (sortie.exists() and sortie.read_bytes().rstrip().endswith(b'%%EOF')):
         time.sleep(.3)
     chrome.terminate()

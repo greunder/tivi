@@ -2,6 +2,7 @@
 # Installe tivi sur une Fire TV Vega OS, du premier démarrage à l'ouverture de l'app.
 #
 #   curl -fsSL https://raw.githubusercontent.com/greunder/tivi/main/install.sh | bash
+#   (la dernière version stable ; pour une pré-version, voir la commande du README)
 #
 # Options (avec curl : « | bash -s -- --tv 192.168.1.20 ») :
 #   --tv ADRESSE       adresse IP de la Fire TV (sinon elle est cherchée sur le réseau)
@@ -16,6 +17,7 @@
 set -uo pipefail
 
 APP=com.example.tivi.main
+PUBLICATIONS="${TIVI_PUBLICATIONS:-https://github.com/greunder/tivi/releases/download}"
 DEPOT="${TIVI_DEPOT:-https://github.com/greunder/tivi/releases/latest/download}"
 OUTILS_AMAZON=https://sdk-installer.vega.labcollab.net/get_vvm.sh
 CHEZ_MOI="$HOME/tivi"
@@ -361,10 +363,39 @@ plus_ancien() {
   }'
 }
 
+# Version écrite dans le paquet lui-même ; rien si elle n'a pas pu être lue.
+version_paquet() {
+  vega exec vpt info "$PAQUET" 2>/dev/null </dev/null | sed -n 's/.* v\([0-9]*\.[0-9]*\.[0-9]*\) b[0-9].*/\1/p' | head -n 1
+}
+
+# Avant la 1.2.4, la télé ne sert pas la page : il faut la passerelle de la même version sur l'ordinateur.
+passerelle_ancienne() {
+  local v="$1" nouvelle="$TMP/nouvelle/passerelle"
+  mkdir -p "$TMP/nouvelle"
+  if ! telecharger passerelle.tar.gz || ! tar -xzf "$TMP/passerelle.tar.gz" -C "$TMP/nouvelle" ||
+    [ "$(age_passerelle "$nouvelle" | cut -d. -f1-3)" != "$v" ]; then
+    # Les fichiers utilisés sont d'une autre version : ceux de la $v sont dans sa propre publication.
+    rm -rf "$TMP/nouvelle" "$TMP/passerelle.tar.gz" "$TMP/SHA256SUMS"
+    mkdir "$TMP/nouvelle"
+    DEPOT="$PUBLICATIONS/v$v"
+    telecharger passerelle.tar.gz && tar -xzf "$TMP/passerelle.tar.gz" -C "$TMP/nouvelle" &&
+      [ "$(age_passerelle "$nouvelle" | cut -d. -f1-3)" = "$v" ]
+  fi
+}
+
 passerelle() {
-  local dossier
+  local dossier version
   etape "5/5  Passerelle web"
-  if [ -n "$SANS_PASSERELLE" ]; then
+  version="$(version_paquet)"
+  if [ -n "$version" ] && plus_ancien "$version" 1.2.4; then
+    ANCIENNE="$version"
+    info "tivi $version ne sert pas encore sa page : il faut la passerelle sur cet ordinateur."
+    if [ -n "$SANS_PASSERELLE" ]; then
+      info "Elle n'est pas installée, comme demandé."
+      return
+    fi
+    AVEC_PASSERELLE=1
+  elif [ -n "$SANS_PASSERELLE" ]; then
     info "Ignorée, comme demandé."
     return
   fi
@@ -373,11 +404,11 @@ passerelle() {
     ok "La télé l'ouvre elle-même : rien à installer sur cet ordinateur"
     return
   fi
-  if [ -n "$ICI" ]; then
+  if [ -n "$ICI" ] && [ -z "$ANCIENNE" ]; then
     dossier="$ICI/passerelle"
-  elif telecharger passerelle.tar.gz; then
+  elif if [ -n "$ANCIENNE" ]; then passerelle_ancienne "$version"; else telecharger passerelle.tar.gz; fi; then
     dossier="$CHEZ_MOI/passerelle"
-    mkdir "$TMP/nouvelle" && tar -xzf "$TMP/passerelle.tar.gz" -C "$TMP/nouvelle" ||
+    [ -n "$ANCIENNE" ] || { mkdir "$TMP/nouvelle" && tar -xzf "$TMP/passerelle.tar.gz" -C "$TMP/nouvelle"; } ||
       erreur "La passerelle téléchargée n'a pas pu être ouverte."
     if plus_ancien "$(age_passerelle "$TMP/nouvelle/passerelle")" "$(age_passerelle "$dossier")"; then
       ok "La passerelle de cet ordinateur est plus à jour que celle-ci : elle est gardée"
@@ -385,6 +416,12 @@ passerelle() {
       mkdir -p "$CHEZ_MOI" && tar -xzf "$TMP/passerelle.tar.gz" -C "$CHEZ_MOI" ||
         erreur "La passerelle n'a pas pu être copiée dans $CHEZ_MOI."
     fi
+  elif [ -n "$ANCIENNE" ]; then
+    ANCIENNE=''
+    info "La passerelle de tivi $version n'a pas pu être téléchargée. L'app marche sans elle :" \
+      "ajoutez votre playlist avec la télécommande, ou relancez cette commande plus tard."
+    SANS_PAGE=1
+    return
   else
     info "Non disponible pour l'instant : l'app marche sans elle."
     return
@@ -401,7 +438,7 @@ passerelle() {
 
 main() {
   local adresse=''
-  PAQUET='' COMPILER='' AVEC_PASSERELLE='' SANS_PASSERELLE='' SANS_OUVRIR='' REMPLACER_PERSO='' TV='' ARCH='' ICI=''
+  PAQUET='' COMPILER='' AVEC_PASSERELLE='' SANS_PASSERELLE='' SANS_OUVRIR='' REMPLACER_PERSO='' ANCIENNE='' SANS_PAGE='' TV='' ARCH='' ICI=''
   while [ $# -gt 0 ]; do
     case "$1" in
       --tv | --paquet)
@@ -434,7 +471,13 @@ main() {
   passerelle
 
   etape "Terminé"
-  info "Sur la télé : ajoutez votre playlist, ou Réglages > Passerelle web, puis scannez le QR code avec votre téléphone."
+  if [ -n "$SANS_PAGE" ] || { [ -n "$ANCIENNE" ] && [ -n "$SANS_PASSERELLE" ]; }; then
+    info "Sur la télé : ajoutez votre playlist avec la télécommande."
+  elif [ -n "$ANCIENNE" ]; then
+    info "Sur la télé : ajoutez votre playlist, ou gérez-la depuis la passerelle ouverte sur cet ordinateur."
+  else
+    info "Sur la télé : ajoutez votre playlist, ou Réglages > Passerelle web, puis scannez le QR code avec votre téléphone."
+  fi
   info "Mode d'emploi : https://github.com/greunder/tivi/blob/main/docs/UTILISATION.md"
 }
 
