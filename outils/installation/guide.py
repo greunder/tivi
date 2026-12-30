@@ -18,6 +18,8 @@ def page(nom):
     t = t.replace('](EN-CAS-DE-PROBLEME.md)', '](#aide)').replace('](INSTALLATION.md#', '](#')
     t = re.sub(r'\]\((?:\.\./)([A-Z]+\.md)\)', rf']({WEB}\1)', t).replace('](UTILISATION.md)', f']({WEB}docs/UTILISATION.md)')
     t = t.replace('« ', '«\u00a0').replace(' »', '\u00a0»')
+    # Un bloc de code dans une liste : cette bibliothèque écrirait « text » devant l'adresse.
+    t = re.sub(r'\n+ +```\w*\n +(.+)\n +```', r'<br>`\1`', t)
     return markdown.markdown(t, extensions=['tables', 'fenced_code', 'sane_lists'])
 
 
