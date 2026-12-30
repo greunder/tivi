@@ -1,10 +1,71 @@
 /** Asks providers and TMDB on behalf of the page. */
+import {AsyncLocalStorage} from 'node:async_hooks';
+import dns from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
+import {BlockList, isIP} from 'node:net';
+import {networkInterfaces} from 'node:os';
 import {createGunzip, createInflate} from 'node:zlib';
+import {createLists, told as explained} from './lists.mjs';
 
 const AGENT = 'Mozilla/5.0 (Linux) AppleWebKit/537.36 Chrome/120 Safari/537.36';
 const LIMIT = 200 * 1024 * 1024;
+
+/**
+ * True while it works for the phone of a TV apart, which nobody accepted: it
+ * may not make this computer read its own services, nor those behind a VPN.
+ */
+export const limited = new AsyncLocalStorage();
+const inside = new BlockList();
+for (const [net, bits] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['224.0.0.0', 3],
+]) {
+  inside.addSubnet(net, bits);
+}
+const outside6 = new BlockList();
+outside6.addSubnet('2000::', 3, 'ipv6');
+export function reachable(address, interfaces = networkInterfaces()) {
+  const ip = address.replace(/^::ffff:(?=\d+\.)/i, '');
+  const all = Object.values(interfaces).flat();
+  if (all.some((entry) => entry.address === ip)) {
+    return false;
+  }
+  if (isIP(ip) === 6) {
+    return outside6.check(ip, 'ipv6');
+  }
+  if (!inside.check(ip)) {
+    return isIP(ip) === 4;
+  }
+  // A server at home, on the network of the phones and TVs themselves.
+  return all.some((entry) => {
+    if (entry.family !== 'IPv4' || entry.internal || !/^192\.168\./.test(entry.address)) {
+      return false;
+    }
+    const near = new BlockList();
+    near.addSubnet(entry.address, Number(entry.cidr?.split('/')[1] ?? 32));
+    return near.check(ip);
+  });
+}
+const lookup = (name, options, done) =>
+  dns.lookup(name, {...options, all: true}, (error, found = []) => {
+    const bad = error ?? (found.every(({address}) => reachable(address)) ? null : new Error('forbidden'));
+    if (bad) {
+      done(bad);
+    } else if (options.all) {
+      done(null, found);
+    } else {
+      done(null, found[0].address, found[0].family);
+    }
+  });
 
 /** The text at an address; errors never carry it, as it holds the password. */
 export function read(address, headers = {}, hops = 0) {
@@ -20,6 +81,11 @@ export function read(address, headers = {}, hops = 0) {
       reject(new Error('Adresse non valable.'));
       return;
     }
+    const host = url.hostname.replace(/^\[|\]$/g, '');
+    if (limited.getStore() && isIP(host) && !reachable(host)) {
+      reject(new Error('Cette adresse n’est pas autorisée.'));
+      return;
+    }
     const request = (url.protocol === 'https:' ? https : http).get(
       url,
       {
@@ -29,6 +95,7 @@ export function read(address, headers = {}, hops = 0) {
           ...headers,
         },
         insecureHTTPParser: true,
+        ...(limited.getStore() ? {lookup} : {}),
       },
       (reply) => {
         const {statusCode = 0} = reply;
@@ -81,192 +148,40 @@ export function read(address, headers = {}, hops = 0) {
     request.setTimeout(30000, () => request.destroy(new Error('late')));
     request.on('error', (error) =>
       reject(
-        new Error(
-          error.message === 'late'
-            ? "Le serveur n'a pas répondu à temps."
-            : 'Le serveur est injoignable.',
-        ),
+        error.message === 'forbidden'
+          ? new Error('Cette adresse n’est pas autorisée.')
+          : Object.assign(
+              new Error(
+                error.message === 'late'
+                  ? "Le serveur n'a pas répondu à temps."
+                  : 'Le serveur est injoignable.',
+              ),
+              {why: error.message === 'late' ? 'late' : error.code || 'lost'},
+            ),
       ),
     );
   });
 }
 
-async function xtream(source, action, extra = {}) {
-  const url = new URL(`${source.url.replace(/\/+$/, '')}/player_api.php`);
-  for (const [name, value] of Object.entries({
-    username: source.username,
-    password: source.password,
-    ...(action ? {action} : {}),
-    ...extra,
-  })) {
-    url.searchParams.set(name, value);
-  }
-  try {
-    return JSON.parse(await read(url.href));
-  } catch (error) {
-    if ([401, 403, 511, 512].includes(error.status)) {
-      throw new Error('Le fournisseur refuse ces identifiants.');
-    }
-    throw error instanceof SyntaxError
-      ? new Error('Ce serveur ne répond pas comme un compte Xtream.')
-      : error;
-  }
-}
+/** Whether names are found at all: the one asked is where updates come from. */
+const online = () =>
+  new Promise((done) => {
+    const timer = setTimeout(() => done(false), 4000);
+    dns.lookup('github.com', (error) => {
+      clearTimeout(timer);
+      done(!error);
+    });
+  });
 
-const VOD = /\.(mp4|mkv|avi|mov|m4v|wmv|flv|webm)(\?|$)/i;
-/** Entries of a playlist: name, group and kind, as the TV app sorts them. */
-export function parsePlaylist(text) {
-  const entries = [];
-  let name = '';
-  let group = '';
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (/^#EXTINF/i.test(line)) {
-      group = /group-title="([^"]*)"/i.exec(line)?.[1] ?? '';
-      name = line
-        .replace(/"[^"]*"/g, '')
-        .split(',')
-        .slice(1)
-        .join(',')
-        .trim();
-    } else if (/^#EXTGRP:/i.test(line)) {
-      group ||= line.slice(8).trim();
-    } else if (line && !line.startsWith('#')) {
-      const vod =
-        !/^[a-z]+:\/\/[^/]+\/live\//i.test(line) &&
-        (VOD.test(line) || /\/(movies?|vod|series)\//i.test(line));
-      entries.push({name, group, url: line, kind: vod ? 'movie' : 'live'});
-      name = group = '';
-    }
-  }
-  return entries;
-}
-const playlists = new Map();
-async function playlist(source) {
-  const kept = playlists.get(source.url);
-  if (kept && Date.now() - kept.at < 600000) {
-    return kept.entries;
-  }
-  const entries = parsePlaylist(await read(source.url));
-  if (!entries.length) {
-    throw new Error('Cette adresse ne contient pas de playlist.');
-  }
-  playlists.clear();
-  playlists.set(source.url, {at: Date.now(), entries});
-  return entries;
-}
-
-const TYPES = {live: 'live', movie: 'vod', series: 'series'};
-const names = new Intl.Collator('fr', {numeric: true});
-
-export async function categories(source, kind) {
-  if (source.provider === 'm3u') {
-    const counts = new Map();
-    for (const entry of await playlist(source)) {
-      if (entry.kind === kind && entry.group) {
-        counts.set(entry.group, (counts.get(entry.group) ?? 0) + 1);
-      }
-    }
-    return [...counts].map(([id, count]) => ({id, name: id, count}));
-  }
-  const rows = await xtream(source, `get_${TYPES[kind]}_categories`);
-  if (!Array.isArray(rows)) {
-    throw new Error("Le fournisseur n'a pas envoyé ses catégories.");
-  }
-  return rows.map((row) => ({
-    id: String(row.category_id),
-    name: String(row.category_name ?? ''),
-  }));
-}
-
-const MARKS = String.raw`(?:[\p{So}•·=*#~_–—-]\s*){2,}`;
-const FRAMED = new RegExp(String.raw`^\s*${MARKS}.*?${MARKS}$`, 'u');
-/** A title among the channels, which the TV leaves out too. */
-export const isHeading = (name) =>
-  FRAMED.test(name) || /^\s*\|[^|]*\|\s*$/.test(name);
-
-/** Every channel, under the id by which the TV knows it. */
-export async function channels(source) {
-  if (source.provider === 'm3u') {
-    return (await playlist(source))
-      .filter(({kind, name}) => kind === 'live' && !isHeading(name))
-      .map(({url, name, group}) => ({id: url, name, category: group}));
-  }
-  const rows = await xtream(source, 'get_live_streams');
-  if (!Array.isArray(rows)) {
-    throw new Error("Le fournisseur n'a pas envoyé ses chaînes.");
-  }
-  return rows
-    .map((row) => ({
-      id: String(row.stream_id ?? row.id ?? ''),
-      name: String(row.name ?? ''),
-      category: String(row.category_id ?? ''),
-    }))
-    .filter(({name}) => !isHeading(name));
-}
-
-export async function titles(source, kind, category) {
-  const rows =
-    source.provider === 'm3u'
-      ? (await playlist(source)).filter(
-          (entry) => entry.kind === kind && entry.group === category,
-        )
-      : await xtream(
-          source,
-          kind === 'series' ? 'get_series' : `get_${TYPES[kind]}_streams`,
-          {category_id: category},
-        );
-  if (!Array.isArray(rows)) {
-    throw new Error("Le fournisseur n'a pas envoyé cette liste.");
-  }
-  const all = rows
-    // Some servers ignore the category and send everything.
-    .filter(
-      (row) =>
-        source.provider === 'm3u' ||
-        row.category_id === undefined ||
-        String(row.category_id) === category,
-    )
-    .map((row) => String(row.name ?? row.title ?? ''))
-    .filter(Boolean);
-  return {
-    total: all.length,
-    titles: (kind === 'live' ? all : all.sort(names.compare)).slice(0, 200),
-  };
-}
-
-export async function check(source) {
-  if (source.provider === 'm3u') {
-    return {text: `Playlist lue : ${(await playlist(source)).length} titres.`};
-  }
-  const {user_info: user} = Object(await xtream(source, ''));
-  if (!user || String(user.auth) === '0') {
-    throw new Error('Le fournisseur refuse ces identifiants.');
-  }
-  const until = Number(user.exp_date)
-    ? ` jusqu'au ${new Date(user.exp_date * 1000).toLocaleDateString('fr-FR')}`
-    : '';
-  const lines = Number(user.max_connections);
-  if (user.status && user.status !== 'Active') {
-    throw new Error(`Compte reconnu, mais son état est « ${user.status} ».`);
-  }
-  return {
-    text: `Compte actif${until}${
-      lines ? `, ${lines} écran${lines > 1 ? 's' : ''} à la fois` : ''
-    }.`,
-  };
-}
-
-/** A short API key goes in the address, a long read token in a header. */
-export async function checkTmdb(key) {
-  const url = new URL('https://api.themoviedb.org/3/configuration');
-  const long = key.startsWith('eyJ');
-  if (!long) {
-    url.searchParams.set('api_key', key);
-  }
-  try {
-    await read(url.href, long ? {authorization: `Bearer ${key}`} : {});
-  } catch (error) {
-    throw error.status === 401 ? new Error('TMDB refuse cette clé.') : error;
-  }
-}
+/** Requests of one space do not read what another one asked for. */
+const [open, apart] = [createLists(read), createLists(read)];
+const lists = () => (limited.getStore() ? apart : open);
+export const categories = (...sent) => lists().categories(...sent);
+export const channels = (...sent) => lists().channels(...sent);
+export const titles = (...sent) => lists().titles(...sent);
+export const check = (...sent) => lists().check(...sent);
+export const checkTmdb = (...sent) => lists().checkTmdb(...sent);
+export const readSubscription = (...sent) => lists().readSubscription(...sent);
+export const told = (error, source, info, connected = online) =>
+  explained(error, source, info, connected);
+export {isHeading, parsePlaylist} from './lists.mjs';

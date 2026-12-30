@@ -1,0 +1,17 @@
+{
+  "name": "tivi-telephone",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild secret.js --bundle --minify --format=iife --global-name=secret --target=es2020 --legal-comments=inline --outfile=secret.min.js"
+  },
+  "dependencies": {
+    "@noble/ciphers": "2.5.0",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0"
+  }
+}

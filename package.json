@@ -1,6 +1,6 @@
 {
   "name": "@amazon-devices/tivi",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "private": true,
   "files": [
     "dist"
@@ -15,7 +15,8 @@
     "passerelle": "node passerelle/server.mjs",
     "essais": "node outils/essais/lance.mjs",
     "preview": "node preview/build.mjs && node build/tivi-apercu.mjs",
-    "build:release": "react-native build-vega --build-type Release",
+    "natif": "cd natif/film && npm run build && cd ../serveur && npm run build",
+    "build:release": "npm run natif && react-native build-vega --build-type Release",
     "build:debug": "react-native build-vega --build-type Debug",
     "build:app": "npm-run-all build:release",
     "build": "npm-run-all build:release",
@@ -28,7 +29,8 @@
     "@amazon-devices/webview": "~4.0.0",
     "base64-js": "^1.5.1",
     "@amazon-devices/react-native-w3cmedia": "~2.3.0",
-    "@amazon-devices/relaisfilm": "file:./natif/film"
+    "@amazon-devices/relaisfilm": "file:./natif/film",
+    "@amazon-devices/serveurcle": "file:./natif/serveur"
   },
   "engines": {
     "node": ">=20"

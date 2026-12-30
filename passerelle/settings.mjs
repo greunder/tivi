@@ -1,5 +1,10 @@
 /** The settings the gateway shares with the TV: cleaning, merging, masking. */
-import {randomUUID} from 'node:crypto';
+
+/** Also inside the TV app, whose page may not have `randomUUID`. */
+const newId = () =>
+  Array.from(globalThis.crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
 
 export const KINDS = ['live', 'movie', 'series'];
 const PROVIDERS = ['xtream', 'm3u'];
@@ -15,6 +20,12 @@ export const PREFERENCES = {
     'nord',
     'gruvbox-dark',
     'rose-pine',
+    'obsidian',
+    'cinema-amber',
+    'midnight',
+    'crimson',
+    'kanagawa',
+    'everforest',
   ],
   accent: [
     'theme',
@@ -123,7 +134,7 @@ export function cleanSource(value) {
     ? value.provider
     : 'xtream';
   const source = {
-    id: text(value?.id, 200) || `web-${randomUUID()}`,
+    id: text(value?.id, 200) || `web-${newId()}`,
     name: text(value?.name, 100),
     provider,
     url: serverUrl(value?.url, provider),
@@ -181,18 +192,19 @@ export function cleanSettings(value) {
  * Both sides changed, or meet for the first time: nothing gets lost, and the
  * gateway decides where they disagree.
  */
-export function mergeSettings(gateway, tv) {
-  const twin = (a, b) =>
-    a.id === b.id ||
-    (!!a.username &&
-      a.username === b.username &&
-      new URL(a.url).host === new URL(b.url).host);
+const twin = (a, b) =>
+  a.id === b.id ||
+  (!!a.username &&
+    a.username === b.username &&
+    new URL(a.url).host === new URL(b.url).host);
+export function mergeSettings(gateway, tv, renames = false) {
   // One account entered on both sides keeps the TV's id: favourites and
-  // viewing positions there belong to it.
+  // viewing positions there belong to it. A TV that renames them itself takes
+  // the gateway's instead, which the other TVs already use.
   const renamed = new Map();
   const sources = gateway.sources.map((source) => {
     const theirs = tv.sources.find((other) => twin(source, other));
-    const id = theirs?.id ?? source.id;
+    const id = renames ? source.id : theirs?.id ?? source.id;
     renamed.set(source.id, id);
     const hidden = cleanHidden({...theirs?.hidden, ...source.hidden});
     return {...source, id, ...(hidden ? {hidden} : {})};
@@ -216,14 +228,17 @@ export function mergeSettings(gateway, tv) {
   };
 }
 
+/** The playlists of a TV, added to those of the space it enters. */
+export const joinSettings = (space, tv) => mergeSettings(space, tv, true);
+
 /** One exchange with a TV. Returns the new state and the answer. */
-export function exchange(state, revision, sent) {
+export function exchange(state, revision, sent, renames = false) {
   let {settings} = state;
   let now = state.revision;
   if (sent) {
     const theirs = cleanSettings(sent);
     settings =
-      revision === now && now > 0 ? theirs : mergeSettings(settings, theirs);
+      revision === now && now > 0 ? theirs : mergeSettings(settings, theirs, renames);
     if (JSON.stringify(settings) !== JSON.stringify(state.settings)) {
       now++;
     }
@@ -240,14 +255,44 @@ export function exchange(state, revision, sent) {
   };
 }
 
+/**
+ * A playlist's address, and those of its channels, often hold the login: the
+ * page gets this short name of a channel instead.
+ */
+export function channelName(address) {
+  let a = 0xdeadbeef;
+  let b = 0x41c6ce57;
+  for (let i = 0; i < address.length; i++) {
+    const code = address.charCodeAt(i);
+    a = Math.imul(a ^ code, 2654435761);
+    b = Math.imul(b ^ code, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return `c${(b >>> 0).toString(36)}${(a >>> 0).toString(36)}`;
+}
+
+function maskedSource({password, ...source}) {
+  if (source.provider !== 'm3u') {
+    return {...source, hasPassword: !!password};
+  }
+  const channels = source.hidden?.channels?.map(({id, name}) => ({
+    id: channelName(id),
+    name,
+  }));
+  return {
+    ...source,
+    url: '',
+    host: new URL(source.url).host,
+    ...(channels ? {hidden: {...source.hidden, channels}} : {}),
+  };
+}
+
 /** For the page: passwords and keys never leave the gateway again. */
 export function masked(settings) {
   return {
     ...settings,
-    sources: settings.sources.map(({password, ...source}) => ({
-      ...source,
-      hasPassword: !!password,
-    })),
+    sources: settings.sources.map(maskedSource),
     tmdb: {
       enabled: settings.tmdb.enabled,
       language: settings.tmdb.language,

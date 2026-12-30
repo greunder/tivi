@@ -18,6 +18,8 @@ Au premier lancement, tivi ouvre directement cette rubrique.
 Tout se passe dans **Réglages > Playlists**. La playlist en cours est marquée. OK sur une playlist propose :
 
 - **Utiliser cette playlist** ;
+- **Actualiser les infos de l'abonnement** (compte Xtream) : date de fin, jours restants, écrans utilisés et état. Le même
+  relevé sert à la télé et à la passerelle pendant six heures ; après un refus, le dernier reste affiché avec son heure ;
 - **Mettre à jour maintenant**, avec la date de la dernière mise à jour ;
 - **Modifier** : le mot de passe n'est pas affiché. Laissez le champ vide pour garder l'ancien ;
 - **Supprimer** : une confirmation est demandée. Les identifiants, favoris, historique et positions de lecture de cette
@@ -43,7 +45,11 @@ page.
 Dans les films et les séries, les flèches restent dans la grille. **Gauche**, depuis le premier titre d'une rangée, va aux
 catégories ; **droite** revient au titre quitté. Une touche maintenue s'arrête au bord.
 
-Partout, les flèches déplacent seulement la sélection : **OK** seul ouvre une catégorie ou change un réglage. Une catégorie
+Les catégories et les affiches défilent séparément. **Retour** remonte au premier titre, puis mène à l'accueil. Les filtres
+permettent aussi de choisir la **playlist**.
+
+Les flèches déplacent seulement la sélection : **OK** seul ouvre une catégorie ou change un réglage. Deux exceptions : les
+**saisons** d'une série et les onglets de **Favoris** s'ouvrent dès que la sélection s'y arrête. Une catégorie
 qui s'ouvre commence toujours par son premier titre.
 
 La première catégorie, **Historique**, montre les films ou les séries déjà regardés, le plus récent en premier.
@@ -77,6 +83,13 @@ Pas encore de playlist ? Dans **Réglages > Playlists**, **Essayer la démonstra
 Les boutons permettent de choisir la piste audio et vidéo, les sous-titres et leur taille, et le format de l'image, de
 reprendre depuis le début ou d'ajouter aux favoris. Votre langue de sous-titres est retenue pour les films suivants.
 La lecture reprend là où vous l'aviez laissée, depuis les rangées **Reprendre** de l'accueil.
+
+### Les options de lecture : touche ☰
+
+Pendant un film, la touche **☰** ouvre un panneau sur le côté ; le film continue. **OK** passe à la valeur suivante : durée du
+saut, vitesse, boutons VF et VOSTFR, format de l'image, taille et décalage des sous-titres. La vitesse et le décalage
+reviennent à la normale au titre suivant. **☰** ou **Retour** ferme le panneau. Le bouton **Plus d'options** du lecteur
+ouvre le même.
 
 ### Passer vite de la VF à la VOSTFR
 
@@ -118,10 +131,11 @@ l'historique** oublie le film, ou toute la série, et sa reprise ; le favori res
 
 ## Un film sans son
 
-tivi lit le son AAC, MP3, Opus, Dolby Digital (AC-3, E-AC-3), **DTS** et **Dolby TrueHD** des films MKV et MP4, en stéréo.
-D'autres sons plus rares, comme le MP2, ne sont pas lus. Si le film contient un autre son, tivi le prend, d'abord dans la même langue, et prévient si la langue
+tivi lit le son AAC, MP3, Opus et Dolby Digital (AC-3, E-AC-3) des films MKV et MP4, en stéréo.
+Le **DTS**, le **Dolby TrueHD** et le MP2 **ne sont pas pris en charge**.
+La fiche le signale quand le fournisseur l'indique, et le lecteur le dit pendant la lecture. Si le film contient un autre son, tivi le prend, d'abord dans la même langue, et prévient si la langue
 change. Sinon, l'image est lue sans son et un message le dit une fois. **Bas** mène alors à **Autres versions**, en rouge, s'il y en a.
-Les pistes non lues restent visibles, grisées, dans les réglages du son.
+Les pistes non lues restent visibles, grisées, dans les réglages du son. Sur Android TV, vous pouvez aussi ouvrir le film dans VLC : maintenez OK sur le bouton de lecture.
 
 ## L'historique
 
@@ -135,41 +149,23 @@ jusqu'au programme marqué ↺ et appuyez sur OK. Il démarre en une dizaine de 
 
 ## La passerelle web
 
-C'est une page, sur votre ordinateur, pour gérer tivi au clavier. Elle et la télé doivent être sur le même réseau.
+C'est une page pour gérer tivi avec un téléphone : playlists, catégories, TMDB et réglages. **La télé l'affiche elle-même :
+aucun ordinateur n'est nécessaire.**
 
 ### L'ouvrir
 
-L'installation l'ouvre une première fois. Ensuite, sur un Mac, double-cliquez sur `Passerelle tivi.command` dans le
-dossier `tivi/passerelle` de votre dossier personnel. Ou, dans un terminal :
+1. Sur la télé : **Réglages > Passerelle web**. L'adresse, un QR code et un code à six chiffres s'affichent.
+2. Scannez le QR code avec un téléphone sur le même Wi-Fi, ou ouvrez l'adresse dans son navigateur.
+3. Si la page demande un code, tapez celui de la télé.
 
-```bash
-node ~/tivi/passerelle/server.mjs
-```
+![Adresse, QR code et code affichés sur la télé](images/code-passerelle.png)
 
-Laissez la fenêtre du terminal ouverte tant que vous l'utilisez.
+Chaque code sert une seule fois, pendant dix minutes, et seulement chez vous. Après cinq codes faux, la télé attend une
+minute avant d'en montrer un autre. Le téléphone est ensuite reconnu. S'il ne l'est plus, tapez un nouveau code : vous
+retrouvez tout. Pour retirer un appareil, choisissez **Supprimer** à côté de son nom, sur le même écran de la télé.
 
-### Associer la télé, une seule fois
-
-1. Sur la télé : **Réglages > Passerelle web > Associer la passerelle web**.
-2. La télé affiche une adresse et un code. Sur l'ordinateur où la passerelle est ouverte, ouvrez cette adresse dans le
-   navigateur et tapez le code. Il vaut 5 minutes et 5 essais.
-
-Si la page de la passerelle est déjà ouverte, la demande y apparaît aussi : comparez les deux codes, puis **Accepter**.
-
-![Code affiché sur la télé](images/code-passerelle.png)
-
-Ce qui est déjà sur la télé arrive dans la page, puis chaque changement passe dans les deux sens. Si la télé ne trouve
-pas la passerelle, saisissez l'adresse de l'ordinateur : elle est affichée dans la fenêtre du terminal.
-
-### L'ouvrir depuis un téléphone ou un autre ordinateur
-
-1. Sur la télé, ouvrez **Réglages > Passerelle web**. L'adresse à ouvrir y est écrite en grand.
-2. Ouvrez-la dans le navigateur du téléphone, sur le même Wi-Fi.
-3. Sur la télé, choisissez **Afficher le code** et tapez ce code sur la page. Il marche dix minutes ; après cinq
-   erreurs, demandez-en un nouveau.
-
-Si l'ordinateur change d'adresse, la télé le retrouve seule au bout de quelques minutes, ou tout de suite avec
-**Synchroniser maintenant**.
+Gardez tivi ouverte sur la télé pendant que vous utilisez la page. Sinon, le téléphone affiche « Ouvrez Tivi sur la télé ».
+Si l'adresse de la télé change, scannez le nouveau QR code.
 
 ### Les onglets
 
@@ -180,18 +176,34 @@ Si l'ordinateur change d'adresse, la télé le retrouve seule au bout de quelque
 - **TMDB** : affiches, résumés et notes. Il faut une clé gratuite, à créer sur
   [themoviedb.org](https://www.themoviedb.org/settings/api).
 - **Réglages de la télé** : thème, couleur, sauts, sous-titres.
-- **Télés** : les télés associées, et comment en retirer une.
 
-La télé applique les changements en une dizaine de secondes, ou dès que vous quittez le plein écran. Passerelle fermée,
-elle garde les derniers réglages reçus.
+La télé applique les changements aussitôt. Pendant une vidéo, elle refuse seulement de changer ou de supprimer la playlist
+en cours de lecture.
 
 ### Vos données
 
-Vos identifiants restent sur la télé et sur votre ordinateur, dans `~/.tivi/passerelle.json`. La télé
-et la passerelle chiffrent leurs échanges. La page ouverte depuis un téléphone, elle, n'est pas chiffrée : ne l'utilisez
-pas sur un Wi-Fi public. L'adresse affichée dans le terminal contient une clé d'accès, ne la partagez pas ; celle affichée sur la télé n'en contient
-pas et ne suffit pas pour entrer. Voyez aussi la
+Vos identifiants restent sur la télé. La page ne reçoit jamais un mot de passe enregistré : il peut seulement être remplacé.
+Les échanges sont chiffrés, mais la page elle-même n'est pas en https : un appareil malveillant sur le même Wi-Fi pourrait la
+modifier. Utilisez-la chez vous, jamais sur un Wi-Fi public. Voyez aussi la
 [politique de confidentialité](../CONFIDENTIALITE.md).
+
+### La passerelle d'un ordinateur, facultative
+
+Elle sert à partager les mêmes playlists entre plusieurs télés, et garde une copie des favoris et de l'historique. Il faut un
+Mac ou Linux allumé, sur le même réseau. Installez-la avec l'option `--avec-passerelle` de la
+[commande d'installation](INSTALLATION.md#avec-une-seule-commande-sur-mac-ou-linux), puis ouvrez-la : double-cliquez sur
+`Passerelle tivi.command` dans le dossier `tivi/passerelle` de votre dossier personnel, ou, dans un terminal :
+
+```bash
+node ~/tivi/passerelle/server.mjs
+```
+
+Sur la télé : **Réglages > Passerelle web > Utiliser plutôt la passerelle d'un ordinateur**. Un code s'affiche : scannez le QR
+code ou tapez le code dans la page de l'ordinateur. Rien n'est à valider ailleurs. Un téléphone qui n'a jamais ouvert cette
+passerelle ne voit que les playlists de cette télé.
+
+La télé était déjà associée à un ordinateur ? À la première ouverture de cette version, elle reprend une dernière fois ses
+playlists et ses réglages, puis s'en sépare. Rien n'est effacé sur l'ordinateur.
 
 ## Bon à savoir
 

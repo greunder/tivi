@@ -9,6 +9,11 @@ grep -q "VERSION = '$version'" passerelle/update.mjs || {
   echo "La version de passerelle/update.mjs n'est pas $version." >&2
   exit 1
 }
+build="$(sed -n 's/^build-number = \([0-9]*\).*/\1/p' manifest.toml)"
+grep -q "BUILD = $build;" passerelle/update.mjs || {
+  echo "Le build de passerelle/update.mjs n'est pas $build." >&2
+  exit 1
+}
 id="$(sed -n 's/^id = "\(.*tivi\)"/\1/p' manifest.toml)"
 grep -qx "APP=$id.main" install.sh && grep -q "\"$id.main\"" app.json || {
   echo "L'identifiant $id n'est pas le même dans manifest.toml, app.json et install.sh." >&2
@@ -17,6 +22,7 @@ grep -qx "APP=$id.main" install.sh && grep -q "\"$id.main\"" app.json || {
 rm -rf "$sortie"
 mkdir -p "$sortie"
 cp build/armv7-release/tivi_armv7.vpkg build/aarch64-release/tivi_aarch64.vpkg "$sortie/"
-COPYFILE_DISABLE=1 tar --no-xattrs -czf "$sortie/passerelle.tar.gz" --exclude test.mjs --exclude update.test.mjs passerelle
-(cd "$sortie" && shasum -a 256 tivi_* passerelle.tar.gz >SHA256SUMS)
+COPYFILE_DISABLE=1 tar --no-xattrs -czf "$sortie/passerelle.tar.gz" --no-mac-metadata --exclude '*test.mjs' --exclude '._*' passerelle
+outils/installation/paquet.sh "$sortie/Installer-Tivi.zip"
+(cd "$sortie" && shasum -a 256 tivi_* passerelle.tar.gz Installer-Tivi.zip >SHA256SUMS)
 ls -l "$sortie"

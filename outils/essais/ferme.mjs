@@ -39,7 +39,7 @@ const film = {open: () => adresse, close: () => void demander('close'), status: 
 const coque = async ({send, oreilles}) => {
   await send('Runtime.addBinding', {name: '__coque'});
   await send('Page.addScriptToEvaluateOnNewDocument', {source: `{let f=window.fetch.bind(window),n=0;/* pas le relais de l'aperçu : la vraie règle du navigateur */Object.defineProperty(window,'fetch',{configurable:true,get:()=>f,set:v=>{if(n++)f=v}})}{const coque={postMessage:t=>__coque(t)};Object.defineProperty(window,'ReactNativeWebView',{get:()=>coque,set(){}})}window.__vegaNative=true;`});
-  const page = createRelay(expression => void send('Runtime.evaluate', {expression}), {exit() {}, play() { recus.natif++; }, command() {}, film});
+  const page = createRelay(expression => void send('Runtime.evaluate', {expression}), {exit() {}, play() { recus.natif++; }, command() {}, gateway() {}, film});
   oreilles['Runtime.bindingCalled'] = async ({payload}) => {
     // Dans l'app la réponse est immédiate ; ici le relais est un autre programme.
     const m = JSON.parse(payload); if (m.type === 'film') adresse = await demander('open ' + m.url);

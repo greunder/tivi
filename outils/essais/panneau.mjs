@@ -1,0 +1,47 @@
+// Touche ☰ pendant un film : panneau « Options de lecture », la vidéo continue ; Haut et Bas déplacent, OK seul change.
+import {pret, wait} from './base.mjs';
+await fetch('http://127.0.0.1:4801/ctl?lent=0&img=0&epg=0&mode=ok&film=film.mp4');
+const p = await pret(+(process.env.CDP ?? 9350), 4711, 'versions');
+const photo = async nom => process.env.ESSAI_VUES && p.shot(`${process.env.ESSAI_VUES}/${nom}.png`);
+await p.js(`window.ReactNativeWebView={postMessage(){}};window.__vegaNative=true;0`);
+const V = `document.querySelector('video')`, t = () => p.js(`${V}.currentTime`);
+const ouvert = () => p.js(`!!document.querySelector('.playback-menu')`), cle = async () => (await p.focus()).split(' ')[0];
+const lignes = () => p.js(`[...document.querySelectorAll('.playback-menu > button')].map(e=>e.innerText.replace(/\\s*\\n\\s*/g,' = ')).join(' ; ')`);
+const mots = () => p.js(`document.querySelector('.subtitle-lines')?.innerText.trim() ?? ''`);
+const plein = () => p.js(`!!document.querySelector('.native-player.fullscreen')`);
+// Le ☰ peut arriver par la page (93), par l'app, ou par les deux pour un seul appui.
+const parPage = `(()=>{const e=new KeyboardEvent('keydown',{key:'ContextMenu',bubbles:true,cancelable:true});Object.defineProperty(e,'keyCode',{value:93});(document.activeElement??document.body).dispatchEvent(e);return e.defaultPrevented})()`, parApp = `window.dispatchEvent(new Event('tivi-menu'))`;
+const menu = async (deux = false) => { const pris = await p.js(parPage); if (deux) await p.js(parApp); await wait(500); return pris; };
+p.ok(!await menu() && !await ouvert(), 'hors lecture : la touche garde son effet, pas de panneau');
+await p.menu('movies'); await p.key('OK'); await wait(1200); await p.key('OK');
+await p.until(`${V}?.currentTime > 1`, 20000); await wait(6000);
+p.ok(await menu(true) && await ouvert(), 'pendant le film : un appui reçu deux fois ouvre le panneau');
+p.ok(await cle() === 'playback:step', 'choix sur la première ligne : ' + await p.focus()); console.log('  ', await lignes());
+p.ok(await p.js(`(()=>{const r=document.querySelector('.playback-menu').getBoundingClientRect(),b=[...document.querySelectorAll('.playback-menu > button')];return r.left>1100&&r.right<=1920&&b.every(e=>{const q=e.getBoundingClientRect();return q.top>=0&&q.bottom<=1080&&e.scrollWidth<=e.clientWidth+1})})()`), 'sur le côté, tout tient à l’écran');
+let a = await t(); await wait(1500); p.ok(await t() > a + 1, 'la vidéo continue'); await photo('panneau');
+await p.js(`window.__s=0;${V}.addEventListener('seeking',()=>window.__s++)`);
+const l0 = await lignes(); await p.key('Right', 2); await p.key('Left', 2); p.ok(await p.js('window.__s') === 0 && await lignes() === l0 && await ouvert(), 'gauche et droite : le film ne saute pas');
+await p.key('Down', 3); await p.key('Up', 3); p.ok(await lignes() === l0 && await cle() === 'playback:step', 'haut et bas : rien ne change sans OK');
+await p.key('OK'); await wait(300); p.ok(/= 15 s/.test(await lignes()), 'OK : saut de 15 s');
+await p.key('Down'); await p.key('OK'); p.ok(await p.js(`${V}.playbackRate`) === 1.25, 'vitesse × 1,25 : ' + await p.focus());
+await p.key('Down'); await p.key('OK'); await wait(300); p.ok(/VOSTFR = Affichés/.test(await lignes()), 'VF et VOSTFR affichés');
+await p.key('Down'); p.ok(await cle() === 'playback:fit', 'format de l’image'); await p.key('OK'); await wait(300); p.ok(await p.js(`${V}.style.objectFit`) === 'cover', 'format appliqué');
+await p.key('OK', 3); await p.key('Down'); p.ok(await cle() === 'playback:size', 'taille des sous-titres'); await p.key('OK'); await wait(300); p.ok(/sous-titres = Grands?/i.test(await lignes()), 'taille : ' + await p.focus());
+await p.key('Down', 2); await p.key('OK', 3); p.ok(/plus tard = \+1[.,]5 s/.test(await lignes()), 'sous-titres décalés : ' + await p.focus()); await photo('panneau-regle');
+await p.key('Back'); await wait(400); p.ok(!await ouvert() && await plein(), 'Retour ferme le panneau, pas le film');
+await menu(); await menu(); p.ok(!await ouvert() && await plein(), '☰ ouvre puis ☰ ferme');
+// même réglage que dans Paramètres
+await p.key('OK'); await wait(300); for (let i = 0; i < 9 && await cle() !== 'player-options'; i++) await p.key('Down');
+await p.key('Right', 8, 200); for (let i = 0; i < 12 && await cle() !== 'player-menu'; i++) await p.key('Left', 1, 200);
+p.ok(await cle() === 'player-menu', '« Plus d’options » s’atteint sans la touche ☰ : ' + await p.focus()); await photo('plus-options');
+p.ok(await p.js(`[...document.querySelectorAll('.player-icons button')].every(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth})`), 'la rangée tient toujours à l’écran');
+await p.key('OK'); await wait(400); p.ok(await ouvert(), 'il ouvre le même panneau'); await p.key('Back'); await wait(400);
+for (let i = 0; i < 6 && await plein(); i++) await p.key('Back', 1, 700);
+await wait(600); await p.key('Back'); await wait(900); await p.key('Right'); await p.key('OK'); await wait(1500); await p.key('OK');
+await p.until(`document.querySelector('.native-player.fullscreen')&&${V}?.currentTime > 0.6`, 20000); await menu();
+const l1 = await lignes(); p.ok(await p.js(`${V}.playbackRate`) === 1 && /lecture = Normale/.test(l1) && !/\+1/.test(l1) && /= 15 s/.test(l1), 'film suivant : vitesse et décalage remis, saut gardé ' + l1);
+await p.key('Back'); for (let i = 0; i < 6 && await plein(); i++) await p.key('Back', 1, 700);
+await p.menu('settings'); await p.go('settings:playback'); await p.key('OK'); await wait(500); p.ok(/15 s/.test(await p.js(`document.querySelector('#settings-panel-playback').innerText`)), 'Paramètres : la même valeur');
+await p.menu('live'); await wait(700); await p.key('Down'); await p.key('OK'); await wait(1500); await p.key('OK'); await wait(3500); await menu();
+p.ok(await ouvert() && !/Vitesse|Saut/.test(await lignes()), 'en direct, seulement l’utile : ' + await lignes()); await p.key('Back');
+p.bilan();

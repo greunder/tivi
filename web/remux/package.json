@@ -1,15 +1,13 @@
 {
   "name": "tivi-remux",
   "private": true,
-  "description": "Plays MKV and MP4 films in the page and converts Dolby and DTS sound",
+  "description": "Plays MKV and MP4 films in the page and converts Dolby Digital sound",
   "scripts": {
-    "build": "esbuild remux.ts --bundle --format=iife --target=chrome94 --minify --legal-comments=none --outfile=remux.js && esbuild sound-dts.ts sound-truehd.ts --bundle --format=iife --target=chrome94 --minify --legal-comments=none --alias:mediabunny=./shared.ts --outdir=.",
+    "build": "esbuild remux.ts --bundle --format=iife --target=chrome94 --minify --legal-comments=none --outfile=remux.js",
     "check": "tsc --noEmit"
   },
   "dependencies": {
     "@mediabunny/ac3": "1.66.8",
-    "@mediabunny/dts": "1.66.8",
-    "@mediabunny/truehd": "1.66.8",
     "mediabunny": "1.66.8"
   },
   "devDependencies": {

@@ -1,4 +1,5 @@
 import {fromByteArray} from 'base64-js';
+import type {GatewayMessage} from './gateway';
 import type {PlayerCommand, PlayRequest} from './player/PlayerOverlay';
 import {seekSteps} from './player/seek';
 import type {Report} from './player/useVideoPlayer';
@@ -28,6 +29,7 @@ type Message =
   | {type: 'film'; id: number; url: string; agent?: string}
   | {type: 'filmEnd'; address: string}
   | {type: 'exit'}
+  | GatewayMessage
   | ({type: 'play'} & PlayRequest)
   | ({type: 'player'} & PlayerCommand);
 
@@ -43,6 +45,7 @@ interface Shell {
   exit(): void;
   play(request: PlayRequest): void;
   command(command: PlayerCommand): void;
+  gateway(message: GatewayMessage): void;
 }
 
 const CHUNK = 256 * 1024;
@@ -317,6 +320,11 @@ export function createRelay(run: (script: string) => void, shell: Shell) {
         }
       } else if (message.type === 'player') {
         shell.command(message);
+      } else if (
+        message.type === 'gateway' ||
+        message.type === 'gateway-answer'
+      ) {
+        shell.gateway(message);
       }
     },
     /** Tells the page what the native player does. */

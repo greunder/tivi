@@ -739,14 +739,62 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
-## Lecture des films (`remux.js`, `sound-dts.js`, `sound-truehd.js`)
+## Lecture des films (`remux.js`)
 
-- [Mediabunny](https://github.com/Vanilagy/mediabunny), `@mediabunny/ac3`, `@mediabunny/dts` et
-  `@mediabunny/truehd` 1.66.8, [MPL-2.0](https://www.mozilla.org/MPL/2.0/), sans modification. Le code source est
-  publié à cette adresse.
-- `@mediabunny/ac3`, `@mediabunny/dts` et `@mediabunny/truehd` contiennent les décodeurs AC-3, E-AC-3, DTS et
-  TrueHD de [FFmpeg](https://ffmpeg.org/),
+- [Mediabunny](https://github.com/Vanilagy/mediabunny), `@mediabunny/ac3` 1.66.8,
+  [MPL-2.0](https://www.mozilla.org/MPL/2.0/), sans modification. Le code source est
+  publié à cette adresse, et le texte complet de la licence est dans `licences/MPL-2.0.txt`.
+- `@mediabunny/ac3` contient les décodeurs AC-3 et E-AC-3 de [FFmpeg](https://ffmpeg.org/),
   [LGPL-2.1 ou ultérieure](https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html), compilés en WebAssembly
   sans modification (commit
   [`60a2818`](https://github.com/FFmpeg/FFmpeg/tree/60a2818f76dcd1fee3155b1791304af104a0fc1b)). Pour les
-  remplacer par une version modifiée : `web/remux/`, puis `web/build.sh`.
+  remplacer par une version modifiée : `web/remux/`, puis `web/build.sh`. Texte complet : `licences/LGPL-2.1.txt`.
+
+## QR code (`qr.ts` et la page de la passerelle)
+
+D'après [QR Code generator library](https://www.nayuki.io/page/qr-code-generator-library) de Project Nayuki, réécrit pour tivi.
+
+Copyright (c) Project Nayuki. (MIT License)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+- The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+- The Software is provided "as is", without warranty of any kind, express or
+  implied, including but not limited to the warranties of merchantability,
+  fitness for a particular purpose and noninfringement. In no event shall the
+  authors or copyright holders be liable for any claim, damages or other
+  liability, whether in an action of contract, tort or otherwise, arising
+  from, out of or in connection with the Software or the use or other
+  dealings in the Software.
+
+## Chiffrement de la page du téléphone (`passerelle/telephone/`)
+
+[@noble/ciphers](https://github.com/paulmillr/noble-ciphers) 2.5.0, [@noble/curves](https://github.com/paulmillr/noble-curves)
+2.5.2 et [@noble/hashes](https://github.com/paulmillr/noble-hashes) 2.5.0.
+
+The MIT License (MIT)
+
+Copyright (c) 2022 Paul Miller (https://paulmillr.com)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the “Software”), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

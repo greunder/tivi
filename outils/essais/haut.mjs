@@ -2,7 +2,7 @@ import {pret, wait} from './base.mjs';
 const p = await pret(+(process.env.CDP ?? 9311), 4711);
 // état d'une liste : défilement et premier élément entièrement visible
 const etat = (racine, el) => p.js(`(()=>{const r=document.querySelector(${JSON.stringify(racine)}),b=r.getBoundingClientRect();const v=[...document.querySelectorAll(${JSON.stringify(el)})].filter(e=>e.dataset.virtualIndex!==undefined).map(e=>({i:+e.dataset.virtualIndex,t:Math.round(e.getBoundingClientRect().top),h:e.offsetHeight}));const z=v.find(x=>x.i===0),a=document.activeElement;return JSON.stringify({scroll:Math.round(r.scrollTop),premier:z?z.t:null,haut:Math.round(b.top),visible:!!z&&z.t>=b.top-1&&z.t+z.h<=innerHeight,choix:a.dataset.virtualIndex??a.dataset.focus})})()`).then(JSON.parse);
-const L = ['main .channels', 'main .channels .channel'], F = ['main', '.catalog-results [data-virtual-index]'];
+const L = ['main .channels', 'main .channels .channel'], F = ['.catalog-results', '.catalog-results [data-virtual-index]'];
 const bien = (e, t) => p.ok(e.visible && e.choix === '0', t + ' ' + JSON.stringify(e));
 await p.menu('live'); await wait(800);
 const versCat = async () => { for (let i = 0; i < 4 && !/^live-category/.test(await p.focus()); i++) await p.key('Left'); };

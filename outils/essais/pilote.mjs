@@ -1,11 +1,21 @@
-import {spawn} from 'node:child_process'; import {mkdtempSync, writeFileSync} from 'node:fs'; import {tmpdir} from 'node:os';
+import {spawn} from 'node:child_process'; import {mkdtempSync, readFileSync, writeFileSync} from 'node:fs'; import {tmpdir} from 'node:os';
+// Chaque essai parle au fournisseur que « lance.mjs » lui a donné.
+const direct = globalThis.fetch;
+globalThis.fetch = (adresse, ...reste) => direct(typeof adresse === 'string' ? adresse.replace('127.0.0.1:4801/', `127.0.0.1:${process.env.FOURNISSEUR ?? 4801}/`) : adresse, ...reste);
+// La télé cherche la passerelle toute seule : ici, 192.168.1.20 mène à celle de l'essai et le reste de la maison est coupé,
+// pour ne jamais déposer de demande dans une vraie passerelle.
+// TELE est le port de cet ordinateur qui mène à la page que l'émulateur sert lui-même.
+const RESEAU = '--host-resolver-rules=' + (process.env.TELE ? `MAP 10.0.2.*:4780 127.0.0.1:${process.env.TELE}, ` : '') + 'MAP 203.0.113.9 127.0.0.1, MAP 192.168.1.20:4780 127.0.0.1:' + (process.env.PASSERELLE ?? 4793) + ', MAP 192.168.* ~NOTFOUND, MAP 10.* ~NOTFOUND, MAP 172.* ~NOTFOUND';
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 export async function pilote(port, url, view = [1920, 1080], avant = undefined) {
-  const c = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${mkdtempSync(tmpdir()+'/essai-')}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output', '--no-first-run', '--lang=fr', `--window-size=${view}`, 'about:blank'], {stdio: 'ignore'}); process.on('exit', () => c.kill());
-  let t; for (let i = 0; i < 60 && !t; i++) { await wait(200); try { t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); } catch {} }
+  // Un port libre : jamais celui d'un Chrome resté ouvert.
+  const dossier = mkdtempSync(tmpdir() + '/essai-');
+  const c = spawn(process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', ['--headless=new', RESEAU, '--remote-debugging-port=0', `--user-data-dir=${dossier}`, '--autoplay-policy=no-user-gesture-required', '--mute-audio', '--disable-audio-output', '--no-first-run', '--lang=fr', `--window-size=${view}`, 'about:blank'], {stdio: 'ignore'}); process.on('exit', () => c.kill()); for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => process.exit(1));
+  let t; for (let i = 0; i < 60 && !t; i++) { await wait(200); try { port = readFileSync(dossier + '/DevToolsActivePort', 'utf8').split('\n')[0]; t = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(x => x.type === 'page'); } catch {} }
   const ws = new WebSocket(t.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
   let n = 0; const w = new Map(), errors = [], oreilles = {}; ws.onmessage = ({data}) => { const m = JSON.parse(data); if (m.method) oreilles[m.method]?.(m.params); if (m.id) { w.get(m.id)?.(m); w.delete(m.id); } else if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text); };
-  const send = (method, params = {}) => new Promise(r => { w.set(++n, r); ws.send(JSON.stringify({id: n, method, params})); });
+  // Une page figée arrête l'essai au lieu de l'attendre sans fin.
+  const send = (method, params = {}) => new Promise((r, non) => { const id = ++n, fin = setTimeout(() => non(new Error(`page figée : ${method} ${params.expression ?? params.key ?? ''}`.slice(0, 300))), 30000); w.set(id, m => { clearTimeout(fin); r(m); }); ws.send(JSON.stringify({id, method, params})); });
   await send('Page.enable'); await send('Runtime.enable');
   await send('Emulation.setDeviceMetricsOverride', {width: view[0], height: view[1], deviceScaleFactor: 1, mobile: false});
   await avant?.({send, oreilles});

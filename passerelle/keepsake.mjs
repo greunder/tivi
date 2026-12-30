@@ -62,7 +62,8 @@ export function keepsakes(folder) {
     }
   };
   return {
-    keep(tv, sent) {
+    /** `space`: whose playlists they are; nobody else is offered them. */
+    keep(tv, sent, space = '') {
       const kept = cleanKeepsake(sent);
       const file = fileOf(tv.id);
       const before = read(file);
@@ -71,11 +72,21 @@ export function keepsakes(folder) {
         write(file.replace(/\.json$/, '.before.json'), before);
       }
       if (size(kept) || before) {
-        write(file, {name: tv.name, at: Date.now(), kept});
+        write(file, {name: tv.name, at: Date.now(), space, kept});
       }
     },
-    offers: () =>
+    move(id, space) {
+      const file = fileOf(id);
+      for (const one of [file, file.replace(/\.json$/, '.before.json')]) {
+        const saved = read(one);
+        if (saved) {
+          write(one, {...saved, space});
+        }
+      }
+    },
+    offers: (space = '') =>
       all()
+        .filter((entry) => (entry.space ?? '') === space)
         .map(({id, name, at, kept}) => ({
           id,
           name: String(name ?? ''),
@@ -86,6 +97,9 @@ export function keepsakes(folder) {
         .filter(({favorites, titles}) => favorites + titles)
         .sort((a, b) => b.at - a.at)
         .slice(0, 10),
-    get: (id) => all().find((entry) => entry.id === String(id))?.kept,
+    get: (id, space = '') =>
+      all().find(
+        (entry) => entry.id === String(id) && (entry.space ?? '') === space,
+      )?.kept,
   };
 }

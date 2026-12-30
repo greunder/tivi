@@ -8,24 +8,18 @@
  */
 import {
   ALL_FORMATS,
-  AudioSample,
   AudioSampleSink,
   AudioSampleSource,
-  CustomAudioDecoder,
-  CustomAudioEncoder,
   CustomSource,
-  EncodedPacket,
+  type EncodedPacket,
   EncodedAudioPacketSource,
   EncodedPacketSink,
   EncodedVideoPacketSource,
   Input,
-  Logging,
   Mp4OutputFormat,
   NullTarget,
   Output,
   StreamTarget,
-  registerDecoder,
-  registerEncoder,
   type InputAudioTrack,
   type InputVideoTrack,
 } from 'mediabunny';
@@ -42,49 +36,6 @@ import {
 } from './subtitles';
 
 registerAc3Decoder();
-
-/**
- * Decoders in scripts of their own, as few films need them and they are large.
- * The lower the number, the less work the sound is for a TV.
- */
-const SEPARATE: Record<string, {script: string; weight: number}> = {
-  dts: {script: './sound-dts.js', weight: 1},
-  truehd: {script: './sound-truehd.js', weight: 2},
-};
-/** The separate decoders join this copy of Mediabunny, not one of their own. */
-const sound = {
-  AudioSample,
-  CustomAudioDecoder,
-  CustomAudioEncoder,
-  EncodedPacket,
-  Logging,
-  registerDecoder,
-  registerEncoder,
-  decoding: 0,
-};
-const decoders = new Map<string, Promise<void>>();
-/** Resolves once this sound can be decoded. */
-const decoderFor = (codec: string) => {
-  const separate = SEPARATE[codec];
-  if (!separate) {
-    return Promise.resolve();
-  }
-  let ready = decoders.get(codec);
-  if (!ready) {
-    ready = new Promise<void>((done, failed) => {
-      const script = document.createElement('script');
-      script.src = separate.script;
-      script.onload = () => done();
-      script.onerror = () => failed(new Error(`No decoder for ${codec}`));
-      document.head.appendChild(script);
-    });
-    decoders.set(codec, ready);
-    ready.catch(() => decoders.delete(codec));
-  }
-  return ready;
-};
-/** A decoder this close to real time leaves nothing for the rest. */
-const TOO_SLOW = 1.1;
 
 export interface AudioChoice {
   id: number;
@@ -126,7 +77,12 @@ export interface RemuxOptions {
   ): void;
   onLog(text: string): void;
   /** `picture` names a format that was recognised, and that cannot be shown. */
-  onFail(reason: string, cause: 'format' | 'source', picture?: string): void;
+  onFail(
+    reason: string,
+    cause: 'format' | 'source',
+    picture?: string,
+    status?: number,
+  ): void;
 }
 export interface RemuxHandle {
   source: string;
@@ -290,27 +246,6 @@ export function chooseAudio<
   return pool.find((track) => track.disposition.default) ?? pool[0];
 }
 
-/** The same dubbing in a sound that is lighter to decode, when there is one. */
-export function lightest<
-  T extends {codec: string | null; languageCode: string; name: string | null},
->(track: T, tracks: T[]): T {
-  const weight = ({codec}: T) => SEPARATE[codec ?? '']?.weight ?? 0;
-  const kind = ({name}: T) =>
-    /\b(VFF|VFQ|VFI|VF2|VOSTFR|VO|VF)\b/i.exec(name ?? '')?.[1].toUpperCase() ??
-    '';
-  return tracks
-    .filter(
-      (other) =>
-        other.languageCode === track.languageCode &&
-        kind(other) === kind(track) &&
-        !/comment|audio.?desc|\bAD\b/i.test(other.name ?? ''),
-    )
-    .reduce(
-      (best, other) => (weight(other) < weight(best) ? other : best),
-      track,
-    );
-}
-
 function open(
   video: HTMLVideoElement,
   url: string,
@@ -398,6 +333,7 @@ function open(
       reason,
       error instanceof SourceError ? 'source' : 'format',
       error instanceof PictureError ? error.codec : undefined,
+      error instanceof SourceError ? error.status : undefined,
     );
   };
   const finish = () => {
@@ -593,60 +529,24 @@ function open(
       output.addAudioTrack(samples);
       await output.start();
       const stereo = new Stereo();
-      let first = NaN;
-      let told = false;
-      let decoded = sound.decoding;
-      // Not from the very start, when the decoder is still being prepared.
-      let since: {at: number; decoding: number} | undefined;
-      try {
-        for await (const sample of new AudioSampleSink(track).samples(
-          Math.max(0, from),
-        )) {
-          const {timestamp} = sample;
-          if (!live()) {
-            sample.close();
-            break;
-          }
-          const mixing = performance.now();
-          const mixed = stereo.of(sample);
-          const mixedIn = performance.now() - mixing;
-          tally.sound.name = track.codec!;
-          // Dolby Digital has no meter of its own: its mixing alone is known.
-          tally.sound.work += mixedIn + sound.decoding - decoded;
-          decoded = sound.decoding;
-          tally.sound.seconds += mixed.duration;
-          await samples.add(mixed);
-          mixed.close();
-          first = Number.isNaN(first) ? timestamp : first;
-          if (!since && timestamp >= first + 5) {
-            since = {at: timestamp, decoding: sound.decoding};
-          }
-          const played = since ? timestamp - since.at : 0;
-          if (!told && track.codec! in SEPARATE && played >= 12) {
-            told = true;
-            const speed =
-              (played * 1000) / Math.max(1, sound.decoding - since!.decoding);
-            options.onLog(
-              `Sound: ${track.codec} decoded at ${speed.toFixed(1)}x`,
-            );
-            if (speed < TOO_SLOW) {
-              await output.cancel();
-              return giveUp(track, 'too slow for this TV');
-            }
-          }
-          await pace('audio', timestamp, live);
+      for await (const sample of new AudioSampleSink(track).samples(
+        Math.max(0, from),
+      )) {
+        const {timestamp} = sample;
+        if (!live()) {
+          sample.close();
+          break;
         }
-      } catch (error) {
-        // Only a decoder of our own is replaced; a lost server is not its fault.
-        if (
-          !live() ||
-          error instanceof SourceError ||
-          !(track.codec! in SEPARATE)
-        ) {
-          throw error;
-        }
-        await output.cancel();
-        return giveUp(track, (error as Error).message);
+        const mixing = performance.now();
+        const mixed = stereo.of(sample);
+        const mixedIn = performance.now() - mixing;
+        tally.sound.name = track.codec!;
+        // The decoder has no meter of its own: its mixing alone is known.
+        tally.sound.work += mixedIn;
+        tally.sound.seconds += mixed.duration;
+        await samples.add(mixed);
+        mixed.close();
+        await pace('audio', timestamp, live);
       }
     }
     if (live()) {
@@ -706,59 +606,15 @@ function open(
     audioLane?.trim();
   }, 5000);
 
-  /** The sound to play, once its decoder is there. */
-  const chooseSound = async () => {
-    for (;;) {
-      // The same language in another format first; without any, the picture alone.
-      const chosen = chooseAudio(playable, [
-        ...(best?.languageCode && best.languageCode !== 'und'
-          ? [best.languageCode]
-          : []),
-        ...options.languages,
-      ]);
-      const track = chosen && lightest(chosen, playable);
-      audioTrack = track;
-      wanted = best && unread.includes(best) ? best : undefined;
-      if (!track) {
-        return;
-      }
-      try {
-        return await decoderFor(track.codec!);
-      } catch (error) {
-        options.onLog(`Sound: ${(error as Error).message}`);
-        dismiss(track);
-      }
-    }
-  };
-  const dismiss = (track: InputAudioTrack) => {
-    playable = playable.filter((other) => other !== track);
-    unread.push(track);
-  };
-  /** This TV cannot follow that sound: another one, or the picture alone. */
-  const giveUp = async (track: InputAudioTrack, reason: string) => {
-    if (closed || track !== audioTrack || !audioLane) {
-      return;
-    }
-    options.onLog(`Sound: ${track.codec} given up, ${reason}`);
-    audioRun++;
-    best = track;
-    dismiss(track);
-    await chooseSound();
-    const lane = audioLane;
-    await lane.reset();
-    if (closed) {
-      return;
-    }
-    showSounds();
-    if (audioTrack) {
-      lane.buffer.changeType(await audioType());
-      return restart(video.currentTime, false);
-    }
-    media.removeSourceBuffer(lane.buffer);
-    audioLane = undefined;
-    audioDone = true;
-    reached.audio = Infinity;
-    finish();
+  const chooseSound = () => {
+    // The same language in another format first; without any, the picture alone.
+    audioTrack = chooseAudio(playable, [
+      ...(best?.languageCode && best.languageCode !== 'und'
+        ? [best.languageCode]
+        : []),
+      ...options.languages,
+    ]);
+    wanted = best && unread.includes(best) ? best : undefined;
   };
 
   const begin = async () => {
@@ -787,21 +643,9 @@ function open(
       throw new PictureError(picture.codec);
     }
     for (const track of sounds) {
-      if (track.codec === 'dts') {
-        // Mediabunny would go back to the start of the file to name the variant of
-        // DTS, which the decoder does not ask for.
-        const {_backing: known} = track as unknown as {
-          _backing?: {internalTrack?: {info?: {dtsFormat?: string | null}}};
-        };
-        if (known?.internalTrack?.info) {
-          known.internalTrack.info.dtsFormat ??= 'dtsc';
-        }
-      }
       if (
         track.codec &&
-        (COPIED.has(track.codec) ||
-          track.codec in SEPARATE ||
-          (await track.canDecode()))
+        (COPIED.has(track.codec) || (await track.canDecode()))
       ) {
         playable.push(track);
       } else {
@@ -824,7 +668,7 @@ function open(
     videoTrack = shown.track;
     best = chooseAudio(sounds, options.languages);
     step('length');
-    await chooseSound();
+    chooseSound();
     step('sound');
     if (closed) {
       return;
@@ -920,7 +764,7 @@ function open(
       const lane = audioLane;
       const change = async () => {
         audioRun++;
-        await chooseSound();
+        chooseSound();
         showSounds();
         await lane.reset();
         lane.buffer.changeType(await audioType());
@@ -953,8 +797,6 @@ function open(
 declare global {
   interface Window {
     tiviRemux?: {open: typeof open};
-    tiviSound?: object;
   }
 }
 window.tiviRemux = {open};
-window.tiviSound = sound;

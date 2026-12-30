@@ -28,4 +28,8 @@ e.__vegaSent=true;
 };
 })();true;`;
 
+/** ☰ while the page plays; the page drops the copy that comes second. */
+export const SEND_MENU =
+  "window.dispatchEvent(new Event('tivi-menu'));true;";
+
 export const SEND_BACK = 'window.__vegaBack&&window.__vegaBack();true;';

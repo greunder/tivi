@@ -1,6 +1,7 @@
 const exitApp = jest.fn();
 const hideSplash = jest.fn();
 const backListeners = [];
+let tvListener;
 const backHandler = {
   exitApp,
   addEventListener: (_, listener) => {
@@ -19,7 +20,12 @@ module.exports = {
       exitApp();
     }
   },
-  useTVEventHandler: () => {},
+  useTVEventHandler: (listener) => {
+    tvListener = listener;
+  },
+  /** Sends a key to whoever asked for them last. */
+  pressTv: (eventType, eventKeyAction = 0) =>
+    tvListener({eventType, eventKeyAction}),
   useKeplerBackHandler: () => backHandler,
   usePreventHideSplashScreen: () => {},
   useHideSplashScreenCallback: () => hideSplash,

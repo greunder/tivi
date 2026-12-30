@@ -1,5 +1,50 @@
 # Versions
 
+## 1.2.4 — pré-version
+
+- **Sécurité : quittez la 1.2.3.** Avec sa passerelle ouverte sur l'ordinateur, un appareil du même réseau pouvait s'associer
+  sans votre accord, puis lire vos playlists et leurs identifiants. C'est corrigé. Si votre réseau était partagé, changez aussi
+  le mot de passe de votre abonnement et retirez les télés inconnues dans la passerelle.
+- **Tivi arrive sur Android TV et Google TV**, avec la même interface. Maintenez OK sur un film, un épisode ou une chaîne pour
+  l'ouvrir dans VLC, si VLC est installé.
+- La version Fire TV a été essayée sur ordinateur, pas encore sur une vraie clé.
+- **DTS et Dolby TrueHD ne sont pas pris en charge.** La fiche prévient quand le fournisseur annonce un de ces sons. À la
+  lecture, tivi prend une autre piste s'il y en a une, sinon montre l'image et propose une autre version. Sur Android TV, VLC
+  reste possible.
+- **Un serveur qui refuse n'est plus harcelé.** Après un refus (401, 403 ou 429), tivi s'arrête, même au milieu d'un film,
+  dit pourquoi et attend que vous choisissiez « Réessayer ». Un 403 est expliqué comme un blocage possible de l'adresse
+  internet de la maison : le mot de passe n'est plus accusé, ni sur la télé, ni dans la passerelle.
+- **Infos de playlist** dans Réglages > Playlists et dans la passerelle, avec les mêmes mots : date de fin, jours restants,
+  écrans utilisés, état et heure du relevé. Un relevé sert six heures et il est partagé entre la télé et la passerelle ;
+  « Actualiser » en demande un nouveau. Après un refus, la dernière valeur reste, avec son heure. tivi prévient quand il
+  reste 3 jours ou moins et quand l'abonnement a expiré.
+- Fiche d'un film ou d'une série : une phrase prévient si tous les écrans étaient utilisés au dernier relevé. La lecture
+  reste possible.
+- **Films et Séries** : les catégories et les affiches défilent séparément, cinq affiches par ligne, titres sur deux lignes,
+  filtres jamais coupés. Retour remonte au premier titre du premier coup ; Retour encore mène à l'accueil. Au retour d'une
+  fiche, la grille garde sa place. La **playlist se choisit dans les filtres**.
+- **Saisons et onglets de Favoris** : ils s'ouvrent quand la sélection s'y arrête un quart de seconde, sans OK, avec les
+  épisodes visibles. OK reste nécessaire partout ailleurs.
+- **Noms sans préfixe** (`FR |`, `VOD -`, `SRS`…), quelle que soit la notation du fournisseur. Les vrais titres sont protégés.
+- **Touche ☰ pendant la lecture** : panneau « Options de lecture » sur le côté, le film continue. Durée du saut, vitesse,
+  boutons VF et VOSTFR, format de l'image, taille et décalage des sous-titres. OK passe à la valeur suivante. Le bouton
+  « Plus d'options » du lecteur ouvre le même panneau.
+- **Passerelle web sans ordinateur** : la télé affiche la page elle-même. L'adresse, le QR code et le code sont là dès
+  l'ouverture de Réglages > Passerelle web ; le code tapé sur le téléphone suffit. Un code ne sert qu'**une seule fois**, et un
+  nouveau code redonne toujours l'accès à tout. La page n'est ouverte que sur le réseau de la maison, pendant que tivi est à
+  l'écran. Les playlists d'une télé déjà associée à un ordinateur sont reprises une fois, sans rien effacer.
+- Chaque téléphone a sa propre clé, à retirer un par un sur la télé.
+- La passerelle d'un ordinateur reste possible, pour partager des playlists entre plusieurs télés. L'installation ne l'ajoute
+  plus d'elle-même (`--avec-passerelle`).
+- **Assistant d'installation** pour Mac : « Installer Tivi » s'ouvre d'un double-clic, pose une question à la fois, reprend
+  où il s'est arrêté et explique chaque erreur. Il ne propose de couper le mode développeur qu'en dernier, après avoir
+  prévenu que cela peut effacer Tivi. Guide illustré et page « En cas de problème ».
+- `install.sh` cherche la Fire TV sur tout le réseau, même quand il compte plus de 254 adresses.
+- **Passerelle** : chaque télé a son nom, modifiable, et sa date d'association. La retirer demande une confirmation.
+- Six thèmes de couleurs de plus : Obsidian OLED, Cinéma Ambre, Minuit, Salle Rouge, Kanagawa et Everforest.
+- La phrase sur la date de mise à jour a été retirée de Films et Séries.
+- Les textes complets des licences MPL-2.0 et LGPL-2.1 sont dans l'app.
+
 ## 1.2.3 — 27 décembre 2026
 
 - Films et séries : **plus de bandeau d'erreur ni de bouton « Relancer la lecture »** sur la lecture. Un message utile
@@ -7,9 +52,7 @@
 - Un film ou un épisode qui ne démarre pas est réessayé quelques fois, puis tivi **revient à sa fiche** et dit pourquoi :
   format illisible, fournisseur qui ne répond pas ou télé sans internet. Si la playlist contient une autre version du même
   film, la fiche la propose. Rien n'est lancé tout seul.
-- **Son en DTS et en Dolby TrueHD** : tivi les lit maintenant lui-même dans les films MKV et MP4, comme le Dolby Digital,
-  et les convertit en stéréo. Du DTS-HD, seule la partie DTS commune à tous les lecteurs est lue. Le son MP3 est aussi lu dans
-  ces films. Les décodeurs ne sont chargés que si un film en a besoin.
+- Le son MP3 est aussi lu dans les films MKV et MP4.
 - Un son que tivi ne sait pas lire (MP2, par exemple), ou que la télé décode trop lentement, est remplacé par un autre, d'abord
   dans la même langue ; tivi prévient si la langue change. Sans aucun son lisible, l'image est lue et tivi le dit une fois,
   avec l'autre version du film si elle existe. Ces pistes restent visibles, grisées, dans les réglages du son.

@@ -23,15 +23,18 @@ upstream="$(git -C "$src" show "$commit:package.json" | node -p 'JSON.parse(requ
   echo "La version d'IPTVnator ne correspond pas à web/UPSTREAM." >&2
   exit 1
 }
+# Ce que l'interface partage avec la passerelle d'un ordinateur, et la page que la Fire TV sert elle-même.
+node "$root/outils/page-tele.mjs" "$src" "$root/src/gateway-page.ts"
 (cd "$src" && TIVI_MANIFEST="$root/manifest.toml" npx vite build --config apps/tv/vite.config.ts)
 rm -rf "$root/assets"
 mkdir -p "$root/assets"
 cp -R "$src/dist/apps/tv/." "$root/assets/"
 (cd "$root/web/remux" && { [ -d node_modules ] || npm ci --no-audit --no-fund; } && npm run -s build)
-cp "$root"/web/remux/{remux,sound-dts,sound-truehd}.js "$root/assets/"
+cp "$root/web/remux/remux.js" "$root/assets/"
 mkdir -p "$root/assets/image"
 cp "$root/web/icon.png" "$root/assets/image/icon.png"
 rm -f "$root/assets/appinfo.json"
 printf '%s\n' "$upstream" >"$root/web/UPSTREAM-VERSION"
 cp "$root/web/LICENSE-IPTVnator.md" "$root/assets/LICENSE-IPTVnator.md"
 cp "$root/web/THIRD-PARTY.md" "$root/assets/THIRD-PARTY.md"
+cp -R "$root/web/licences" "$root/assets/licences"

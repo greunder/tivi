@@ -1,14 +1,18 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import {AppState, StyleSheet, View} from 'react-native';
 import {
   useHideSplashScreenCallback,
   useKeplerBackHandler,
   usePreventHideSplashScreen,
+  useTVEventHandler,
 } from '@amazon-devices/react-native-kepler';
 import {RelaisFilm} from '@amazon-devices/relaisfilm';
+import {ServeurCle} from '@amazon-devices/serveurcle';
 import {WebView} from '@amazon-devices/webview';
 import type {WebViewMethods} from '@amazon-devices/webview/dist/types/WebViewTypes';
-import {SEND_BACK, WATCH_BACK} from './back';
+import {SEND_BACK, SEND_MENU, WATCH_BACK} from './back';
+import {createGateway} from './gateway';
+import {PAGE} from './gateway-page';
 import {PlayerOverlay} from './player/PlayerOverlay';
 import type {PlayerHandle, PlayRequest} from './player/PlayerOverlay';
 import type {Report} from './player/useVideoPlayer';
@@ -25,6 +29,13 @@ export const App = () => {
   const hideSplashScreen = useHideSplashScreenCallback();
   const player = useRef<PlayerHandle | null>(null);
   const [request, setRequest] = useState<PlayRequest | null>(null);
+  const [gateway] = useState(() =>
+    createGateway(
+      ServeurCle,
+      (script) => web.current?.injectJavaScript(script),
+      PAGE,
+    ),
+  );
   const [relay] = useState(() =>
     createRelay(script => web.current?.injectJavaScript(script), {
       exit: exitApp,
@@ -37,6 +48,7 @@ export const App = () => {
           player.current?.command(command);
         }
       },
+      gateway: (message) => gateway.receive(message),
     }),
   );
   const id = request?.id ?? 0;
@@ -56,6 +68,15 @@ export const App = () => {
   );
   useEffect(() => () => relay.close(), [relay]);
   useEffect(() => {
+    const state = AppState.addEventListener('change', (next) =>
+      gateway.show(next !== 'background'),
+    );
+    return () => {
+      state.remove();
+      gateway.close();
+    };
+  }, [gateway]);
+  useEffect(() => {
     // React Native's own BackHandler does nothing on Vega OS. The native
     // player adds its handler later, which runs first.
     const back = backHandler.addEventListener('hardwareBackPress', () => {
@@ -64,6 +85,12 @@ export const App = () => {
     });
     return () => back.remove();
   }, [backHandler]);
+  useTVEventHandler(({eventType, eventKeyAction}) => {
+    // Pressed, not released; the native player covers the page.
+    if (eventType === 'menu' && eventKeyAction !== 1 && !request) {
+      web.current?.injectJavaScript(SEND_MENU);
+    }
+  });
 
   return (
     <View style={styles.container}>
