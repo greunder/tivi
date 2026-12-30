@@ -252,3 +252,73 @@ test('a film whose address was taken asks for a new one', async () => {
   expect(log.filter((what) => what === 'open').length).toBeGreaterThan(2);
   expect(log).not.toContain('block');
 });
+
+describe('what a real server is asked for', () => {
+  let server: import('node:http').Server;
+  let asked = 0;
+  let answer: (
+    n: number,
+    reply: import('node:http').ServerResponse,
+    from: number,
+  ) => void;
+  let url = '';
+  beforeAll(async () => {
+    const http = require('node:http') as typeof import('node:http');
+    server = http.createServer((request, reply) => {
+      const from = Number(/\d+/.exec(String(request.headers.range)) ?? 0);
+      answer(++asked, reply, from);
+    });
+    await new Promise<void>((done) =>
+      server.listen(0, '127.0.0.1', () => done()),
+    );
+    const {port} = server.address() as {port: number};
+    url = `http://127.0.0.1:${port}/film.mkv`;
+  });
+  afterAll(() => new Promise((done) => server.close(done)));
+  beforeEach(() => (asked = 0));
+  const film = (reply: import('node:http').ServerResponse, from: number) => {
+    reply.writeHead(206, {'content-range': `bytes ${from}-999/1000`});
+    return reply;
+  };
+
+  test.each([401, 403, 429])('one request, then none, on %i', async (code) => {
+    answer = (_, reply) => reply.writeHead(code).end();
+    const reader = new FileReader(url, fetch);
+    await expect(reader.getSize()).rejects.toMatchObject({status: code});
+    await expect(reader.read(0, 10)).rejects.toMatchObject({status: code});
+    await expect(reader.read(500, 510)).rejects.toMatchObject({status: code});
+    expect(asked).toBe(1);
+    reader.dispose();
+  });
+
+  test('a refusal in the middle of a film stops there too', async () => {
+    answer = (n, reply, from) =>
+      n === 1
+        ? film(reply, from).write(new Uint8Array(100), () => reply.destroy())
+        : reply.writeHead(403).end();
+    const reader = new FileReader(url, fetch);
+    await expect(reader.read(0, 400)).rejects.toMatchObject({status: 403});
+    await expect(reader.read(0, 400)).rejects.toMatchObject({status: 403});
+    expect(asked).toBe(2);
+    reader.dispose();
+  });
+
+  test('a real cut is mended without a word', async () => {
+    answer = (n, reply, from) =>
+      n < 3
+        ? film(reply, from).write(new Uint8Array(100), () => reply.destroy())
+        : film(reply, from).end(new Uint8Array(1000 - from));
+    const reader = new FileReader(url, fetch);
+    expect((await reader.read(0, 400))?.length).toBeGreaterThanOrEqual(400);
+    expect(asked).toBeLessThanOrEqual(4);
+    reader.dispose();
+  });
+
+  test('a failing server is asked twice at most before a film', async () => {
+    answer = (_, reply) => reply.writeHead(500).end();
+    const reader = new FileReader(url, fetch);
+    await expect(reader.getSize()).rejects.toThrow('500');
+    expect(asked).toBeLessThanOrEqual(2);
+    reader.dispose();
+  });
+});

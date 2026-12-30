@@ -7,7 +7,7 @@ const p = await pret(+(process.env.CDP ?? 9340), 4711);
 const img = n => process.env.CAPTURES ? p.shot(`${process.env.CAPTURES}/${n}.png`) : 0;
 // L'app de la télé a un lecteur de secours : ici il refuse tout, comme pour un format inconnu.
 await p.js(`window.__joue=[];window.ReactNativeWebView={postMessage(t){const m=JSON.parse(t);if(m.type==='play'){__joue.push(m);setTimeout(()=>window.__vegaPlayer?.(m.id,{event:'error',time:0,duration:null}),400)}}};window.__vegaNative=true;0`);
-// Regardé dix fois par seconde, pendant tout l'essai : rien de ce que Rayan ne veut plus voir.
+// Regardé dix fois par seconde, pendant tout l'essai : aucun écran d’erreur ne doit apparaître.
 await p.js(`window.__vus=new Set();setInterval(()=>{const l=document.querySelector('.native-player.fullscreen:not([hidden])');if(!l)return;const vu=e=>{const r=e.getBoundingClientRect(),s=getComputedStyle(e);return r.width>0&&s.visibility!=='hidden'&&!e.closest('.dormant')};
 for(const e of l.querySelectorAll('[role=alert],.error'))if(vu(e))__vus.add('bandeau : '+e.innerText.slice(0,60));
 for(const e of l.querySelectorAll('button')){const r=e.getBoundingClientRect(),x=(r.left+r.right)/2/innerWidth,y=(r.top+r.bottom)/2/innerHeight;if(vu(e)&&x>.3&&x<.7&&y>.25&&y<.72)__vus.add('bouton au milieu : '+(e.dataset.focus||e.innerText));if(/Relancer|Réessayer|Retry/.test(e.innerText)&&vu(e))__vus.add('relance : '+e.innerText)}},100);0`);
@@ -45,12 +45,20 @@ for (const [nom, q, bon, ms] of [['fichier abîmé', 'mode=ok&film=abime.mkv', /
   p.ok(!(await p.js(`!!document.querySelector('[data-focus="detail-other"]')`)), `${nom} : aucune autre version inventée`);
   await img('2-' + nom.split(' ')[1]); await propre(nom);
 }
-// 3. DTS et TrueHD : tivi les lit lui-même, sans avertir ni griser la piste.
+// 3. DTS et TrueHD : non pris en charge. L'image continue, c'est dit, la piste est grisée et la fiche s'en souvient.
 const entendu = () => p.js(`document.querySelector('video').webkitAudioDecodedByteCount`);
-for (const film of ['dts.mkv', 'truehd.mkv']) {
-  await ctl('mode=ok&film=' + film); await fiche('La Rivière muette (2001) (4K)'); await lire(); await p.until(`document.querySelector('video')?.currentTime > 1`, 20000);
-  const avant = await entendu(); await wait(1500); p.ok(avant > 0 && await entendu() > avant, `${film} : le son est lu`); p.ok(await avis() === '', `${film} : aucun avis`);
-  await quitter(); await wait(400); p.ok(!(await cartouche()), `${film} : aucun cartouche au retour`); await propre(film);
+const pistes = async () => { await p.go('player-toggle'); await p.go('player-options'); await p.key('OK'); await wait(400); const t = await p.js(`[...document.querySelectorAll('[data-tv-modal] button:disabled')].map(e=>e.innerText).join()`); await p.key('Back'); return t; };
+for (const [film, nom, titre] of [['dts.mkv', 'DTS', 'La Marée close (2015) (HD)'], ['truehd.mkv', 'Dolby TrueHD', 'Le Silence perdu (1999) (4K)']]) {
+  await ctl('mode=ok&film=' + film); await fiche(titre); await lire();
+  const dit = await attend(avis, Boolean, 15000); p.ok(dit.includes(`en ${nom}, que tivi ne peut pas lire`), `${film} : ${dit}`); await img('3-' + film.split('.')[0]);
+  const t0 = await p.js(`document.querySelector('video').currentTime`); await wait(1500); p.ok(await p.js(`document.querySelector('video').currentTime`) > t0 + 0.8, `${film} : l'image avance`);
+  const grises = await pistes(); p.ok(grises.includes(`${nom} · non pris en charge`), `${film} : piste grisée ${grises}`);
+  await quitter(); await wait(400); p.ok((await cartouche()).includes(`(${nom}) ne peut pas être lu`), `${film} : ${await cartouche()}`); await propre(film);
+}
+// Une autre piste lisible est prise : même langue d'abord, sinon une autre, et c'est dit. Le son Dolby est lu.
+for (const [film, phrase] of [['double-dts.mkv', undefined], ['melange-dts.mkv', /Français est en DTS.*Lecture en Anglais/i]]) {
+  await ctl('mode=ok&film=' + film); await fiche('Le Vallon sourd (2018) (HD)'); await lire(); if (phrase) p.ok(phrase.test(await attend(avis, Boolean, 15000)), `${film} : ${await avis()}`);
+  await p.until(`document.querySelector('video')?.currentTime > 1`, 20000); const avant = await entendu(); await wait(1500); p.ok(avant > 0 && await entendu() > avant, `${film} : le son Dolby est lu`); await quitter(); await propre(film);
 }
 // 3 bis. Son illisible : l'image continue, une phrase passe, une seule fois.
 for (const [titre, autre] of [['Le Phare perdu (1984) (4K DV)', true], ['La Rivière muette (2001) (4K)', false]]) {

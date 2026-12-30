@@ -12,7 +12,7 @@ statistiques.
 | Adresses de vos playlists et identifiants de vos fournisseurs | Sur la télé |
 | Favoris, historique, positions de lecture et réglages | Sur la télé |
 | Clé TMDB, si vous en donnez une | Sur la télé |
-| Les mêmes playlists, identifiants, clé et réglages, si vous associez la passerelle | Aussi sur votre ordinateur, dans `~/.tivi/passerelle.json` |
+| Les mêmes playlists, identifiants, clé et réglages, si vous associez la passerelle d'un ordinateur | Aussi sur votre ordinateur, dans `~/.tivi/passerelle.json` |
 
 ## Avec qui l'app communique
 
@@ -20,7 +20,10 @@ statistiques.
   fournisseurs n'acceptent que des connexions non chiffrées (HTTP). Choisissez une adresse en HTTPS quand elle existe.
 - **Les serveurs d'images et de guide** cités par votre playlist ou votre fournisseur.
 - **TMDB** (themoviedb.org), seulement si vous donnez une clé : l'app y cherche les titres de vos films et séries.
-- **Votre passerelle**, seulement si vous l'associez, sur votre réseau local. Ces échanges sont chiffrés.
+- **Votre téléphone**, sur votre réseau local : la télé lui affiche une page de réglages, ouverte avec un code et seulement
+  pendant que tivi est à l'écran. Les échanges sont chiffrés, la page elle-même n'est pas en https. Les mots de passe
+  enregistrés ne lui sont jamais envoyés.
+- **La passerelle d'un ordinateur**, seulement si vous l'associez, sur votre réseau local. Ces échanges sont chiffrés.
 - **GitHub** : la passerelle, quand sa page est ouverte, y cherche la dernière version de tivi et la télécharge si vous
   le demandez. Rien de vos playlists ni de vos réglages n'est envoyé.
 - **La démonstration**, seulement si vous l'ouvrez : les vidéos viennent de Wikimedia Commons, de Unified Streaming et
@@ -51,13 +54,15 @@ Last updated: 26 December 2026.
 analytics.
 
 - **Stored on your TV only:** playlist addresses, provider credentials, favourites, history, playback positions,
-  settings and, if you enter one, your TMDB key. If you pair the optional web gateway, playlists, credentials, the key
+  settings and, if you enter one, your TMDB key. If you pair the optional web gateway of a computer, playlists, credentials, the key
   and settings are also stored on your own computer, in `~/.tivi/passerelle.json`.
 - **Your sources:** the app sends your credentials only to the provider you entered. Many providers accept only
   unencrypted connections (HTTP). Use an HTTPS address when there is one.
 - **Pictures and guides:** loaded from the servers named by your playlist or provider.
 - **TMDB** (themoviedb.org): contacted only if you enter a key, to look up the titles of your films and series.
-- **Your web gateway:** contacted only if you pair it, on your local network. These exchanges are encrypted.
+- **Your phone,** on your local network: the TV shows it a settings page, opened with a code and only while tivi is on
+  screen. The exchanges are encrypted, the page itself has no https. Saved passwords are never sent to it.
+- **The web gateway of a computer:** contacted only if you pair it, on your local network. These exchanges are encrypted.
 - **GitHub:** while its page is open, the web gateway checks there for the latest version of tivi, and downloads it if
   you ask. Nothing about your playlists or settings is sent.
 - **The demonstration:** if you open it, videos come from Wikimedia Commons, Unified Streaming and Mux.

@@ -9,6 +9,7 @@ const FILES = {/* FILES */};
 
 const PORT = Number(process.env.PORT) || 4710;
 const HOST = '127.0.0.1';
+const TRIAL_GATEWAY = Number(process.env.PASSERELLE_ESSAI) || 0;
 // Only the page served here knows this, so no other website can use the relay.
 const TOKEN = randomBytes(16).toString('hex');
 const HOSTS = [`${HOST}:${PORT}`, `localhost:${PORT}`];
@@ -40,6 +41,14 @@ function relay(request, response, address, hops = 0) {
   }
   if (!/^https?:$/.test(url.protocol) || hops > 5) {
     return fail();
+  }
+  // Trials never reach the home network: one address leads to their own gateway, the others to nothing.
+  if (TRIAL_GATEWAY && !/^(127\.0\.0\.1|localhost)$/.test(url.hostname)) {
+    if (url.host === '192.168.1.20:4780') {
+      url = new URL(url.pathname + url.search, `http://127.0.0.1:${TRIAL_GATEWAY}`);
+    } else if (/^(10|172|192\.168)\./.test(url.hostname)) {
+      return fail();
+    }
   }
   const headers = {'user-agent': request.headers['user-agent'] ?? 'Mozilla/5.0'};
   for (const name of ['accept', 'range', 'authorization', 'content-type', 'content-length']) {

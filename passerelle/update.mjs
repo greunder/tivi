@@ -6,7 +6,9 @@ import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
 /** The version this gateway came with; the same as in manifest.toml. */
-export const VERSION = '1.2.3';
+export const VERSION = '1.2.4';
+/** The build it came with, as in manifest.toml: install.sh never puts an older gateway over it. */
+export const BUILD = 72;
 
 const RELEASE =
   process.env.TIVI_VERSION_URL ||
@@ -227,7 +229,7 @@ export function createUpdater({done = () => {}} = {}) {
 
 /** What the files of this gateway hold now, to notice their replacement. */
 export const fingerprint = () =>
-  ['server.mjs', 'page.html', 'update.mjs', 'settings.mjs', 'provider.mjs', 'secret.mjs', 'keepsake.mjs']
+  ['server.mjs', 'actions.mjs', 'lists.mjs', 'page.html', 'update.mjs', 'settings.mjs', 'provider.mjs', 'secret.mjs', 'keepsake.mjs', 'account.mjs']
     .map((name) => {
       try {
         return readFileSync(join(HERE, name), 'utf8');

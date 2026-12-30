@@ -1,4 +1,3 @@
-import {dtsCore} from './dts-core';
 import {Stereo} from './stereo';
 
 jest.mock('mediabunny', () => ({AudioSample: class {}}));
@@ -49,18 +48,4 @@ test('the loudest moments are lowered, never cut, and quiet ones come back', () 
     last = stereo.mix(quiet)[500];
   }
   expect(last).toBeCloseTo(0.1, 2);
-});
-
-test('of a DTS-HD packet only the ordinary DTS frame is kept', () => {
-  const size = 1006;
-  const packet = new Uint8Array(3000);
-  const view = new DataView(packet.buffer);
-  view.setUint32(0, 0x7ffe8001);
-  packet[5] = ((size - 1) >> 12) & 3;
-  packet[6] = ((size - 1) >> 4) & 255;
-  packet[7] = ((size - 1) & 15) << 4;
-  expect(dtsCore(packet)).toHaveLength(3000);
-  view.setUint32(1008, 0x64582025);
-  expect(dtsCore(packet)).toHaveLength(size);
-  expect(dtsCore(new Uint8Array(20))).toHaveLength(20);
 });

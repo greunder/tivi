@@ -2,11 +2,11 @@
 
 <h1 align="center">Tivi</h1>
 
-<p align="center">Lecteur IPTV pour Fire TV sous <strong>Vega OS</strong> : TV en direct, films, séries, guide et replay,<br>
-avec une page web pour tout régler depuis un ordinateur.</p>
+<p align="center">Lecteur IPTV pour Fire TV sous <strong>Vega OS</strong> et pour <strong>Android TV</strong> : TV en direct, films, séries, guide et replay,<br>
+avec une page web pour tout régler depuis un téléphone.</p>
 
 <p align="center">
-<a href="https://github.com/greunder/tivi/releases/latest">Dernière version</a> ·
+<a href="https://github.com/greunder/tivi/releases">Télécharger</a> ·
 <a href="docs/INSTALLATION.md">Installation</a> ·
 <a href="docs/UTILISATION.md">Mode d'emploi</a> ·
 <a href="CHANGELOG.md">Versions</a>
@@ -20,23 +20,37 @@ avec une page web pour tout régler depuis un ordinateur.</p>
 
 ## Installer
 
-Sur un Mac ou un ordinateur Linux connecté au même réseau que la Fire TV :
+### Fire TV sous Vega OS
+
+**Sur un Mac**, un assistant vous guide, une question à la fois :
+[télécharger Installer-Tivi.zip](https://github.com/greunder/tivi/releases/download/v1.2.4/Installer-Tivi.zip), ouvrez-le,
+puis double-cliquez sur « Installer Tivi ». Le [guide illustré](docs/INSTALLATION.md) montre chaque étape.
+
+**Avec une commande**, sur Mac ou Linux, au même réseau que la Fire TV :
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/greunder/tivi/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/greunder/tivi/v1.2.4/install.sh | TIVI_DEPOT=https://github.com/greunder/tivi/releases/download/v1.2.4 bash
 ```
 
-La commande installe ce qui manque, trouve la Fire TV, y installe tivi et ouvre la passerelle web. La première fois,
+La commande installe ce qui manque, trouve la Fire TV, et y installe tivi. La première fois,
 elle vous guide pour activer le mode développeur de la clé, qui demande un compte développeur Amazon gratuit.
 Relancez-la pour mettre à jour.
 
-- [Installation](docs/INSTALLATION.md), du premier démarrage de la clé à la fin.
+- [Guide d'installation illustré](docs/INSTALLATION.md).
+- [En cas de problème](docs/EN-CAS-DE-PROBLEME.md).
 - [Mode d'emploi](docs/UTILISATION.md) de l'app et de la passerelle web.
 
-| Il faut | |
+### Android TV et Google TV
+
+Téléchargez [Tivi-AndroidTV.apk](https://github.com/greunder/tivi/releases/download/v1.2.4/Tivi-AndroidTV.apk) et installez-le sur la télé : le
+[guide](docs/INSTALLATION.md#android-tv-et-google-tv) explique comment. Il faut Android 8 ou plus.
+
+### Ce qu'il faut
+
+| | |
 |---|---|
 | Fire TV | sous **Vega OS** (Fire TV Stick 4K Select, par exemple). Les modèles sous Fire OS ne conviennent pas. |
-| Ordinateur | macOS ou Linux. Les outils d'Amazon n'existent pas pour Windows. |
+| Ordinateur, pour la Fire TV | macOS ou Linux. Les outils d'Amazon n'existent pas pour Windows. |
 | Source | un compte **Xtream** ou une playlist **M3U** |
 
 ## Ce que fait tivi
@@ -46,16 +60,17 @@ Relancez-la pour mettre à jour.
 - **Films et séries** : affiches, résumés, reprise de lecture, épisodes à la suite.
 - **Lecteur** : pistes audio et vidéo, sous-titres et leur taille, format de l'image, durée des sauts au choix.
 - **Recherche** : un seul champ pour les chaînes, les films et les séries.
-- **Tri** : retirez les catégories et les chaînes inutiles, sur la télé ou depuis l'ordinateur.
-- **Passerelle web** : playlists, catégories, TMDB et réglages au clavier, synchronisés avec la télé.
+- **Tri** : retirez les catégories et les chaînes inutiles, sur la télé ou depuis un téléphone.
+- **Passerelle web** : playlists, catégories, TMDB et réglages depuis un téléphone. La télé affiche la page elle-même ; un
+  code suffit, sans ordinateur.
 
 ![Premier écran de tivi](docs/images/premier-ecran.png)
 
 ## Vie privée
 
-Vos identifiants restent sur la télé et, si vous utilisez la passerelle, sur votre ordinateur. tivi n'a ni compte,
-ni serveur, ni statistiques. L'app ne contacte que vos sources, TMDB si vous donnez une clé, et votre passerelle.
-La passerelle cherche les nouvelles versions de tivi sur GitHub.
+Vos identifiants restent sur la télé et, si vous choisissez la passerelle d'un ordinateur, sur cet ordinateur. tivi n'a ni compte,
+ni serveur, ni statistiques. L'app ne contacte que vos sources, TMDB si vous donnez une clé, et cette passerelle.
+Elle cherche les nouvelles versions de tivi sur GitHub.
 Voyez la [politique de confidentialité](CONFIDENTIALITE.md).
 
 ## Fonctionnement du code
@@ -63,10 +78,11 @@ Voyez la [politique de confidentialité](CONFIDENTIALITE.md).
 - `src/App.tsx` affiche la page de `assets/` dans la WebView de Vega.
 - `src/relay.ts` envoie les requêtes que la WebView refuse (serveurs sans en-têtes CORS).
 - `natif/film/` passe à la page, sur la télé même, les films de ces serveurs. À compiler avant l'app :
-  `(cd natif/film && npm run build)`.
+  `npm run natif`.
+- `android/` est l'app Android TV : la même interface, sans bibliothèque ajoutée.
 - `web/remux/` lit les films et épisodes (MKV, MP4) dans la page : une seule connexion au serveur,
-  l'image est copiée telle quelle et le son Dolby, DTS ou MP3 est décodé puis converti en Opus.
-  `web/build.sh` le compile vers `assets/remux.js`, avec `sound-dts.js` et `sound-truehd.js`, chargés au besoin. Il permet de choisir la piste audio
+  l'image est copiée telle quelle et le son Dolby Digital ou MP3 est décodé puis converti en Opus.
+  `web/build.sh` le compile vers `assets/remux.js`. Il permet de choisir la piste audio
   et vidéo, et lit les sous-titres texte des MKV.
 - `passerelle/` est la passerelle web : playlists, catégories, TMDB et réglages, depuis un ordinateur
   ou un téléphone (voir plus bas).
@@ -89,15 +105,24 @@ npm run build:release
 
 Les paquets sont dans `build/<architecture>-release/`. Fire TV Stick : `armv7`.
 
+Pour Android TV, avec le SDK Android, une copie d'IPTVnator modifiée par `web/tivi.patch` et votre propre clé de signature :
+
+```bash
+TIVI_CLE=ma-cle.keystore android/build.sh chemin/iptvnator Tivi-AndroidTV.apk
+```
+
 ## Passerelle web
+
+La télé la sert elle-même : Réglages, Passerelle web, puis scannez le QR code. Le serveur est dans `natif/serveur/` et
+`src/gateway.ts` (Fire TV), et dans `android/` (Android TV). Celle d'un ordinateur est facultative, pour partager des
+playlists entre plusieurs télés :
 
 ```bash
 npm run passerelle
 ```
 
 La page s'ouvre dans le navigateur ; sur un Mac, un double-clic sur `passerelle/Passerelle tivi.command`
-suffit. Sur la télé : Réglages, Passerelle web, « Associer la passerelle web », puis tapez dans la page
-le code affiché. Les changements passent ensuite dans les deux sens, tant que la passerelle est ouverte ; la télé
+suffit. Sur la télé : Réglages, Passerelle web, « Utiliser plutôt la passerelle d'un ordinateur », puis scannez le QR code. Les changements passent ensuite dans les deux sens, tant que la passerelle est ouverte ; la télé
 garde ses réglages quand elle ne l'est pas.
 
 L'onglet « Chaînes et catégories » retire de la télé les catégories de chaînes, de films et de séries que
@@ -135,26 +160,28 @@ L'aperçu utilise le lecteur du navigateur, pas celui de Vega OS.
 npm run build:release && outils/publication.sh
 ```
 
-Les fichiers de `build/publication/` vont dans une version GitHub : `install.sh` télécharge la dernière.
+Les fichiers de `build/publication/` vont dans une version GitHub : `install.sh` télécharge la dernière. Une
+pré-version n'est pas prise pour la dernière : son assistant doit contenir les paquets, comme le fait
+`outils/installation/paquet.sh SORTIE.zip DOSSIER GUIDE.pdf`.
 
 ## Limites connues
 
 - Sur l'accueil de la Fire TV, tivi n'a pas de grande image quand on la survole : Amazon ne la prend que dans les fiches
   de sa boutique. `docs/images/banniere-1920x1080.png` est prête à ce format.
-- Les sons Dolby et DTS sont convertis en stéréo, sans Atmos ni DTS:X. Le MP2 n'est pas décodé :
+- Le son Dolby Digital est converti en stéréo, sans Atmos. Le DTS, le Dolby TrueHD et le MP2 ne sont pas décodés :
   un autre son du fichier est lu s'il existe, sinon l'image seule, et tivi le dit.
 - Les AVI en MPEG-4 (DivX, Xvid) ne sont pas lus : la Fire TV n'a pas le décodeur.
 - Les portails Stalker ont besoin d'un serveur IPTVnator sur le réseau local.
 - Les images 4K gardent leur format : la Fire TV ne sait ni les zoomer ni les étirer sans saccades.
 - Les sous-titres image (PGS, VobSub) et ceux des MP4 ne sont pas affichés.
 - Le replay dépend du fournisseur. Il n'existe que pour les comptes Xtream et les chaînes archivées.
-- La passerelle et la télé doivent être sur le même réseau local. Leurs échanges sont chiffrés, mais la page de la
-  passerelle ouverte depuis un téléphone ne l'est pas : ne l'utilisez pas sur un Wi-Fi public.
+- Le téléphone et la télé doivent être sur le même réseau local, et tivi ouverte. Les échanges sont chiffrés, mais la page
+  elle-même n'est pas en https : ne l'utilisez pas sur un Wi-Fi public.
 - Le HTTP non chiffré est autorisé, car la plupart des serveurs IPTV n'offrent rien d'autre.
 
 ## Signaler un problème
 
-Ouvrez une [demande](https://github.com/greunder/tivi/issues) avec la version de tivi, le modèle de Fire TV et ce que
+Ouvrez une [demande](https://github.com/greunder/tivi/issues) avec la version de tivi, le modèle de la télé et ce que
 vous faisiez. **N'y mettez jamais** l'adresse de votre playlist, votre identifiant ou votre mot de passe.
 
 ## Licence

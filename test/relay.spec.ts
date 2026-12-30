@@ -34,6 +34,7 @@ class FakeRequest {
 
 type Call = [number, string, any, number];
 let calls: Call[];
+const gateway = jest.fn();
 const exit = jest.fn();
 
 function relay() {
@@ -49,6 +50,7 @@ function relay() {
     exit,
     play: jest.fn(),
     command: jest.fn(),
+    gateway,
   });
 }
 const ask = (extra = {}) =>
@@ -215,7 +217,7 @@ test('hands a film to the page, and ends only the one being read', () => {
   (globalThis as any).window = {
     __vegaReply: (...args: unknown[]) => said.push(args),
   };
-  const page = createRelay(run, {exit() {}, play() {}, command() {}, film});
+  const page = createRelay(run, {exit() {}, play() {}, command() {}, gateway() {}, film});
   const open = (id: number, url: string) =>
     page.receive(JSON.stringify({type: 'film', id, url, agent: 'TV'}));
   open(1, 'http://tv.test/a');
@@ -238,4 +240,19 @@ test('hands a film to the page, and ends only the one being read', () => {
   expect(
     (said.find(([id, kind]) => id === 3 && kind === 'head')![2] as any).status,
   ).toBe(404);
+});
+
+test('hands the messages of the web gateway to the shell', () => {
+  const relay = createRelay(() => {}, {
+    exit() {},
+    play() {},
+    command() {},
+    gateway,
+  });
+  const messages = [
+    {type: 'gateway', on: true},
+    {type: 'gateway-answer', id: 1, status: 200, part: '{}', last: true},
+  ];
+  messages.forEach((message) => relay.receive(JSON.stringify(message)));
+  expect(gateway.mock.calls.map(([message]) => message)).toEqual(messages);
 });

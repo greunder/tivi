@@ -23,7 +23,7 @@ for (const name of readdirSync(new URL('assets/assets/', root))) {
 for (const name of readdirSync(new URL('assets/', root))) {
   if (name.endsWith('.svg')) {
     files[name] = ['image/svg+xml', read(`assets/${name}`)];
-  } else if (/^(remux|sound-\w+)\.js$/.test(name)) {
+  } else if (name === 'remux.js') {
     files[name] = [js, read(`assets/${name}`)];
   }
 }

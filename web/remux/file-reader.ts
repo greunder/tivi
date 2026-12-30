@@ -7,6 +7,10 @@ const KEEP = 20 * 1024 * 1024;
 /** Closer than this it is quicker to read on than to open a connection. */
 const NEAR = 6 * 1024 * 1024;
 const RETRIES = 5;
+/** Before anything of the film came: the player has its own attempts. */
+const FIRST_RETRIES = 1;
+/** Asking again changes nothing, and may turn a short ban into a long one. */
+const REFUSALS = [401, 403, 429];
 /** Asked for at once through the app: small enough for a TV's memory. */
 const BLOCK = 3 * 1024 * 1024;
 /** After a jump a little is often enough, such as the index of the film. */
@@ -34,7 +38,17 @@ const hasShell = () =>
   typeof window !== 'undefined' && 'ReactNativeWebView' in window;
 
 /** The film did not arrive: its server or the network is at fault, not its format. */
-export class SourceError extends Error {}
+export class SourceError extends Error {
+  constructor(
+    message: string,
+    /** What the server answered, when it did. */
+    readonly status?: number,
+  ) {
+    super(message);
+  }
+}
+const isRefusal = (error: unknown): error is SourceError =>
+  error instanceof SourceError && REFUSALS.includes(error.status ?? 0);
 
 const sleep = (ms: number) =>
   new Promise<void>((done) => setTimeout(() => done(), ms));
@@ -50,6 +64,8 @@ export class FileReader {
   private request?: AbortController;
   private turn: Promise<unknown> = Promise.resolve();
   private closed = false;
+  /** The server refused the film: nothing more is asked of it. */
+  private refusal?: SourceError;
   /** Sees every byte that arrives, with its place in the file. */
   watch?: (offset: number, data: Uint8Array) => void;
   /** Connections opened so far, for the log. */
@@ -138,7 +154,10 @@ export class FileReader {
     });
     const range = reply.headers.get('content-range') ?? '';
     if (reply.status !== 206) {
-      throw new Error(`The server answered ${reply.status}`);
+      throw new SourceError(
+        `The server answered ${reply.status}`,
+        reply.status,
+      );
     }
     this.size = Number(/\/(\d+)$/.exec(range)?.[1]) || this.size;
     if (!this.size) {
@@ -193,6 +212,9 @@ export class FileReader {
     };
   }
   private async open(at: number, need = 0) {
+    if (this.refusal) {
+      throw this.refusal;
+    }
     const origin = originOf(this.url);
     this.halt();
     if (this.from === 0 && this.to > 0 && this.to <= HEAD) {
@@ -253,8 +275,15 @@ export class FileReader {
           return;
         }
         request.abort();
-        throw new Error(`The server answered ${reply.status}`);
+        throw new SourceError(
+          `The server answered ${reply.status}`,
+          reply.status,
+        );
       } catch (error) {
+        if (isRefusal(error)) {
+          this.leave();
+          throw (this.refusal = error);
+        }
         if (this.address && !this.closed) {
           // Another film may have taken its place: a new address, next time.
           this.leave();
@@ -274,13 +303,14 @@ export class FileReader {
           refused.set(origin, true);
           continue;
         }
-        if (this.closed || attempt >= RETRIES) {
+        if (this.closed || attempt >= (this.size ? RETRIES : FIRST_RETRIES)) {
           // Perhaps the network was down: the page has its chance next time.
           if (refused.get(origin) && !this.size) {
             refused.delete(origin);
           }
           throw new SourceError(
             error instanceof Error ? error.message : String(error),
+            error instanceof SourceError ? error.status : undefined,
           );
         }
         await sleep(400 * 2 ** attempt);
@@ -304,7 +334,10 @@ export class FileReader {
         return true;
       }
     } catch (error) {
-      if (this.closed) {
+      if (isRefusal(error)) {
+        this.refusal = error;
+      }
+      if (this.closed || this.refusal) {
         throw error;
       }
     }

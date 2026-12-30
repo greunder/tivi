@@ -252,6 +252,7 @@ test('the page opens with a code shown on a paired TV, and only then', async (t)
   assert.match(page.code, /^\d{6}$/);
   const {key} = await open(page.code);
   assert.equal((await post('/api/state', {}, {'x-key': key})).revision, 1);
+  assert.equal((await open(page.code)).status, 403, 'it works once');
 });
 
 test('a few wrong codes end the code', async (t) => {

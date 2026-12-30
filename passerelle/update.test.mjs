@@ -17,7 +17,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
-import {compare, explain, readable, tvAddress, VERSION} from './update.mjs';
+import {compare, explain, readable, tvAddress, BUILD, VERSION} from './update.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -25,6 +25,7 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 test('the gateway has the version of the app', () => {
   const manifest = readFileSync(join(ROOT, 'manifest.toml'), 'utf8');
   assert.equal(/^version = "(.*)"/m.exec(manifest)[1], VERSION);
+  assert.equal(Number(/^build-number = (\d+)/m.exec(manifest)[1]), BUILD);
 });
 
 test('versions are compared as numbers', () => {

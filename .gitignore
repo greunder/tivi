@@ -12,3 +12,7 @@ CMakeUserPresets.json
 npm-debug.log
 buildinfo.json
 apercu
+
+# Clés de signature : jamais dans le dépôt
+*.keystore
+*.jks

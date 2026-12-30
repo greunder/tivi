@@ -31,8 +31,9 @@ p.ok(await p.js(`!!document.querySelector('.title-warning svg')`), 'un signe en 
 await p.key('Up'); p.ok(/detail-other/.test(await p.focus()), 'Haut mène au bouton : ' + await p.focus()); p.ok(await contraste('.title-warning button') > 4.5, 'contraste du bouton choisi'); await img('a2-bouton');
 await p.key('OK'); await wait(1000); p.ok(/FHD/.test(await titre()) && !(await cartouche()) && !(await plein()), 'la fiche de la version classique : ' + await titre()); await img('a3-classique');
 await p.key('Back'); await wait(800); p.ok(/4K DV/.test(await titre()), 'Retour revient à la fiche d’avant : ' + await titre());
-// 2. Le fournisseur annonce une image ancienne, sans autre version (son DTS n'est plus un défaut) ; et une 4K ordinaire.
+// 2. Le fournisseur annonce une image ancienne, sans autre version ; un son DTS, que tivi ne lit pas ; et une 4K ordinaire.
 await fiche('Le Silence perdu', 'Le Silence perdu (1999) (4K)'); p.ok(/MPEG-4 pourrait ne pas être lue /.test(await cartouche()) && !/Voir/.test(await cartouche()), await cartouche()); await img('a4-fournisseur');
+await fiche('La Marée close', 'La Marée close (2015) (HD)'); p.ok(/son de cette version \(DTS\) pourrait ne pas être lu /.test(await cartouche()), await cartouche()); await img('a4-son');
 await fiche('La Rivière muette', 'La Rivière muette (2001) (4K)'); p.ok(await cartouche() === '', 'une 4K sans indice n’est pas marquée');
 // 3. Lue une fois : c'est certain, et le bouton de la lecture est rouge.
 const lire = async (film, ms = 4500) => { await ctl('mode=ok&film=' + film); await p.go('detail-play'); await p.key('OK'); await p.until(`document.querySelector('video')?.currentTime > .5`, 20000); await wait(ms); };
